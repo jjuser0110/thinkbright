@@ -16,6 +16,7 @@
     ['label' => 'My 1-to-1 Classes', 'icon' => 'fa-chalkboard-user', 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
     ['label' => 'Daycare Timetable', 'icon' => 'fa-calendar-week', 'route' => 'timetable.view', 'pattern' => ['timetable.view'], 'admin' => false],
     ['label' => 'My Leave', 'icon' => 'fa-plane-departure', 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
+    ['label' => 'My Salary', 'icon' => 'fa-wallet', 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
 
     // Admin menu
     ['label' => 'Daycare', 'icon' => 'fa-child-reaching', 'admin' => true, 'children' => [

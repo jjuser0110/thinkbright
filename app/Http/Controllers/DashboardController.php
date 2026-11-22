@@ -78,6 +78,8 @@ class DashboardController extends Controller
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
             'classCount' => $user->oneToOneClasses()->currentlyActive()->count(),
             'pendingLeave' => $user->leaveApplications()->where('status', 'pending')->count(),
+            'latestSalary' => \App\Models\Salary::where('user_id', $user->id)
+                ->orderByDesc('year_month')->orderByDesc('payment_date')->first(),
             'todayTimetable' => $todayTimetable,
         ]);
     }

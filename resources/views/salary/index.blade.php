@@ -44,9 +44,13 @@
                         <button type="button" style="background: none; padding: 0px; border: none; color: inherit;" onclick="if(confirm('Are you sure you want to delete?')){ window.location.href='{{ route('salary.destroy',$c) }}' }"><i class="fas fa-trash-alt"></i></button>
                         
                       &nbsp;&nbsp;
-                      <button style="text-decoration: none; color: inherit;"  onclick="openPDF({{$c}})">
-                      <i class="fa fa-file-pdf-o"></i>
+                      <button type="button" style="background: none; padding: 0px; border: none; color: inherit;" onclick="openPDF({{$c}})" title="PDF">
+                      <i class="fa-solid fa-file-pdf"></i>
                       </button>
+                      &nbsp;&nbsp;
+                      <a style="text-decoration: none; color: inherit;" href="{{ route('my_salary.show', $c) }}" title="{{ __('View payslip') }}">
+                        <i class="fa-solid fa-eye"></i>
+                      </a>
                     </td>
                   </tr>
                   @endforeach

@@ -13,6 +13,13 @@ class LocaleController extends Controller
 
         $request->session()->put('locale', $locale);
 
-        return redirect()->back();
+        // The captcha image request is recorded as the "previous" URL on the login page;
+        // never send the user back to the raw image.
+        $back = url()->previous();
+        if (str_starts_with((string) parse_url($back, PHP_URL_PATH), '/captcha')) {
+            $back = route('login');
+        }
+
+        return redirect()->to($back);
     }
 }

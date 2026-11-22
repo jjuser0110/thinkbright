@@ -1,0 +1,99 @@
+/*
+ * Think Bright brand theme: gold #EAB359 on white.
+ * Loaded after soft-ui-dashboard.css; replaces its purple/pink "primary" colour.
+ *
+ * White text on #EAB359 is hard to read (contrast about 2:1), so gold fills use dark
+ * brown text, and gold used as text on white uses the deeper --tb-gold-text shade.
+ */
+:root {
+  --tb-gold: #EAB359;
+  --tb-gold-light: #F4D08E;
+  --tb-gold-soft: #FDF5E6;
+  --tb-gold-deep: #D3953A;
+  --tb-gold-text: #9A6A17;     /* gold for text/links on white: 5:1 contrast */
+  --tb-on-gold: #3A2806;       /* text on gold fills: 8:1 contrast */
+  --tb-page: #FBF9F5;          /* page background: almost white, slightly warm */
+  --tb-border: #EFE6D6;
+  --bs-primary: #EAB359;
+  --bs-primary-rgb: 234, 179, 89;
+}
+
+/* ---------- Page ---------- */
+body, .bg-gray-100 { background-color: var(--tb-page) !important; }
+.card { border: 1px solid var(--tb-border); box-shadow: 0 4px 18px rgba(58, 40, 6, .05); }
+.sidenav { background: #fff !important; border: 1px solid var(--tb-border) !important; box-shadow: 0 4px 18px rgba(58, 40, 6, .05); }
+
+/* ---------- Primary colour ---------- */
+a { color: var(--tb-gold-text); }
+a:hover { color: var(--tb-on-gold); }
+.text-primary { color: var(--tb-gold-text) !important; }
+.text-gradient.text-primary { background-image: linear-gradient(310deg, var(--tb-gold-deep), var(--tb-gold)); }
+.bg-primary { background-color: var(--tb-gold) !important; }
+.border-primary { border-color: var(--tb-gold) !important; }
+
+.bg-gradient-primary,
+.alert-primary,
+.pagination.pagination-primary .page-item.active > .page-link,
+.noUi-connect {
+  background-image: linear-gradient(310deg, var(--tb-gold-deep) 0%, var(--tb-gold-light) 100%) !important;
+}
+.bg-gradient-primary { color: var(--tb-on-gold); }
+.btn.bg-gradient-primary, .btn.bg-gradient-primary:hover, .btn.bg-gradient-primary:focus,
+.badge.bg-gradient-primary, .avatar.bg-gradient-primary, .alert-primary { color: var(--tb-on-gold) !important; }
+.btn.bg-gradient-primary { box-shadow: 0 4px 10px rgba(211, 149, 58, .35); }
+.btn.bg-gradient-primary:hover { box-shadow: 0 6px 14px rgba(211, 149, 58, .45); }
+/* Icon tiles keep a white glyph: decorative, and it reads well on the gold gradient. */
+.icon-shape.bg-gradient-primary i { color: #fff !important; }
+
+.btn-primary { background-color: var(--tb-gold); border-color: var(--tb-gold); color: var(--tb-on-gold); }
+.btn-primary:hover, .btn-primary:focus { background-color: var(--tb-gold-deep); border-color: var(--tb-gold-deep); color: var(--tb-on-gold); }
+.btn-outline-primary { color: var(--tb-gold-text); border-color: var(--tb-gold); }
+.btn-outline-primary:hover, .btn-outline-primary:focus { color: var(--tb-on-gold); background-color: var(--tb-gold); border-color: var(--tb-gold); }
+.btn-link { color: var(--tb-gold-text); }
+
+/* Forms */
+.form-control:focus, .form-select:focus {
+  border-color: var(--tb-gold) !important;
+  box-shadow: 0 0 0 2px rgba(234, 179, 89, .25) !important;
+}
+.form-check-input:checked { background-color: var(--tb-gold) !important; border-color: var(--tb-gold) !important; }
+.form-check-input:checked[type="checkbox"]:not([role="switch"]) { background-image: linear-gradient(310deg, var(--tb-gold-deep), var(--tb-gold-light)) !important; }
+.form-switch .form-check-input:checked { background-image: none !important; }
+.form-check-input:focus { border-color: var(--tb-gold); box-shadow: 0 0 0 2px rgba(234, 179, 89, .25); }
+.select2-container--default .select2-results__option--highlighted[aria-selected] { background-color: var(--tb-gold) !important; color: var(--tb-on-gold) !important; }
+
+/* Progress, pagination, dropdown */
+.progress-bar { background-color: var(--tb-gold); }
+.page-item.active .page-link, .dataTables_wrapper .page-item.active .page-link {
+  background-color: var(--tb-gold) !important; border-color: var(--tb-gold) !important; color: var(--tb-on-gold) !important;
+}
+.page-link { color: var(--tb-gold-text); }
+.dropdown-item.active, .dropdown-item:active { background-color: var(--tb-gold-soft) !important; color: var(--tb-on-gold) !important; }
+
+/* ---------- Sidebar ---------- */
+.navbar-vertical .navbar-nav > .nav-item .nav-link.active {
+  background-color: var(--tb-gold-soft) !important;
+  box-shadow: none !important;
+  color: var(--tb-on-gold) !important;
+}
+.navbar-vertical .navbar-nav > .nav-item .nav-link.active .icon,
+.sidenav[data-color="primary"] .navbar-nav > .nav-item > .nav-link.active .icon {
+  background-image: linear-gradient(310deg, var(--tb-gold-deep) 0%, var(--tb-gold-light) 100%) !important;
+}
+.navbar-vertical .navbar-nav > .nav-item .nav-link.active .icon i { color: #fff !important; }
+.navbar-vertical .navbar-nav .nav-link:hover { color: var(--tb-on-gold); }
+
+/* ---------- Dark mode keeps the gold accent ---------- */
+[data-theme="dark"] {
+  --tb-gold-text: #F0C77F;
+  --tb-gold-soft: rgba(234, 179, 89, .14);
+}
+[data-theme="dark"] body, [data-theme="dark"] .bg-gray-100 { background-color: #14110c !important; }
+[data-theme="dark"] .card, [data-theme="dark"] .sidenav { border-color: #2c261c !important; box-shadow: none; }
+[data-theme="dark"] .navbar-vertical .navbar-nav > .nav-item .nav-link.active { color: #F6E3BF !important; }
+[data-theme="dark"] a:hover { color: #F6E3BF; }
+
+/* Payslip */
+.tb-netpay { background: var(--tb-gold-soft); border: 1px solid var(--tb-border); color: var(--tb-on-gold); }
+[data-theme="dark"] .tb-netpay { color: #F6E3BF; }
+@media print { .tb-payslip { border: 0; box-shadow: none; } }

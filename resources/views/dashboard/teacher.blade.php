@@ -15,6 +15,14 @@
           <div><p class="text-xs text-secondary mb-0">{{ __('My 1-to-1 classes') }}</p><h5 class="mb-0">{{ $classCount }}</h5></div>
           <div><p class="text-xs text-secondary mb-0">{{ __('Commission this month') }}</p><h5 class="mb-0">RM {{ number_format($commission, 2) }}</h5></div>
           <div><p class="text-xs text-secondary mb-0">{{ __('Pending leave') }}</p><h5 class="mb-0">{{ $pendingLeave }}</h5></div>
+          <div>
+            <p class="text-xs text-secondary mb-0">{{ __('Latest net pay') }}</p>
+            @if ($latestSalary)
+              <a href="{{ route('my_salary.show', $latestSalary) }}"><h5 class="mb-0">RM {{ number_format((float) $latestSalary->net_pay, 2) }}</h5></a>
+            @else
+              <h5 class="mb-0 text-secondary">—</h5>
+            @endif
+          </div>
         </div>
       </div>
     </div>

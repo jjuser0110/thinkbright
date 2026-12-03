@@ -1,0 +1,602 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Account;
+use App\Models\AccountMonth;
+use App\Models\Bank;
+use App\Models\BankAccount;
+use App\Models\DaycareTimetable;
+use App\Models\ExtraReceived;
+use App\Models\Food;
+use App\Models\FoodType;
+use App\Models\LeaveApplication;
+use App\Models\OneToOneClass;
+use App\Models\Payment;
+use App\Models\PrintRecord;
+use App\Models\RunningNo;
+use App\Models\Salary;
+use App\Models\School;
+use App\Models\Student;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Notifications\LeaveApplied;
+use App\Notifications\LeaveDecided;
+use App\Notifications\OneToOneAssigned;
+use Carbon\Carbon;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+/**
+ * Realistic sample data for a local or demo database, so every page has rows to show.
+ * Not part of DatabaseSeeder: run it on purpose with
+ *     php artisan db:seed --class=DemoDataSeeder
+ * It refuses to run in production and does nothing if the demo data is already there.
+ * Demo teachers log in as teacher01 .. teacher20 with password "teacher123456".
+ */
+class DemoDataSeeder extends Seeder
+{
+    /** First and last billing month of the demo history. */
+    private const FIRST_MONTH = '2025-04';
+    private const LAST_MONTH = '2026-12';
+
+    private Carbon $today;
+
+    public function run(): void
+    {
+        if (app()->environment('production')) {
+            $this->command?->error('DemoDataSeeder will not run in production.');
+            return;
+        }
+        if (User::where('username', 'teacher01')->exists()) {
+            $this->command?->warn('Demo data already present (teacher01 exists); nothing done.');
+            return;
+        }
+
+        mt_srand(2026);
+        $this->today = Carbon::create(2026, 12, 3, 10);
+
+        DB::transaction(function () {
+            $this->call(BankSeeder::class);
+            $this->call(SettingSeeder::class);
+            $this->moreBanks();
+            $admin = $this->fillAdmin();
+            $schools = $this->schools();
+            $teachers = $this->teachers();
+            $students = $this->students($schools);
+            $this->timetable($teachers);
+            $this->oneToOneClasses($students, $teachers);
+            $this->accounts($students);
+            $this->expenses();
+            $this->food();
+            $this->salaries($teachers);
+            $this->bankAccounts();
+            $this->leave($teachers, $admin);
+        });
+
+        $this->command?->info('Demo data created. Teachers: teacher01..teacher20 / teacher123456');
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private function pick(array $items)
+    {
+        return $items[mt_rand(0, count($items) - 1)];
+    }
+
+    private function chance(int $percent): bool
+    {
+        return mt_rand(1, 100) <= $percent;
+    }
+
+    private function phone(): string
+    {
+        return $this->pick(['012', '016', '017', '019', '011', '018']).'-'.mt_rand(200, 999).' '.mt_rand(1000, 9999);
+    }
+
+    private function ic(Carbon $dob, bool $male): string
+    {
+        $last = mt_rand(100, 999) * 10 + ($male ? $this->pick([1, 3, 5, 7, 9]) : $this->pick([0, 2, 4, 6, 8]));
+
+        return $dob->format('ymd').'-'.$this->pick(['10', '14', '08', '07']).'-'.sprintf('%04d', $last);
+    }
+
+    /** Every billing month of the demo history as Carbon (1st of month). */
+    private function months(): array
+    {
+        $months = [];
+        for ($m = Carbon::parse(self::FIRST_MONTH.'-01'); $m->lte(Carbon::parse(self::LAST_MONTH.'-01')); $m->addMonth()) {
+            $months[] = $m->copy();
+        }
+
+        return $months;
+    }
+
+    // ---------------------------------------------------------------- data
+
+    private function moreBanks(): void
+    {
+        foreach (['Bank Muamalat', 'MBSB Bank', 'Al Rajhi Bank', 'Kuwait Finance House', 'Citibank'] as $name) {
+            Bank::withTrashed()->firstOrCreate(['name' => $name]);
+        }
+    }
+
+    private function fillAdmin(): User
+    {
+        $admin = User::where('username', 'admin')->first() ?? User::where('role', 'admin')->first();
+        if (! $admin) {
+            $this->call(AdminUserSeeder::class);
+            $admin = User::where('username', 'admin')->first();
+        }
+
+        // Only fill empty columns; never overwrite what the user entered.
+        $defaults = [
+            'ic' => '850612-14-5528', 'contact' => '012-388 6120', 'shortname' => 'Admin',
+            'bank_id' => Bank::where('name', 'Maybank')->value('id'), 'bank_account' => '514263109877',
+            'no_of_annual_leave' => 16, 'no_of_sick_leave' => 14, 'basic_salary' => 4500,
+            'email' => 'admin@thinkbright.test',
+        ];
+        foreach ($defaults as $key => $value) {
+            if (is_null($admin->{$key})) {
+                $admin->{$key} = $value;
+            }
+        }
+        $admin->email_verified_at ??= now();
+        $admin->remember_token ??= Str::random(10);
+        $admin->save();
+
+        return $admin;
+    }
+
+    private function schools(): array
+    {
+        $names = [
+            'SJK(C) Chung Hwa', 'SJK(C) Kuen Cheng', 'SJK(C) Puay Chai', 'SJK(C) Lick Hung', 'SJK(C) Yuk Chai',
+            'SJK(C) Chee Wen', 'SJK(C) Damansara', 'SJK(C) Kepong 1', 'SJK(C) Mun Choong', 'SJK(C) Jalan Davidson',
+            'SJK(C) Tsun Jin', 'SJK(C) Taman Connaught', 'SJK(C) Lai Chee', 'SJK(C) Chong Hwa', 'SJK(C) Hin Hua',
+            'SK Taman Megah', 'SK Seksyen 9', 'SK Bandar Utama', 'SK Taman Desa', 'SJK(C) Sin Ming',
+        ];
+        $schools = [];
+        foreach ($names as $i => $name) {
+            $school = School::create(['name' => $name, 'transport_fee' => $this->pick([120, 130, 150, 160, 180, 200])]);
+            $school->forceFill(['created_at' => Carbon::parse('2025-03-01')->addDays($i), 'updated_at' => Carbon::parse('2025-03-01')->addDays($i)])->save();
+            $schools[] = $school;
+        }
+
+        return $schools;
+    }
+
+    private function teachers(): array
+    {
+        $people = [
+            ['Lim Siew Ling', 'Ms Lim', false], ['Tan Mei Fong', 'Ms Tan', false], ['Wong Kah Yee', 'Ms Wong', false],
+            ['Chong Wai Kit', 'Mr Chong', true], ['Nurul Aisyah binti Rahman', 'Cikgu Aisyah', false], ['Lee Pei Shan', 'Ms Lee', false],
+            ['Ng Hui Wen', 'Ms Ng', false], ['Kavitha a/p Raman', 'Ms Kavitha', false], ['Ong Jia Hao', 'Mr Ong', true],
+            ['Teh Li Ying', 'Ms Teh', false], ['Yap Sook Fun', 'Ms Yap', false], ['Siti Nur Hidayah', 'Cikgu Siti', false],
+            ['Goh Chee Keong', 'Mr Goh', true], ['Low Wai Mun', 'Ms Low', false], ['Khoo Ai Lin', 'Ms Khoo', false],
+            ['Priya a/p Subramaniam', 'Ms Priya', false], ['Chua Yee Ling', 'Ms Chua', false], ['Leong Kok Wai', 'Mr Leong', true],
+            ['Ho Mei Yan', 'Ms Ho', false], ['Liew Shu Ting', 'Ms Liew', false],
+        ];
+        $bankIds = Bank::pluck('id')->all();
+        $password = Hash::make('teacher123456');
+        $teachers = [];
+
+        foreach ($people as $i => [$name, $short, $male]) {
+            $n = sprintf('%02d', $i + 1);
+            $dob = Carbon::create(mt_rand(1978, 2000), mt_rand(1, 12), mt_rand(1, 28));
+            $joined = Carbon::parse('2025-03-01')->addDays($i * 2);
+            $user = User::create([
+                'name' => $name,
+                'email' => "teacher{$n}@thinkbright.test",
+                'password' => $password,
+                'role' => 'teacher',
+                'ic' => $this->ic($dob, $male),
+                'contact' => $this->phone(),
+                'username' => "teacher{$n}",
+                'is_active' => $i === 19 ? 0 : 1,
+                'shortname' => $short,
+                'bank_id' => $this->pick($bankIds),
+                'bank_account' => (string) mt_rand(1000, 9999).mt_rand(100000, 999999).mt_rand(10, 99),
+                'no_of_annual_leave' => $this->pick([12, 12, 14, 16]),
+                'no_of_sick_leave' => 14,
+                'basic_salary' => $this->pick([2200, 2400, 2500, 2600, 2800, 3000, 3200, 3500]),
+            ]);
+            $user->forceFill([
+                'email_verified_at' => $joined, 'remember_token' => Str::random(10),
+                'created_at' => $joined, 'updated_at' => $joined,
+            ])->save();
+            $teachers[] = $user;
+        }
+
+        return $teachers;
+    }
+
+    private function students(array $schools): array
+    {
+        $surnames = [['Tan', '陈'], ['Lim', '林'], ['Lee', '李'], ['Wong', '黄'], ['Ng', '吴'], ['Chong', '张'], ['Ong', '王'], ['Teh', '郑'],
+            ['Yap', '叶'], ['Low', '刘'], ['Khoo', '邱'], ['Chua', '蔡'], ['Leong', '梁'], ['Ho', '何'], ['Liew', '廖'], ['Goh', '吴']];
+        $given = [['Jia Hui', '佳慧', false], ['Zi Xuan', '梓轩', true], ['Yi Xin', '怡欣', false], ['Jun Hao', '俊豪', true],
+            ['Wei Jie', '伟杰', true], ['Xin Yi', '欣怡', false], ['Kai Xuan', '凯轩', true], ['Yu Xuan', '宇轩', true],
+            ['Hui Min', '慧敏', false], ['Zhi Hao', '志豪', true], ['Jia Le', '嘉乐', true], ['Rui En', '睿恩', false],
+            ['Kah Yan', '嘉欣', false], ['Shu Ting', '淑婷', false], ['Jun Kai', '俊凯', true], ['En Qi', '恩琪', false],
+            ['Yi Ling', '怡玲', false], ['Wen Xuan', '文轩', true], ['Zhen Yu', '振宇', true], ['Le Xuan', '乐萱', false]];
+        $fathers = ['Kok Wai', 'Chee Keong', 'Wei Ming', 'Seng Hock', 'Kah Leong', 'Boon Huat', 'Teck Soon', 'Yew Chong', 'Chin Fatt', 'Kian Seng'];
+        $mothers = ['Mei Ling', 'Siew Yen', 'Pei Shan', 'Li Ying', 'Hui Ling', 'Ai Lin', 'Sook Fun', 'Wai Mun', 'Swee Lan', 'Poh Choo'];
+        $classes = ['Bestari', 'Cemerlang', 'Dinamik', 'Gemilang', 'Harmoni', 'Jaya', 'Kreatif', 'Mesra'];
+
+        $students = [];
+        for ($i = 0; $i < 40; $i++) {
+            [$sur, $cSur] = $surnames[$i % 16];
+            [$name, $cName, $male] = $given[($i * 7) % 20];
+            $level = ($i % 6) + 1;
+            $dob = Carbon::create(2026 - 6 - $level, mt_rand(1, 12), mt_rand(1, 28));
+            // Students 0-29 have been with us since the first demo month; the rest joined later.
+            $joinIndex = $i < 30 ? 0 : ($i - 29) * 2;
+            $joined = Carbon::parse(self::FIRST_MONTH.'-01')->addMonths($joinIndex)->subDays(mt_rand(3, 10));
+            $school = $schools[$i % 20];
+            $daycare = $i % 5 !== 4;           // most take daycare
+            $bath = $daycare && $i % 3 !== 2;  // many take bath & lunch
+            $transport = $i % 2 === 0;
+            $momSur = $surnames[($i + 5) % 16][0];
+
+            $student = Student::create([
+                'name' => "{$sur} {$name}",
+                'c_name' => $cSur.$cName,
+                'dob' => $dob->toDateString(),
+                'ic' => $this->ic($dob, $male),
+                'level' => $level,
+                'class' => $level.' '.$classes[$i % 8],
+                'school_id' => $school->id,
+                'deposit' => $this->pick([300, 350, 350, 400]),
+                'parent_name' => $i % 4 === 1 ? "{$momSur} {$this->pick($mothers)}" : "{$sur} {$this->pick($fathers)}",
+                'parent_contact' => $this->phone(),
+                'parent_relation' => $i % 4 === 1 ? 'Mother' : 'Father',
+                'parent_name_2' => $i % 4 === 1 ? "{$sur} {$this->pick($fathers)}" : ($i % 7 === 3 ? "{$sur} Ah Kow" : "{$momSur} {$this->pick($mothers)}"),
+                'parent_contact_2' => $this->phone(),
+                'parent_relation_2' => $i % 4 === 1 ? 'Father' : ($i % 7 === 3 ? 'Grandfather' : 'Mother'),
+                'is_active' => $i >= 37 ? 0 : 1, // three students have left
+                'daycare' => $daycare,
+                'daycare_fee' => $daycare ? $this->pick([350, 350, 350, 320]) : 0,
+                'bath_lunch' => $bath,
+                'bath_lunch_fee' => $bath ? 160 : 0,
+                'transport' => $transport,
+                'transport_fee' => $transport ? (float) $school->transport_fee : 0,
+            ]);
+            $student->forceFill(['created_at' => $joined, 'updated_at' => $joined])->save();
+            $student->joinIndex = $joinIndex;
+            $student->leftIndex = $i >= 37 ? 15 + ($i - 37) : null; // last billed month index
+            $students[] = $student;
+        }
+
+        return $students;
+    }
+
+    private function timetable(array $teachers): void
+    {
+        $subjects = [1 => 'Bahasa Melayu', 2 => 'English', 3 => 'Mathematics', 4 => 'Science', 5 => 'Chinese'];
+        foreach (DaycareTimetable::DAYS as $day => $dayName) {
+            $slots = [
+                ['12:30', '13:15', 'Lunch', 'Pick-up from school, then lunch'],
+                ['13:15', '14:00', 'Bath & rest', 'Quiet time after bath'],
+                ['14:00', '15:30', 'Homework guidance', 'Finish school homework'],
+                ['15:30', '16:00', 'Tea break', 'Biscuits and milk'],
+                ['16:00', '17:00', "Tuition: {$subjects[$day]}", 'Levels 1-6, grouped by level'],
+                ['17:00', '18:30', 'Reading & free play', 'Parents pick up from 17:30'],
+            ];
+            foreach ($slots as $k => [$start, $end, $activity, $remarks]) {
+                DaycareTimetable::create([
+                    'day' => $day, 'start_time' => $start, 'end_time' => $end, 'activity' => $activity,
+                    'teacher_id' => $teachers[($day * 3 + $k) % 19]->id, 'remarks' => $remarks,
+                ]);
+            }
+        }
+    }
+
+    private function oneToOneClasses(array $students, array $teachers): void
+    {
+        $subjects = ['Mathematics', 'English', 'Bahasa Melayu', 'Science', 'Chinese', 'English Phonics', 'Mental Arithmetic'];
+        $times = [['18:30', '19:30'], ['19:30', '20:30'], ['17:00', '18:00']];
+        $notes = ['Focus on exam preparation', 'Weak in spelling, extra practice', 'Parent requests weekly progress report',
+            'Preparing for UASA', 'Bring own workbook', 'Needs help with comprehension', 'Advanced syllabus'];
+
+        for ($i = 0; $i < 25; $i++) {
+            $student = $students[($i * 3) % 37];
+            $teacher = $teachers[$i % 19];
+            [$start, $end] = $this->pick($times);
+            $startDate = Carbon::parse(self::FIRST_MONTH.'-01')->addMonths(max($student->joinIndex, mt_rand(0, 16)));
+            $ended = $i % 5 === 4; // a few classes have finished
+            $class = OneToOneClass::create([
+                'student_id' => $student->id,
+                'teacher_id' => $teacher->id,
+                'subject' => $subjects[$i % count($subjects)],
+                'day' => $i % 6 + 1,
+                'start_time' => $i % 6 + 1 === 6 ? '10:00' : $start,
+                'end_time' => $i % 6 + 1 === 6 ? '11:00' : $end,
+                'monthly_fee' => $this->pick([120, 150, 160, 180, 200, 250]),
+                'commission_percent' => $this->pick([30, 40, 40, 50]),
+                'start_date' => $startDate->toDateString(),
+                'end_date' => $ended ? $startDate->copy()->addMonths(mt_rand(2, 5))->endOfMonth()->toDateString() : '2026-12-31',
+                'is_active' => $ended ? false : true,
+                'remarks' => $notes[$i % count($notes)],
+            ]);
+            $class->forceFill(['created_at' => $startDate->copy()->subDays(5), 'updated_at' => $startDate->copy()->subDays(5)])->save();
+            $teacher->notify(new OneToOneAssigned($class));
+        }
+    }
+
+    private function accounts(array $students): void
+    {
+        $labels = [
+            'tuition' => 'Tuition Fees', 'tuition_extra' => 'Additional Tuition Fees', 'one_to_one' => '1-to-1 Class',
+            'food' => 'Bath & Lunch', 'transport' => 'Transport', 'transport_extra' => 'Additional Transport',
+            'deposit' => 'Deposit', 'material' => 'Material', 'registration' => 'Registration', 'extra' => 'Extra', 'extra_2' => 'Extra 2',
+        ];
+        $remarks = ['Paid by online transfer', 'Paid in cash', 'Paid by DuitNow QR', 'Paid by cheque', 'Paid by online transfer'];
+
+        foreach ($this->months() as $index => $month) {
+            $am = AccountMonth::create(['month' => $month->format('m'), 'year' => $month->format('Y'), 'is_active' => 1]);
+            $am->forceFill(['created_at' => $month->copy()->subDays(2), 'updated_at' => $month->copy()->subDays(2)])->save();
+            $isCurrent = $month->format('Y-m') === $this->today->format('Y-m');
+            $paidRows = [];
+
+            foreach ($students as $s) {
+                if ($index < $s->joinIndex || ($s->leftIndex !== null && $index > $s->leftIndex)) {
+                    continue;
+                }
+                $charges = $s->monthlyCharges((int) $month->year, (int) $month->month);
+                $first = $index === $s->joinIndex && $s->joinIndex > 0;
+                $m = (int) $month->month;
+                $row = [
+                    'tuition' => $charges['daycare'],
+                    'tuition_extra' => in_array($m, [6, 11, 12]) && $this->chance(40) ? 80 : 0, // holiday camp
+                    'one_to_one' => $charges['one_to_one'],
+                    'food' => $charges['bath_lunch'],
+                    'transport' => $charges['transport'],
+                    'transport_extra' => $this->chance(10) ? 30 : 0,
+                    'deposit' => $first ? (float) $s->deposit : 0,
+                    'material' => $m === 1 || $first ? 120 : 0,
+                    'registration' => $first || $m === 1 ? 100 : 0,
+                    'extra' => in_array($m, [3, 8]) && $this->chance(60) ? 35 : 0,   // excursion
+                    'extra_2' => $m === 12 || $m === 9 ? 20 : 0,                       // year-end / mooncake party
+                ];
+                $total = array_sum($row);
+                $sent = $month->copy()->setTime(9, mt_rand(0, 59));
+                $paid = null;
+                if (! $isCurrent ? ($index < 19 || $this->chance(85)) : $this->chance(40)) {
+                    $paid = $month->copy()->addDays(mt_rand(1, $isCurrent ? 2 : 14))->setTime(mt_rand(9, 18), mt_rand(0, 59));
+                }
+
+                $account = Account::create($row + [
+                    'student_id' => $s->id, 'account_month_id' => $am->id, 'total' => $total,
+                    'sent' => $sent, 'paid' => $paid,
+                    'remarks' => $paid ? $this->pick($remarks) : 'Reminder sent via WhatsApp',
+                ]);
+                $account->forceFill(['created_at' => $am->created_at, 'updated_at' => $paid ?? $sent])->save();
+                if ($paid) {
+                    $paidRows[] = [$account, $row];
+                }
+            }
+
+            // Receipt numbers in order of payment, as ReceiptController would issue them.
+            usort($paidRows, fn ($a, $b) => $a[0]->paid <=> $b[0]->paid);
+            $no = 1;
+            foreach ($paidRows as [$account, $row]) {
+                $account->forceFill(['receipt_no' => $month->format('Ym').sprintf('%04d', $no++)])->save();
+                $content = '';
+                foreach ($row as $col => $amount) {
+                    if ($amount > 0) {
+                        $content .= $labels[$col].',';
+                    }
+                }
+                $print = PrintRecord::create(['account_id' => $account->id, 'content' => $content]);
+                $print->forceFill(['created_at' => $account->paid, 'updated_at' => $account->paid])->save();
+            }
+            $running = RunningNo::create(['year' => (int) $month->year, 'month' => (int) $month->month, 'increment_no' => $no]);
+            $running->forceFill(['created_at' => $month, 'updated_at' => $this->today->min($month->copy()->endOfMonth())])->save();
+        }
+    }
+
+    private function expenses(): void
+    {
+        foreach ($this->months() as $month) {
+            $m = $month->format('m');
+            $y = $month->format('Y');
+            $bills = [
+                ['Shop rent', 'Monthly rent for the centre premises', 2800],
+                ['Electricity (TNB)', 'TNB bill for '.$month->format('M Y'), mt_rand(320, 520)],
+                ['Water (Air Selangor)', 'Water bill for '.$month->format('M Y'), mt_rand(55, 95)],
+                ['Internet (Unifi)', 'Unifi 300Mbps monthly plan', 139],
+            ];
+            if ($this->chance(70)) {
+                $bills[] = $this->pick([
+                    ['Stationery', 'Exercise books, pencils and art supplies', mt_rand(120, 380)],
+                    ['Cleaning supplies', 'Detergent, tissue, hand soap', mt_rand(80, 180)],
+                    ['Air-cond service', 'Servicing 4 units of air-cond', 360],
+                    ['Van maintenance', 'Service and tyre change for school van', mt_rand(350, 900)],
+                ]);
+            }
+            foreach ($bills as [$title, $desc, $amount]) {
+                Payment::create(['month' => $m, 'year' => $y, 'title' => $title, 'description' => $desc, 'amount' => $amount]);
+            }
+
+            $income = $this->pick([
+                ['Workbook sales', 'Sold revision workbooks to parents', mt_rand(150, 450)],
+                ['Holiday programme', 'Walk-in students for holiday programme', mt_rand(300, 900)],
+                ['Uniform sales', 'Centre T-shirts sold', mt_rand(100, 300)],
+                ['Late pick-up charges', 'Late pick-up after 18:30', mt_rand(30, 120)],
+            ]);
+            ExtraReceived::create(['month' => $m, 'year' => $y, 'title' => $income[0], 'description' => $income[1], 'amount' => $income[2]]);
+        }
+    }
+
+    private function food(): void
+    {
+        $types = [
+            ['Rice (10kg)', 38.90], ['Chicken (1kg)', 11.50], ['Eggs (30 pcs)', 14.20], ['Fish (1kg)', 18.00],
+            ['Green vegetables (1kg)', 6.50], ['Cabbage (1kg)', 4.20], ['Carrots (1kg)', 5.00], ['Tofu (pack)', 2.80],
+            ['Cooking oil (5kg)', 31.50], ['Noodles (pack)', 6.90], ['Bee hoon (pack)', 5.60], ['Soy sauce (bottle)', 7.80],
+            ['Fresh milk (1L)', 7.50], ['Bread (loaf)', 4.30], ['Biscuits (tin)', 16.90], ['Bananas (comb)', 8.00],
+            ['Apples (bag)', 12.00], ['Oranges (bag)', 11.00], ['Milo (1.5kg)', 32.90], ['Sugar (1kg)', 2.85],
+        ];
+        $foodTypes = [];
+        foreach ($types as [$name, $price]) {
+            $foodTypes[] = FoodType::create(['name' => $name, 'price' => $price]);
+        }
+
+        foreach ($this->months() as $month) {
+            $lastDay = $month->format('Y-m') === $this->today->format('Y-m') ? $this->today->day : $month->daysInMonth;
+            for ($k = 0; $k < 6; $k++) {
+                $type = $this->pick($foodTypes);
+                $qty = mt_rand(1, 10);
+                Food::create([
+                    'month' => $month->format('m'), 'year' => $month->format('Y'),
+                    'date_of_food' => $month->copy()->day(mt_rand(1, $lastDay))->toDateString(),
+                    'food_type_id' => $type->id, 'quantity' => $qty, 'total' => round($type->price * $qty, 2),
+                ]);
+            }
+        }
+    }
+
+    private function salaries(array $teachers): void
+    {
+        foreach ($this->months() as $month) {
+            if ($month->format('Y-m') === $this->today->format('Y-m')) {
+                continue; // this month's payroll is not done yet
+            }
+            foreach ($teachers as $i => $t) {
+                if ($i === 19 && $month->gte(Carbon::parse('2026-07-01'))) {
+                    continue; // the inactive teacher left in June 2026
+                }
+                $basic = (float) $t->basic_salary;
+                $overtime = $this->chance(30) ? $this->pick([50, 80, 120, 150]) : 0;
+                $commission = $t->oneToOneCommission((int) $month->year, (int) $month->month);
+                $allowances = $this->pick([100, 150, 200]);
+                $extra = $month->month === 12 ? $basic : 0; // year-end bonus
+                $reimbursement = $this->chance(20) ? $this->pick([25, 40, 60]) : 0;
+                $gross = $basic + $overtime + $commission + $allowances;
+                $wage = $gross + $extra;
+
+                $epf = ceil($wage * 0.11);
+                $socso = round($wage * 0.005, 2);
+                $eis = round($wage * 0.002, 2);
+                $advance = $this->chance(8) ? 300 : 0;
+                $tax = $wage > 4000 ? round(($wage - 4000) * 0.03, 2) : 0;
+                $deduction = $epf + $socso + $eis + $advance + $tax;
+                $additions = $reimbursement + $extra;
+
+                $erEpf = ceil($wage * ($wage <= 5000 ? 0.13 : 0.12));
+                $erSocso = round($wage * 0.0175, 2);
+                $erEis = round($wage * 0.002, 2);
+                $contribution = $erEpf + $erSocso + $erEis;
+                $payDate = $month->copy()->endOfMonth()->startOfDay();
+
+                $salary = Salary::create([
+                    'user_id' => (string) $t->id,
+                    'payment_date' => $payDate->toDateString(),
+                    'basic' => $basic, 'overtime' => $overtime, 'commission' => $commission,
+                    'allowances' => $allowances, 'extra' => $extra, 'gross_pay' => round($gross, 2),
+                    'epf' => $epf, 'socso' => $socso, 'employee_s_p' => $eis, 'advance' => $advance,
+                    'income_tax' => $tax, 'total_deduction' => round($deduction, 2),
+                    'reimbursement' => $reimbursement, 'total_additions' => round($additions, 2),
+                    'net_pay' => round($gross - $deduction + $additions, 2),
+                    'employer_epf' => $erEpf, 'employer_socso' => $erSocso, 'employer_s_p' => $erEis,
+                    'total_contribution' => round($contribution, 2),
+                    'employer_total_paid' => round($gross + $contribution, 2),
+                    'remarks' => $extra > 0 ? 'Includes year-end bonus' : ($advance > 0 ? 'Salary advance deducted' : 'Paid by bank transfer'),
+                    'month' => $month->format('m'), 'year' => $month->format('Y'), 'year_month' => $month->format('Y-m'),
+                ]);
+                $salary->forceFill(['created_at' => $payDate, 'updated_at' => $payDate])->save();
+            }
+        }
+    }
+
+    private function bankAccounts(): void
+    {
+        $owners = ['Thinkbright Daycare Centre', 'Thinkbright Education Sdn Bhd'];
+        $banks = Bank::orderBy('id')->get();
+
+        for ($i = 0; $i < 20; $i++) {
+            $capital = $this->pick([5000, 10000, 15000, 20000, 30000]);
+            $opened = Carbon::parse('2025-03-15')->addDays($i * 3);
+            $account = BankAccount::create([
+                'bank_id' => $banks[$i % $banks->count()]->id,
+                'account_name' => $owners[$i % 2].($i >= 2 ? ' - '.$this->pick(['Operations', 'Fees Collection', 'Payroll', 'Savings', 'Fixed Deposit']) : ''),
+                'account_no' => (string) mt_rand(1000, 9999).mt_rand(100000, 999999).mt_rand(10, 99),
+                'capital' => $capital,
+                'amount' => 0,
+            ]);
+            $account->forceFill(['created_at' => $opened, 'updated_at' => $opened])->save();
+
+            $rows = [['date' => $opened, 'type' => 'capital', 'description' => 'Opening capital', 'amount' => $capital, 'remarks' => 'Initial deposit when account opened']];
+            $date = $opened->copy();
+            for ($k = 0; $k < 4; $k++) {
+                $date = $date->copy()->addDays(mt_rand(20, 70))->min($this->today);
+                if ($this->chance(60)) {
+                    $rows[] = ['date' => $date, 'type' => 'deposit', 'description' => $this->pick(['Fees collected', 'Cash deposit', 'Holiday programme income', 'Transfer in']),
+                        'amount' => mt_rand(8, 60) * 100, 'remarks' => 'Bank-in slip #'.mt_rand(10000, 99999)];
+                } else {
+                    $rows[] = ['date' => $date, 'type' => 'withdraw', 'description' => $this->pick(['Rent payment', 'Salary payment', 'Utilities', 'Purchase of supplies']),
+                        'amount' => -mt_rand(5, 30) * 100, 'remarks' => 'Ref '.strtoupper(Str::random(8))];
+                }
+            }
+            foreach ($rows as $row) {
+                $t = Transaction::create(['bank_account_id' => $account->id] + $row + ['date' => $row['date']->toDateString()]);
+                $t->forceFill(['created_at' => $row['date'], 'updated_at' => $row['date']])->save();
+            }
+            $account->update(['amount' => $account->transactions()->sum('amount')]);
+        }
+    }
+
+    private function leave(array $teachers, User $admin): void
+    {
+        $reasons = [
+            'annual' => ['Family trip to Penang', 'Balik kampung for festival', 'Attending sister\'s wedding', 'Personal matters', 'Renewing passport', 'Child\'s school event'],
+            'sick' => ['Fever and flu', 'Dental appointment', 'Food poisoning', 'Migraine', 'Medical check-up', 'Back pain, MC attached'],
+        ];
+
+        for ($i = 0; $i < 30; $i++) {
+            $teacher = $teachers[$i % 19];
+            $type = $i % 3 === 0 ? 'sick' : 'annual';
+            $start = Carbon::parse('2026-01-05')->addDays(mt_rand(0, 360));
+            while ($start->isWeekend()) {
+                $start->addDay();
+            }
+            $end = $start->copy()->addDays($type === 'sick' ? mt_rand(0, 1) : mt_rand(0, 3));
+            while ($end->isWeekend()) {
+                $end->addDay();
+            }
+            $days = LeaveApplication::workingDays($start, $end);
+            $appliedAt = $type === 'sick' ? $start->copy()->setTime(8, 10) : $start->copy()->subDays(mt_rand(7, 21))->setTime(mt_rand(9, 17), mt_rand(0, 59));
+
+            $future = $start->gt($this->today);
+            $status = $future ? $this->pick(['pending', 'pending', 'approved']) : $this->pick(['approved', 'approved', 'approved', 'rejected', 'cancelled']);
+            $decided = $status === 'pending' ? $appliedAt->copy()->addHours(3) : $appliedAt->copy()->addDays(1)->setTime(10, 30);
+
+            $leave = LeaveApplication::create([
+                'user_id' => $teacher->id, 'type' => $type, 'start_date' => $start->toDateString(), 'end_date' => $end->toDateString(),
+                'days' => $days, 'reason' => $this->pick($reasons[$type]), 'status' => $status,
+                'approved_by' => $status === 'pending' ? null : $admin->id,
+                'approved_at' => $status === 'pending' ? null : $decided,
+                'admin_remarks' => match ($status) {
+                    'approved' => 'Approved. Please arrange cover for your class.',
+                    'rejected' => 'Not enough teachers on that day, please choose another date.',
+                    'cancelled' => 'Cancelled at staff request.',
+                    default => 'Waiting for replacement teacher confirmation.',
+                },
+            ]);
+            $leave->forceFill(['created_at' => $appliedAt, 'updated_at' => $decided])->save();
+
+            $admin->notify(new LeaveApplied($leave));
+            if (in_array($status, ['approved', 'rejected'])) {
+                $teacher->notify(new LeaveDecided($leave));
+            }
+        }
+
+        // Older notifications have been read already.
+        DB::table('notifications')->orderBy('created_at')->get()->each(function ($n, $k) {
+            DB::table('notifications')->where('id', $n->id)->update(['read_at' => $k % 3 === 2 ? null : now()]);
+        });
+    }
+}

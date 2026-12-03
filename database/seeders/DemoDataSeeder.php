@@ -34,7 +34,8 @@ use Illuminate\Support\Str;
  * Not part of DatabaseSeeder: run it on purpose with
  *     php artisan db:seed --class=DemoDataSeeder
  * It refuses to run in production and does nothing if the demo data is already there.
- * Demo teachers log in as teacher01 .. teacher20 with password "teacher123456".
+ * Demo teachers log in as teacher01 .. teacher20 with password "teacher123456";
+ * TestLoginSeeder adds superadmin / superadmin123456 and teacher / teacher123456.
  */
 class DemoDataSeeder extends Seeder
 {
@@ -61,6 +62,7 @@ class DemoDataSeeder extends Seeder
         DB::transaction(function () {
             $this->call(BankSeeder::class);
             $this->call(SettingSeeder::class);
+            $this->call(TestLoginSeeder::class);
             $this->moreBanks();
             $admin = $this->fillAdmin();
             $schools = $this->schools();

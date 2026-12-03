@@ -9,7 +9,10 @@ class Branch extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['name', 'code', 'address', 'phone', 'is_active'];
+    /** Used when a branch has no display name yet. */
+    public const DEFAULT_DISPLAY_NAME = 'Pusat Tuisyen Think Bright';
+
+    protected $fillable = ['name', 'display_name', 'code', 'address', 'phone', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
 
@@ -26,6 +29,23 @@ class Branch extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /** The business name this branch uses (receipts, payslips, app header). */
+    public function displayName(): string
+    {
+        return $this->display_name ?: self::DEFAULT_DISPLAY_NAME;
+    }
+
+    /** Header printed on receipts and payslips: the name, then address lines and contact. */
+    public function documentHeader(): array
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $this->address))));
+        if ($this->phone) {
+            $lines[] = 'Contact : '.$this->phone;
+        }
+
+        return ['name' => mb_strtoupper($this->displayName()), 'lines' => $lines];
     }
 
     public function label(): string

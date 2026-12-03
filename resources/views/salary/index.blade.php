@@ -105,14 +105,12 @@
       var doc = new jsPDF("p", "mm", "a4");
       doc.setFontSize("15");
       doc.setFontType("bold");
-      doc.text(105, height, "PUSAT TUISYEN PRESTIJ", null, null, 'center');
+      doc.text(105, height, data.header.name, null, null, 'center');
       doc.setFontSize("10");
       doc.setFontType("normal");
-      doc.text(105, height+=4, "Level 2 & 3, No. 58,", null, null, 'center');
-      doc.text(105, height+=4, "Block C2, Saradise Kuching,", null, null, 'center');
-      doc.text(105, height+=4, "93350 Kuching,", null, null, 'center');
-      doc.text(105, height+=4, "Sarawak, Malaysia", null, null, 'center');
-      doc.text(105, height+=4, "Contact : 017-861 8018, 012-895 0818", null, null, 'center');
+      data.header.lines.forEach(function (line) {
+        doc.text(105, height+=4, line, null, null, 'center');
+      });
       doc.setFontSize("18");
       doc.setFontType("bold");
       doc.text(20, height+=18, "Pay Slip", null, null);

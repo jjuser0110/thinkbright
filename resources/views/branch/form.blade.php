@@ -19,8 +19,14 @@
               <input type="text" class="form-control" id="code" name="code" value="{{ old('code', $branch->code) }}" placeholder="{{ __('e.g. PJ') }}" autocomplete="off">
             </div>
             <div class="col-md-12">
+              <label class="form-label" for="display_name">{{ __('Business name') }}</label>
+              <input type="text" class="form-control" id="display_name" name="display_name" value="{{ old('display_name', $branch->display_name) }}" placeholder="{{ \App\Models\Branch::DEFAULT_DISPLAY_NAME }}" autocomplete="off">
+              <div class="form-text">{{ __('Printed on receipts and payslips, and shown at the top of the app. Leave empty to use :name.', ['name' => \App\Models\Branch::DEFAULT_DISPLAY_NAME]) }}</div>
+            </div>
+            <div class="col-md-12">
               <label class="form-label" for="address">{{ __('Address') }}</label>
-              <input type="text" class="form-control" id="address" name="address" value="{{ old('address', $branch->address) }}" autocomplete="off">
+              <textarea class="form-control" id="address" name="address" rows="4">{{ old('address', $branch->address) }}</textarea>
+              <div class="form-text">{{ __('One line per row, as it should look on the receipt.') }}</div>
             </div>
             <div class="col-md-6">
               <label class="form-label" for="phone">{{ __('Phone') }}</label>

@@ -30,7 +30,7 @@
         @foreach ($branches as $b)
           <tr>
             <td><a href="{{ route('branch.show', $b) }}" class="font-weight-bold">{{ $b->name }}</a>
-              @if ($b->address)<div class="text-xs text-secondary">{{ $b->address }}</div>@endif</td>
+              <div class="text-xs text-secondary">{{ $b->displayName() }}</div></td>
             <td>{{ $b->code }}</td>
             <td>{{ $b->phone }}</td>
             <td class="text-center">{{ $counts[$b->id]['admins'] }}</td>

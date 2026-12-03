@@ -143,4 +143,16 @@ class BranchTest extends TestCase
         $this->actingAs($this->user('admin', $this->puchong))->get(route('branch.performance', ['branch' => $this->kepong->id]))
             ->assertOk()->assertDontSee('500.00');
     }
+
+    public function test_payslip_header_uses_the_branch_business_name(): void
+    {
+        $this->puchong->update(['display_name' => 'Think Bright Puchong', 'address' => implode(PHP_EOL, ['8, Jalan Kenari 5,', '47100 Puchong']), 'phone' => '03-8070 2266']);
+        $teacher = $this->user('teacher', $this->puchong);
+        $salary = \App\Models\Salary::create(['user_id' => $teacher->id, 'month' => '01', 'year' => '2026', 'year_month' => '2026-01']);
+
+        $this->actingAs($this->user('admin', $this->puchong))->post(route('salary.pdfDetails'), ['salary_id' => $salary->id])
+            ->assertOk()
+            ->assertJsonPath('header.name', 'THINK BRIGHT PUCHONG')
+            ->assertJsonPath('header.lines', ['8, Jalan Kenari 5,', '47100 Puchong', 'Contact : 03-8070 2266']);
+    }
 }

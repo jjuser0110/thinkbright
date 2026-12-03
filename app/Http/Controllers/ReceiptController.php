@@ -112,6 +112,7 @@ class ReceiptController extends Controller
         $invoice_data = [
             'student_name'=>$account->student->name,
             'receipt_no'=>$account->receipt_no,
+            'header'=>($account->branch ?? new \App\Models\Branch)->documentHeader(),
             'for'=>$getMonthWord." ".$account->month->year,
             'date_print'=>$now->format('Y-m-d'),
             'item'=>$item,

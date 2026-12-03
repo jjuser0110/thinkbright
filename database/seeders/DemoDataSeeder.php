@@ -155,12 +155,13 @@ class DemoDataSeeder extends Seeder
         // The migration made "Main Branch"; in the demo it is the Kepong head office.
         $main = Branch::orderBy('id')->first();
         if ($main->name === 'Main Branch') {
-            $main->update(['name' => 'Kepong', 'code' => 'KPG', 'address' => '12, Jalan Metro Prima, 52100 Kepong, Kuala Lumpur', 'phone' => '03-6250 1188']);
+            $main->update(['name' => 'Kepong', 'code' => 'KPG', 'display_name' => 'Pusat Tuisyen Think Bright (Kepong)',
+                'address' => implode(PHP_EOL, ['12, Jalan Metro Prima,', '52100 Kepong,', 'Kuala Lumpur']), 'phone' => '03-6250 1188']);
         }
         $this->branches = [
             $main,
-            Branch::firstOrCreate(['name' => 'Puchong'], ['code' => 'PCG', 'address' => '8, Jalan Kenari 5, Bandar Puchong Jaya, 47100 Puchong', 'phone' => '03-8070 2266', 'is_active' => true]),
-            Branch::firstOrCreate(['name' => 'Cheras'], ['code' => 'CHR', 'address' => '27, Jalan Cerdas, Taman Connaught, 56000 Cheras', 'phone' => '03-9130 3344', 'is_active' => true]),
+            Branch::firstOrCreate(['name' => 'Puchong'], ['code' => 'PCG', 'display_name' => 'Think Bright Learning Centre Puchong', 'address' => implode(PHP_EOL, ['8, Jalan Kenari 5,', 'Bandar Puchong Jaya,', '47100 Puchong, Selangor']), 'phone' => '03-8070 2266', 'is_active' => true]),
+            Branch::firstOrCreate(['name' => 'Cheras'], ['code' => 'CHR', 'display_name' => 'Pusat Tuisyen Cerdik Cheras', 'address' => implode(PHP_EOL, ['27, Jalan Cerdas,', 'Taman Connaught,', '56000 Cheras, Kuala Lumpur']), 'phone' => '03-9130 3344', 'is_active' => true]),
         ];
 
         $admin->branch_id = $main->id;

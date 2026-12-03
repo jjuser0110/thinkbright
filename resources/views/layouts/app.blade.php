@@ -2,11 +2,15 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
+  @php
+    // Each branch can trade under its own name; the superadmin viewing all branches sees the default name.
+    $appName = auth()->check() ? (\App\Support\BranchContext::current()?->displayName() ?? \App\Models\Branch::DEFAULT_DISPLAY_NAME) : \App\Models\Branch::DEFAULT_DISPLAY_NAME;
+  @endphp
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/png" href="{{ asset('logo.jpg') }}">
-  <title>@hasSection('title')@yield('title') · @endif{{ __('Pusat Tuisyen Think Bright') }}</title>
+  <title>@hasSection('title')@yield('title') · @endif{{ $appName }}</title>
   {{-- Apply the saved theme before paint so dark mode does not flash white. --}}
   <script>
     (function () {

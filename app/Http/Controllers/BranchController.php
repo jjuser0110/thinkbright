@@ -232,7 +232,8 @@ class BranchController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('branches')->ignore($branch)->whereNull('deleted_at')],
             'code' => ['nullable', 'string', 'max:20'],
-            'address' => ['nullable', 'string', 'max:255'],
+            'display_name' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:1000'],
             'phone' => ['nullable', 'string', 'max:50'],
         ]);
         $data['is_active'] = $request->boolean('is_active');

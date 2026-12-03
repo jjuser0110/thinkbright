@@ -81,7 +81,9 @@ class SalaryController extends Controller
         return redirect()->route('salary.index');
     }
     public function pdfDetails(Request $request){
-        $salary = Salary::with('user')->find($request->salary_id);
-        return $salary;
+        $salary = Salary::with(['user', 'branch'])->findOrFail($request->salary_id);
+
+        // The payslip header is the name and address of the branch that pays the salary.
+        return $salary->toArray() + ['header' => ($salary->branch ?? new \App\Models\Branch)->documentHeader()];
     }
 }

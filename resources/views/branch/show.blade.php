@@ -14,8 +14,9 @@
     <div>
       <h5 class="mb-1">{{ $branch->name }} @if ($branch->code)<span class="badge bg-gradient-secondary ms-1">{{ $branch->code }}</span>@endif
         @unless ($branch->is_active)<span class="badge bg-gradient-danger ms-1">{{ __('Inactive') }}</span>@endunless</h5>
+      <p class="text-sm mb-1">{{ $branch->displayName() }}</p>
       <p class="text-sm text-secondary mb-0">
-        @if ($branch->address)<i class="fa-solid fa-location-dot me-1"></i>{{ $branch->address }}@endif
+        @if ($branch->address)<i class="fa-solid fa-location-dot me-1"></i>{{ collect(explode(chr(10), $branch->address))->map(fn ($l) => trim($l))->filter()->implode(', ') }}@endif
         @if ($branch->phone)<span class="ms-3"><i class="fa-solid fa-phone me-1"></i>{{ $branch->phone }}</span>@endif
       </p>
     </div>

@@ -28,7 +28,7 @@
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
         <h6 class="mb-0">{{ __('Billing') }} @if ($billing)<span class="text-sm text-secondary font-weight-normal">· {{ $billing['label'] }}</span>@endif</h6>
-        @if ($billing)<a href="{{ route('account_month.edit', $billing['month']) }}" class="text-sm">{{ __('Open') }}</a>@endif
+        @if ($billing)<a href="{{ $billing['link'] }}" class="text-sm">{{ __('Open') }}</a>@endif
       </div>
       <div class="card-body">
         @if ($billing)

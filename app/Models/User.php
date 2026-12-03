@@ -10,6 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    use Concerns\BelongsToBranch;
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -57,7 +58,8 @@ class User extends Authenticatable
     /** One-to-one classes this user teaches. */
     public function oneToOneClasses()
     {
-        return $this->hasMany(OneToOneClass::class, 'teacher_id');
+        // A teacher's own classes, in any branch.
+        return $this->hasMany(OneToOneClass::class, 'teacher_id')->allBranches();
     }
 
     /** Commission earned from one-to-one classes running in the given month. */
@@ -69,7 +71,8 @@ class User extends Authenticatable
 
     public function leaveApplications()
     {
-        return $this->hasMany(LeaveApplication::class);
+        // A person's leave follows them when they move branch.
+        return $this->hasMany(LeaveApplication::class)->allBranches();
     }
 
     /** Yearly entitlement in days for 'annual' or 'sick' leave. */
@@ -102,6 +105,17 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return in_array($this->role, ['admin', 'superadmin'], true);
+    }
+
+    public function isSuperadmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
+    /** The superadmin works across all branches and has none of their own. */
+    public function needsBranch(): bool
+    {
+        return ! $this->isSuperadmin();
     }
 
     public function isTeacher(): bool

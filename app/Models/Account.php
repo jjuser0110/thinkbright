@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Account extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
 	use SoftDeletes;
 	protected $fillable = [
@@ -38,7 +39,16 @@ class Account extends Model
 
     public function student()
     {
-        return $this->belongsTo('App\Models\Student');
+        // Old bills still show the student after they move to another branch.
+        return $this->belongsTo('App\Models\Student')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
+    }
+
+    /** A bill belongs to the branch of its billing month. */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->account_month_id
+            ? AccountMonth::allBranches()->whereKey($this->account_month_id)->value('branch_id')
+            : null;
     }
 
     public function print_records()

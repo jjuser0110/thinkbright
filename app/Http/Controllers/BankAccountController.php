@@ -16,7 +16,7 @@ class BankAccountController extends Controller
      */
     public function index()
     {
-        $bankAccounts = BankAccount::all();
+        $bankAccounts = BankAccount::with(['branch', 'bank'])->get();
         return view('bank_account.index', compact('bankAccounts'));
     }
 

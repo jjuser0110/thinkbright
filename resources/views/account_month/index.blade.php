@@ -12,6 +12,7 @@
             <table id="example1" class="table table-bordered table-striped">
               <thead>
                 <tr>
+                  @allbranches<th >{{ __('Branch') }}</th>@endallbranches
                   <th >Month</th>
                   <th >Year</th>
                   <th >Total (RM)</th>
@@ -30,6 +31,7 @@
               <tbody>
                 @foreach ($account_month as $c)
                   <tr>
+                    @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->month_name ??""}}</td>
                     <td>{{$c->year ??""}}</td>
                     <td>{{$c->total ??""}}</td>

@@ -22,14 +22,15 @@ class AccountMonthController extends Controller
 
     public function index(Request $request)
     {
-        $account_month = AccountMonth::where('is_active', 1)->orderBy('id', 'DESC')->get();
+        $account_month = AccountMonth::with('branch')->where('is_active', 1)->orderBy('id', 'DESC')->get();
         foreach ($account_month as $a) {
             $a->total = $a->accounts->sum('total');
             $a->paid = $a->accounts->where('paid', '!=', null)->sum('total');
-            $a->extra_received = ExtraReceived::where('month', $a->month)->where('year', $a->year)->sum('amount');
-            $a->payment = Payment::where('month', $a->month)->where('year', $a->year)->sum('amount');
-            $a->food = Food::where('month', $a->month)->where('year', $a->year)->sum('total');
-            $a->salary = Salary::where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
+            // Each month only counts its own branch's income and costs.
+            $a->extra_received = ExtraReceived::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
+            $a->payment = Payment::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
+            $a->food = Food::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('total');
+            $a->salary = Salary::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
             $a->outstanding = $a->paid + $a->extra_received - $a->payment - $a->food - $a->salary;
         }
 
@@ -38,7 +39,7 @@ class AccountMonthController extends Controller
 
     public function create()
     {
-        $account_month = AccountMonth::all();
+        $account_month = AccountMonth::with('branch')->orderBy('id', 'DESC')->get();
 
         return view('account_month.create')->with('account_month', $account_month);
     }
@@ -50,7 +51,8 @@ class AccountMonthController extends Controller
         $account_month = AccountMonth::create($request->all());
 
         if ($request->duplicate_from > 0) {
-            $findaccount = Account::where('account_month_id', $request->duplicate_from)->get();
+            // Only copy from a month of the same branch.
+            $findaccount = Account::ofBranch($account_month->branch_id)->where('account_month_id', $request->duplicate_from)->get();
             foreach ($findaccount as $acc) {
                 $data = ['student_id' => $acc->student_id, 'account_month_id' => $account_month->id];
                 foreach (self::AMOUNT_COLUMNS as $col) {
@@ -60,7 +62,7 @@ class AccountMonthController extends Controller
                 Account::create($data);
             }
         } else {
-            $students = Student::active()->with('school')->get();
+            $students = Student::ofBranch($account_month->branch_id)->active()->with('school')->get();
             foreach ($students as $s) {
                 $this->createPrefilled($s, $account_month);
             }
@@ -71,7 +73,7 @@ class AccountMonthController extends Controller
 
     public function sync(AccountMonth $account_month)
     {
-        $students = Student::active()->with('school')->get();
+        $students = Student::ofBranch($account_month->branch_id)->active()->with('school')->get();
         $added = 0;
         foreach ($students as $s) {
             $exists = Account::where('student_id', $s->id)->where('account_month_id', $account_month->id)->exists();

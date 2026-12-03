@@ -11,6 +11,7 @@
           @csrf
           @if ($slot->exists) @method('PUT') @endif
           <div class="row g-3">
+            @include('branch._field', ['record' => $slot, 'class' => 'col-md-12'])
             <div class="col-md-4">
               <label class="form-label" for="day">{{ __('Day') }} *</label>
               <select class="form-select" id="day" name="day" required>

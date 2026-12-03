@@ -16,7 +16,7 @@ class UserController extends Controller
 
     public function index()
     {
-        $user = User::whereIn('role', ['teacher', 'admin'])->orderBy('name')->get();
+        $user = User::with('branch')->whereIn('role', ['teacher', 'admin'])->orderBy('name')->get();
 
         return view('user.index')->with('user', $user);
     }
@@ -31,7 +31,7 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        $data['role'] = 'teacher';
+        $data['role'] = $data['role'] ?? 'teacher';
         $data['password'] = Hash::make(self::DEFAULT_PASSWORD);
 
         User::create($data);
@@ -104,6 +104,11 @@ class UserController extends Controller
             'bank_account' => ['nullable', 'string', 'max:50'],
             'is_active' => ['required', 'boolean'],
         ];
+
+        // Only the superadmin may make someone a branch admin.
+        if ($request->user()->isSuperadmin() && $user?->role !== 'superadmin') {
+            $rules['role'] = ['required', Rule::in(['teacher', 'admin'])];
+        }
 
         // Username is set once on create and shown read-only afterwards.
         if (! $user) {

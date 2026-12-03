@@ -2,6 +2,7 @@
   /*
    * Sidebar menu. Each item: label, icon, route (or children), pattern (routeIs patterns
    * for the active state), admin (true = admins only, false = teachers only, null = everyone),
+   * superadmin (true = superadmin only),
    * badge (optional count). Items whose route is not defined are skipped.
    */
   $user = auth()->user();
@@ -34,6 +35,12 @@
       ['label' => 'Teachers', 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit']],
       ['label' => 'Students', 'route' => 'student.index', 'pattern' => ['student.*']],
     ]],
+    ['label' => 'Branches', 'icon' => 'fa-code-branch', 'superadmin' => true, 'children' => [
+      ['label' => 'All Branches', 'route' => 'branch.index', 'pattern' => ['branch.index', 'branch.create', 'branch.show', 'branch.edit']],
+      ['label' => 'Transfer', 'route' => 'branch.transfer', 'pattern' => ['branch.transfer']],
+      ['label' => 'Performance', 'route' => 'branch.performance', 'pattern' => ['branch.performance']],
+    ]],
+    ['label' => 'Branch Performance', 'icon' => 'fa-chart-column', 'route' => 'branch.performance', 'pattern' => ['branch.performance'], 'admin' => true, 'superadmin' => false],
     ['label' => 'Master Setting', 'icon' => 'fa-gear', 'admin' => true, 'children' => [
       ['label' => 'School Setting', 'route' => 'school.index', 'pattern' => ['school.*']],
       ['label' => 'Bank Setting', 'route' => 'bank.index', 'pattern' => ['bank.*']],
@@ -43,6 +50,9 @@
 
   $visible = function ($item) use ($user) {
       $admin = $item['admin'] ?? null;
+      $super = $item['superadmin'] ?? null;
+      if ($super === true && ! $user->isSuperadmin()) return false;
+      if ($super === false && $user->isSuperadmin()) return false;
       if ($admin === true && ! $user->isAdmin()) return false;
       if ($admin === false && $user->isAdmin()) return false;
       return true;

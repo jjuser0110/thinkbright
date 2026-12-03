@@ -12,7 +12,7 @@ class PaymentController extends Controller
 {
     public function index(Request $request)
     {
-        $payment = Payment::all();
+        $payment = Payment::with('branch')->get();
         
         return view('payment.index')->with('payment',$payment);
     }

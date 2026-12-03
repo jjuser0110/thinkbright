@@ -12,7 +12,7 @@
             <table id="example1" class="table table-bordered table-striped">
               <thead>
                 <tr>
-                  <th>Bank Name</th>
+                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th>Bank Name</th>
                   <th>Account Name</th>
                   <th>Account No</th>
                   <th>Amount</th>
@@ -23,6 +23,7 @@
               <tbody>
                 @foreach ($bankAccounts as $bankAccount)
                   <tr>
+                    @allbranches<td>{{ $bankAccount->branch?->name }}</td>@endallbranches
                     <td>{{ $bankAccount->bank->name ?? "" }}</td>
                     <td>{{ $bankAccount->account_name ?? "" }}</td>
                     <td>{{ $bankAccount->account_no ?? "" }}</td>

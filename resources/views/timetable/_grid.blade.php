@@ -22,6 +22,7 @@
               <div class="tb-slot">
                 <span class="tb-slot-time">{{ $slot->timeRange() }}</span>
                 <span>{{ $slot->activity }}</span>
+                @allbranches<span class="badge bg-gradient-secondary ms-1">{{ $slot->branch?->code ?: $slot->branch?->name }}</span>@endallbranches
                 @if ($slot->teacher)<span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $slot->teacher->name }}</span>@endif
                 @if ($slot->remarks)<span class="d-block text-xs text-secondary">{{ $slot->remarks }}</span>@endif
                 @if ($editable)

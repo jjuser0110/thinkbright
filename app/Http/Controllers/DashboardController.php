@@ -16,7 +16,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $todayTimetable = now()->isWeekday()
-            ? DaycareTimetable::with('teacher')->where('day', now()->dayOfWeekIso)->orderBy('start_time')->get()
+            ? DaycareTimetable::with(['teacher', 'branch'])->where('day', now()->dayOfWeekIso)->orderBy('start_time')->get()
             : collect();
 
         return $user->isAdmin()
@@ -41,15 +41,20 @@ class DashboardController extends Controller
         $month = AccountMonth::where('is_active', 1)
             ->whereRaw('CAST(year AS UNSIGNED) * 100 + CAST(month AS UNSIGNED) <= ?', [now()->year * 100 + now()->month])
             ->orderByRaw('CAST(year AS UNSIGNED) DESC, CAST(month AS UNSIGNED) DESC')
-            ->with('accounts')
             ->first();
-        $billing = $month ? [
-            'label' => $month->month.'/'.$month->year,
-            'month' => $month,
-            'billed' => $month->accounts->sum('total'),
-            'paid' => $month->accounts->whereNotNull('paid')->sum('total'),
-            'unpaid_count' => $month->accounts->whereNull('paid')->where('total', '>', 0)->count(),
-        ] : null;
+        $billing = null;
+        if ($month) {
+            // Each branch has its own billing month; add up every branch the user can see.
+            $months = AccountMonth::where('is_active', 1)->where('year', $month->year)->where('month', $month->month)->with('accounts')->get();
+            $accounts = $months->flatMap->accounts;
+            $billing = [
+                'label' => $month->month.'/'.$month->year,
+                'link' => $months->count() === 1 ? route('account_month.edit', $month) : route('account_month.index'),
+                'billed' => $accounts->sum('total'),
+                'paid' => $accounts->whereNotNull('paid')->sum('total'),
+                'unpaid_count' => $accounts->whereNull('paid')->where('total', '>', 0)->count(),
+            ];
+        }
 
         $classes = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))

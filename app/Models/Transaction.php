@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Transaction extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
     use SoftDeletes;
 
@@ -23,5 +24,11 @@ class Transaction extends Model
     public function bankAccount()
     {
         return $this->belongsTo(BankAccount::class);
+    }
+
+    /** A transaction belongs to the branch of its bank account. */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->bank_account_id ? BankAccount::allBranches()->whereKey($this->bank_account_id)->value('branch_id') : null;
     }
 }

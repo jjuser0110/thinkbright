@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 
 class OneToOneClass extends Model
 {
+    use Concerns\BelongsToBranch;
     /** ISO weekday number => English name. */
     public const DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
@@ -27,12 +28,18 @@ class OneToOneClass extends Model
 
     public function student()
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
     }
 
     public function teacher()
     {
-        return $this->belongsTo(User::class, 'teacher_id');
+        return $this->belongsTo(User::class, 'teacher_id')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
+    }
+
+    /** A class belongs to the student's branch (that is where it is billed). */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->student_id ? Student::allBranches()->whereKey($this->student_id)->value('branch_id') : null;
     }
 
     /** Active and running on the given date (today by default). */

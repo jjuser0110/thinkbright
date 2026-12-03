@@ -13,6 +13,7 @@
         <div class="tb-slot {{ $current ? 'tb-today' : '' }}">
           <span class="tb-slot-time">{{ $slot->timeRange() }} @if ($current)<span class="badge bg-gradient-primary ms-1">{{ __('Now') }}</span>@endif</span>
           {{ $slot->activity }}
+          @allbranches<span class="badge bg-gradient-secondary ms-1">{{ $slot->branch?->code ?: $slot->branch?->name }}</span>@endallbranches
           @if ($slot->teacher)<span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $slot->teacher->name }}</span>@endif
         </div>
       @empty

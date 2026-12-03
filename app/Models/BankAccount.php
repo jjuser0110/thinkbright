@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BankAccount extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
     use SoftDeletes;
 

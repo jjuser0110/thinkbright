@@ -11,7 +11,7 @@ class StudentController extends Controller
 {
     public function index()
     {
-        $student = Student::with('school')->orderByDesc('is_active')->orderBy('name')->get();
+        $student = Student::with(['school', 'branch'])->orderByDesc('is_active')->orderBy('name')->get();
 
         return view('student.index')->with('student', $student);
     }

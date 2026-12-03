@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Food extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
 	use SoftDeletes;
 	protected $fillable = [

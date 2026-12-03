@@ -11,6 +11,7 @@
             <form enctype="multipart/form-data" @if (isset($extra_received)) method="post" action="{{ route('extra_received.update',$extra_received) }}" @else method="post" action="{{ route('extra_received.store') }}" @endif>
               @csrf
               <div class="form-group row">
+                @include('branch._field', ['record' => $extra_received ?? null, 'class' => 'col-sm-6 margin_top'])
                 <div class="col-sm-6 margin_top">
                 <label for="name">Month</label>
                 <input type="month" class="form-control" id="month_year" name="month_year"  @if(isset($extra_received)) value="{{$extra_received->month_year}}" @endif autocomplete="off">

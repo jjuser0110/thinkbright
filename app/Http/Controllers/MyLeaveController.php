@@ -87,7 +87,10 @@ class MyLeaveController extends Controller
             'status' => 'pending',
         ]);
 
-        Notification::send(User::admins()->where('is_active', 1)->get(), new LeaveApplied($leave));
+        // The admins of this branch, and the superadmin, are told.
+        $approvers = User::admins()->where('is_active', 1)->get()
+            ->merge(User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
+        Notification::send($approvers, new LeaveApplied($leave));
 
         return redirect()->route('my_leave.index')->with('success', __('Leave application sent for approval.'));
     }

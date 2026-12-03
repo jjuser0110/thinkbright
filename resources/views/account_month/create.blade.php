@@ -11,6 +11,7 @@
             <form enctype="multipart/form-data" method="post" action="{{ route('account_month.store') }}">
               @csrf
               <div class="form-group row">
+                @include('branch._field', ['class' => 'col-sm-6 margin_top'])
                 <div class="col-sm-6 margin_top">
                 <label for="month">Account Month</label>
                 <input type="month" class="form-control" id="month" name="month" >
@@ -22,7 +23,7 @@
                   <select name="duplicate_from" class="form-control">
                     <option value=""></option>
                     @foreach($account_month as $a)
-                    <option value="{{$a->id}}">{{$a->month}}/{{$a->year}}</option>
+                    <option value="{{$a->id}}">{{$a->month}}/{{$a->year}}{{ \App\Support\BranchContext::viewingAll() ? ' ('.$a->branch?->name.')' : '' }}</option>
                     @endforeach
                   </select>
                 </div>

@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\AccountMonth;
 use App\Models\Bank;
 use App\Models\BankAccount;
+use App\Models\Branch;
 use App\Models\DaycareTimetable;
 use App\Models\ExtraReceived;
 use App\Models\Food;
@@ -36,6 +37,8 @@ use Illuminate\Support\Str;
  * It refuses to run in production and does nothing if the demo data is already there.
  * Demo teachers log in as teacher01 .. teacher20 with password "teacher123456";
  * TestLoginSeeder adds superadmin / superadmin123456 and teacher / teacher123456.
+ * There are three branches (Kepong, Puchong, Cheras). Branch admins: admin (Kepong),
+ * admin_puchong and admin_cheras, all with password "admin123456".
  */
 class DemoDataSeeder extends Seeder
 {
@@ -44,6 +47,12 @@ class DemoDataSeeder extends Seeder
     private const LAST_MONTH = '2026-12';
 
     private Carbon $today;
+
+    /** @var Branch[] Kepong, Puchong, Cheras */
+    private array $branches = [];
+
+    /** Admin of each branch, by branch id. */
+    private array $admins = [];
 
     public function run(): void
     {
@@ -65,6 +74,7 @@ class DemoDataSeeder extends Seeder
             $this->call(TestLoginSeeder::class);
             $this->moreBanks();
             $admin = $this->fillAdmin();
+            $this->branches($admin);
             $schools = $this->schools();
             $teachers = $this->teachers();
             $students = $this->students($schools);
@@ -75,7 +85,7 @@ class DemoDataSeeder extends Seeder
             $this->food();
             $this->salaries($teachers);
             $this->bankAccounts();
-            $this->leave($teachers, $admin);
+            $this->leave($teachers);
         });
 
         $this->command?->info('Demo data created. Teachers: teacher01..teacher20 / teacher123456');
@@ -116,7 +126,60 @@ class DemoDataSeeder extends Seeder
         return $months;
     }
 
+    /** Save a new model into the given branch (branch_id is not mass-assignable). */
+    private function make(string $class, array $attributes, int $branchId)
+    {
+        $model = new $class($attributes);
+        $model->branch_id = $branchId;
+        $model->save();
+
+        return $model;
+    }
+
+    /** Branch of the n-th teacher (0-19): 10 in Kepong, 6 in Puchong, 4 in Cheras. */
+    private function teacherBranch(int $i): Branch
+    {
+        return $this->branches[$i < 10 ? 0 : ($i < 16 ? 1 : 2)];
+    }
+
+    /** Branch of the n-th student (0-39): 20 in Kepong, 12 in Puchong, 8 in Cheras. */
+    private function studentBranch(int $i): Branch
+    {
+        return $this->branches[$i < 20 ? 0 : ($i < 32 ? 1 : 2)];
+    }
+
     // ---------------------------------------------------------------- data
+
+    private function branches(User $admin): void
+    {
+        // The migration made "Main Branch"; in the demo it is the Kepong head office.
+        $main = Branch::orderBy('id')->first();
+        if ($main->name === 'Main Branch') {
+            $main->update(['name' => 'Kepong', 'code' => 'KPG', 'address' => '12, Jalan Metro Prima, 52100 Kepong, Kuala Lumpur', 'phone' => '03-6250 1188']);
+        }
+        $this->branches = [
+            $main,
+            Branch::firstOrCreate(['name' => 'Puchong'], ['code' => 'PCG', 'address' => '8, Jalan Kenari 5, Bandar Puchong Jaya, 47100 Puchong', 'phone' => '03-8070 2266', 'is_active' => true]),
+            Branch::firstOrCreate(['name' => 'Cheras'], ['code' => 'CHR', 'address' => '27, Jalan Cerdas, Taman Connaught, 56000 Cheras', 'phone' => '03-9130 3344', 'is_active' => true]),
+        ];
+
+        $admin->branch_id = $main->id;
+        $admin->save();
+        $this->admins[$main->id] = $admin;
+
+        $password = Hash::make('admin123456');
+        foreach ([1 => ['admin_puchong', 'Wong Siew Mei', 'Mdm Wong'], 2 => ['admin_cheras', 'Rajesh a/l Kumar', 'Mr Rajesh']] as $k => [$username, $name, $short]) {
+            $user = User::where('username', $username)->first() ?? $this->make(User::class, [
+                'name' => $name, 'email' => "{$username}@thinkbright.test", 'password' => $password, 'role' => 'admin',
+                'ic' => $this->ic(Carbon::create(1984 + $k, 3 * $k, 10 + $k), $k === 2), 'contact' => $this->phone(),
+                'username' => $username, 'is_active' => 1, 'shortname' => $short,
+                'bank_id' => Bank::where('name', 'Maybank')->value('id'), 'bank_account' => '51426310'.mt_rand(1000, 9999),
+                'no_of_annual_leave' => 16, 'no_of_sick_leave' => 14, 'basic_salary' => 4000,
+            ], $this->branches[$k]->id);
+            $user->forceFill(['email_verified_at' => now(), 'remember_token' => Str::random(10)])->save();
+            $this->admins[$this->branches[$k]->id] = $user;
+        }
+    }
 
     private function moreBanks(): void
     {
@@ -189,7 +252,7 @@ class DemoDataSeeder extends Seeder
             $n = sprintf('%02d', $i + 1);
             $dob = Carbon::create(mt_rand(1978, 2000), mt_rand(1, 12), mt_rand(1, 28));
             $joined = Carbon::parse('2025-03-01')->addDays($i * 2);
-            $user = User::create([
+            $user = $this->make(User::class, [
                 'name' => $name,
                 'email' => "teacher{$n}@thinkbright.test",
                 'password' => $password,
@@ -204,7 +267,7 @@ class DemoDataSeeder extends Seeder
                 'no_of_annual_leave' => $this->pick([12, 12, 14, 16]),
                 'no_of_sick_leave' => 14,
                 'basic_salary' => $this->pick([2200, 2400, 2500, 2600, 2800, 3000, 3200, 3500]),
-            ]);
+            ], $this->teacherBranch($i)->id);
             $user->forceFill([
                 'email_verified_at' => $joined, 'remember_token' => Str::random(10),
                 'created_at' => $joined, 'updated_at' => $joined,
@@ -243,7 +306,7 @@ class DemoDataSeeder extends Seeder
             $transport = $i % 2 === 0;
             $momSur = $surnames[($i + 5) % 16][0];
 
-            $student = Student::create([
+            $student = $this->make(Student::class, [
                 'name' => "{$sur} {$name}",
                 'c_name' => $cSur.$cName,
                 'dob' => $dob->toDateString(),
@@ -265,7 +328,7 @@ class DemoDataSeeder extends Seeder
                 'bath_lunch_fee' => $bath ? 160 : 0,
                 'transport' => $transport,
                 'transport_fee' => $transport ? (float) $school->transport_fee : 0,
-            ]);
+            ], $this->studentBranch($i)->id);
             $student->forceFill(['created_at' => $joined, 'updated_at' => $joined])->save();
             $student->joinIndex = $joinIndex;
             $student->leftIndex = $i >= 37 ? 15 + ($i - 37) : null; // last billed month index
@@ -278,6 +341,8 @@ class DemoDataSeeder extends Seeder
     private function timetable(array $teachers): void
     {
         $subjects = [1 => 'Bahasa Melayu', 2 => 'English', 3 => 'Mathematics', 4 => 'Science', 5 => 'Chinese'];
+        foreach ($this->branches as $branch) {
+        $staff = array_values(array_filter($teachers, fn ($t) => $t->branch_id === $branch->id && $t->is_active));
         foreach (DaycareTimetable::DAYS as $day => $dayName) {
             $slots = [
                 ['12:30', '13:15', 'Lunch', 'Pick-up from school, then lunch'],
@@ -288,11 +353,12 @@ class DemoDataSeeder extends Seeder
                 ['17:00', '18:30', 'Reading & free play', 'Parents pick up from 17:30'],
             ];
             foreach ($slots as $k => [$start, $end, $activity, $remarks]) {
-                DaycareTimetable::create([
+                $this->make(DaycareTimetable::class, [
                     'day' => $day, 'start_time' => $start, 'end_time' => $end, 'activity' => $activity,
-                    'teacher_id' => $teachers[($day * 3 + $k) % 19]->id, 'remarks' => $remarks,
-                ]);
+                    'teacher_id' => $staff[($day * 3 + $k) % count($staff)]->id, 'remarks' => $remarks,
+                ], $branch->id);
             }
+        }
         }
     }
 
@@ -305,7 +371,8 @@ class DemoDataSeeder extends Seeder
 
         for ($i = 0; $i < 25; $i++) {
             $student = $students[($i * 3) % 37];
-            $teacher = $teachers[$i % 19];
+            $staff = array_values(array_filter($teachers, fn ($t) => $t->branch_id === $student->branch_id && $t->is_active));
+            $teacher = $staff[$i % count($staff)];
             [$start, $end] = $this->pick($times);
             $startDate = Carbon::parse(self::FIRST_MONTH.'-01')->addMonths(max($student->joinIndex, mt_rand(0, 16)));
             $ended = $i % 5 === 4; // a few classes have finished
@@ -338,12 +405,18 @@ class DemoDataSeeder extends Seeder
         $remarks = ['Paid by online transfer', 'Paid in cash', 'Paid by DuitNow QR', 'Paid by cheque', 'Paid by online transfer'];
 
         foreach ($this->months() as $index => $month) {
-            $am = AccountMonth::create(['month' => $month->format('m'), 'year' => $month->format('Y'), 'is_active' => 1]);
-            $am->forceFill(['created_at' => $month->copy()->subDays(2), 'updated_at' => $month->copy()->subDays(2)])->save();
             $isCurrent = $month->format('Y-m') === $this->today->format('Y-m');
             $paidRows = [];
+            // Each branch bills its own students in its own billing month.
+            $branchMonths = [];
+            foreach ($this->branches as $branch) {
+                $am = $this->make(AccountMonth::class, ['month' => $month->format('m'), 'year' => $month->format('Y'), 'is_active' => 1], $branch->id);
+                $am->forceFill(['created_at' => $month->copy()->subDays(2), 'updated_at' => $month->copy()->subDays(2)])->save();
+                $branchMonths[$branch->id] = $am;
+            }
 
             foreach ($students as $s) {
+                $am = $branchMonths[$s->branch_id];
                 if ($index < $s->joinIndex || ($s->leftIndex !== null && $index > $s->leftIndex)) {
                     continue;
                 }
@@ -402,11 +475,13 @@ class DemoDataSeeder extends Seeder
 
     private function expenses(): void
     {
+        $rent = [2800, 2200, 1900]; // Kepong, Puchong, Cheras
+        foreach ($this->branches as $b => $branch) {
         foreach ($this->months() as $month) {
             $m = $month->format('m');
             $y = $month->format('Y');
             $bills = [
-                ['Shop rent', 'Monthly rent for the centre premises', 2800],
+                ['Shop rent', 'Monthly rent for the centre premises', $rent[$b]],
                 ['Electricity (TNB)', 'TNB bill for '.$month->format('M Y'), mt_rand(320, 520)],
                 ['Water (Air Selangor)', 'Water bill for '.$month->format('M Y'), mt_rand(55, 95)],
                 ['Internet (Unifi)', 'Unifi 300Mbps monthly plan', 139],
@@ -420,7 +495,7 @@ class DemoDataSeeder extends Seeder
                 ]);
             }
             foreach ($bills as [$title, $desc, $amount]) {
-                Payment::create(['month' => $m, 'year' => $y, 'title' => $title, 'description' => $desc, 'amount' => $amount]);
+                $this->make(Payment::class, ['month' => $m, 'year' => $y, 'title' => $title, 'description' => $desc, 'amount' => $amount], $branch->id);
             }
 
             $income = $this->pick([
@@ -429,7 +504,8 @@ class DemoDataSeeder extends Seeder
                 ['Uniform sales', 'Centre T-shirts sold', mt_rand(100, 300)],
                 ['Late pick-up charges', 'Late pick-up after 18:30', mt_rand(30, 120)],
             ]);
-            ExtraReceived::create(['month' => $m, 'year' => $y, 'title' => $income[0], 'description' => $income[1], 'amount' => $income[2]]);
+            $this->make(ExtraReceived::class, ['month' => $m, 'year' => $y, 'title' => $income[0], 'description' => $income[1], 'amount' => $income[2]], $branch->id);
+        }
         }
     }
 
@@ -447,17 +523,19 @@ class DemoDataSeeder extends Seeder
             $foodTypes[] = FoodType::create(['name' => $name, 'price' => $price]);
         }
 
+        foreach ($this->branches as $b => $branch) {
         foreach ($this->months() as $month) {
             $lastDay = $month->format('Y-m') === $this->today->format('Y-m') ? $this->today->day : $month->daysInMonth;
-            for ($k = 0; $k < 6; $k++) {
+            for ($k = 0; $k < [6, 4, 3][$b]; $k++) {
                 $type = $this->pick($foodTypes);
                 $qty = mt_rand(1, 10);
-                Food::create([
+                $this->make(Food::class, [
                     'month' => $month->format('m'), 'year' => $month->format('Y'),
                     'date_of_food' => $month->copy()->day(mt_rand(1, $lastDay))->toDateString(),
                     'food_type_id' => $type->id, 'quantity' => $qty, 'total' => round($type->price * $qty, 2),
-                ]);
+                ], $branch->id);
             }
+        }
         }
     }
 
@@ -517,18 +595,19 @@ class DemoDataSeeder extends Seeder
     private function bankAccounts(): void
     {
         $owners = ['Thinkbright Daycare Centre', 'Thinkbright Education Sdn Bhd'];
+        // Bank accounts are shared out over the branches (i % 3).
         $banks = Bank::orderBy('id')->get();
 
         for ($i = 0; $i < 20; $i++) {
             $capital = $this->pick([5000, 10000, 15000, 20000, 30000]);
             $opened = Carbon::parse('2025-03-15')->addDays($i * 3);
-            $account = BankAccount::create([
+            $account = $this->make(BankAccount::class, [
                 'bank_id' => $banks[$i % $banks->count()]->id,
                 'account_name' => $owners[$i % 2].($i >= 2 ? ' - '.$this->pick(['Operations', 'Fees Collection', 'Payroll', 'Savings', 'Fixed Deposit']) : ''),
                 'account_no' => (string) mt_rand(1000, 9999).mt_rand(100000, 999999).mt_rand(10, 99),
                 'capital' => $capital,
                 'amount' => 0,
-            ]);
+            ], $this->branches[$i % 3]->id);
             $account->forceFill(['created_at' => $opened, 'updated_at' => $opened])->save();
 
             $rows = [['date' => $opened, 'type' => 'capital', 'description' => 'Opening capital', 'amount' => $capital, 'remarks' => 'Initial deposit when account opened']];
@@ -551,7 +630,7 @@ class DemoDataSeeder extends Seeder
         }
     }
 
-    private function leave(array $teachers, User $admin): void
+    private function leave(array $teachers): void
     {
         $reasons = [
             'annual' => ['Family trip to Penang', 'Balik kampung for festival', 'Attending sister\'s wedding', 'Personal matters', 'Renewing passport', 'Child\'s school event'],
@@ -560,6 +639,7 @@ class DemoDataSeeder extends Seeder
 
         for ($i = 0; $i < 30; $i++) {
             $teacher = $teachers[$i % 19];
+            $admin = $this->admins[$teacher->branch_id]; // the teacher's own branch admin decides
             $type = $i % 3 === 0 ? 'sick' : 'annual';
             $start = Carbon::parse('2026-01-05')->addDays(mt_rand(0, 360));
             while ($start->isWeekend()) {

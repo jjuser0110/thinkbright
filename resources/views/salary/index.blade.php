@@ -12,7 +12,7 @@
             <table id="example1" class="table table-bordered table-striped">
               <thead>
                 <tr>
-                  <th >Teacher Name</th>
+                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Teacher Name</th>
                   <th >Payment Month</th>
                   <th >Payment Date</th>
                   <th >Gross Pay</th>
@@ -27,6 +27,7 @@
               <tbody>
                 @foreach ($salary as $c)
                   <tr>
+                    @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->user->name ??""}}</td>
                     <td>{{$c->year_month ??""}}</td>
                     <td>{{$c->payment_date ??""}}</td>

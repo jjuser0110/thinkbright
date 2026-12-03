@@ -12,7 +12,7 @@
             <table id="example1" class="table table-bordered table-striped">
               <thead>
                 <tr>
-                  <th >Date</th>
+                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Date</th>
                   <th >Food Type</th>
                   <th >Quantity</th>
                   @if(Auth::user()->role=='superadmin')
@@ -24,6 +24,7 @@
               <tbody>
                 @foreach ($food as $c)
                   <tr>
+                    @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->date_of_food ??""}}</td>
                     <td>{{$c->food_type->name ??""}}</td>
                     <td>{{$c->quantity ??""}}</td>

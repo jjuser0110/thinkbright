@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class LeaveApplication extends Model
 {
+    use Concerns\BelongsToBranch;
     public const TYPES = ['annual' => 'Annual leave', 'sick' => 'Sick leave'];
 
     protected $fillable = [
@@ -24,12 +25,18 @@ class LeaveApplication extends Model
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
     }
 
     public function approver()
     {
-        return $this->belongsTo(User::class, 'approved_by');
+        return $this->belongsTo(User::class, 'approved_by')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
+    }
+
+    /** Leave is handled by the admin of the staff member's branch. */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->user_id ? User::allBranches()->whereKey($this->user_id)->value('branch_id') : null;
     }
 
     public function typeLabel(): string

@@ -12,7 +12,7 @@
             <table id="example1" class="table table-bordered table-striped">
               <thead>
                 <tr>
-                  <th >Month</th>
+                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Month</th>
                   <th >Year</th>
                   <th >Title</th>
                   <th >Description</th>
@@ -23,6 +23,7 @@
               <tbody>
                 @foreach ($extra_received as $c)
                   <tr>
+                    @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->month_name ??""}}</td>
                     <td>{{$c->year ??""}}</td>
                     <td>{{$c->title ??""}}</td>

@@ -32,6 +32,7 @@
             <form enctype="multipart/form-data" @if (isset($food)) method="post" action="{{ route('food.update',$food) }}" @else method="post" action="{{ route('food.store') }}" @endif>
               @csrf
               <div class="form-group row">
+                @include('branch._field', ['record' => $food ?? null, 'class' => 'col-sm-6 margin_top'])
                 <div class="col-sm-6 margin_top">
                 <label for="name">Date</label>
                 <input type="date" class="form-control dateformat" id="date_of_food" name="date_of_food" data-date="" data-date-format="DD MMMM YYYY" @if(isset($food)) value="{{$food->date_of_food}}" @else value="<?php echo date('Y-m-d'); ?>" @endif required autocomplete="off">

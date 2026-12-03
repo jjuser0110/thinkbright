@@ -20,6 +20,7 @@
         <tr>
           <th>{{ __('Name') }}</th>
           <th>{{ __('Chinese Name') }}</th>
+          @allbranches<th>{{ __('Branch') }}</th>@endallbranches
           <th>{{ __('School') }}</th>
           <th>{{ __('Level') }}</th>
           <th>{{ __('Class') }}</th>
@@ -35,6 +36,7 @@
           <tr>
             <td>{{ $s->name }}</td>
             <td>{{ $s->c_name }}</td>
+            @allbranches<td>{{ $s->branch?->name }}</td>@endallbranches
             <td>{{ $s->school->name ?? '' }}</td>
             <td>{{ $s->level }}</td>
             <td>{{ $s->class }}</td>

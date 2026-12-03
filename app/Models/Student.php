@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Student extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
     use SoftDeletes;
 

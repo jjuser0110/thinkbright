@@ -13,7 +13,7 @@ class SalaryController extends Controller
 {
     public function index(Request $request)
     {
-        $salary = Salary::all();
+        $salary = Salary::with(['branch', 'user'])->get();
         
         return view('salary.index')->with('salary',$salary);
     }

@@ -11,6 +11,7 @@
         <div class="card-header pb-0"><h6 class="mb-0">{{ __('Personal details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
+            @include('branch._field', ['record' => $user ?? null, 'hint' => __('To move this person to another branch, use Branches > Transfer.')])
             <div class="col-md-6">
               <label class="form-label" for="name">{{ __('Name') }} *</label>
               <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $user->name ?? '') }}" required autocomplete="off">
@@ -34,6 +35,16 @@
               <label class="form-label" for="contact">{{ __('Contact') }}</label>
               <input type="text" class="form-control" id="contact" name="contact" value="{{ old('contact', $user->contact ?? '') }}" autocomplete="off">
             </div>
+            @superadmin
+              <div class="col-md-6">
+                <label class="form-label" for="role">{{ __('Role') }}</label>
+                <select class="form-select" id="role" name="role">
+                  <option value="teacher" @selected(old('role', $user->role ?? 'teacher') === 'teacher')>{{ __('Teacher') }}</option>
+                  <option value="admin" @selected(old('role', $user->role ?? 'teacher') === 'admin')>{{ __('Admin') }}</option>
+                </select>
+                <div class="form-text">{{ __('An admin manages one branch.') }}</div>
+              </div>
+            @endsuperadmin
             <div class="col-md-6">
               <label class="form-label" for="is_active">{{ __('Status') }}</label>
               <select class="form-select" id="is_active" name="is_active">

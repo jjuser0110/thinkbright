@@ -12,7 +12,7 @@ class ExtraReceivedController extends Controller
 {
     public function index(Request $request)
     {
-        $extra_received = ExtraReceived::all();
+        $extra_received = ExtraReceived::with('branch')->get();
         
         return view('extra_received.index')->with('extra_received',$extra_received);
     }

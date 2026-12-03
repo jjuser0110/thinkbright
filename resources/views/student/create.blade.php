@@ -12,6 +12,7 @@
         <div class="card-header pb-0"><h6 class="mb-0">{{ __('Student details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
+            @include('branch._field', ['record' => $s, 'class' => 'col-md-12', 'hint' => __('To move this student to another branch, use Branches > Transfer.')])
             <div class="col-md-6">
               <label class="form-label" for="name">{{ __('Student Name') }} *</label>
               <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $s->name ?? '') }}" required autocomplete="off">

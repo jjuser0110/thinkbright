@@ -3,6 +3,7 @@
   $unread = $user->unreadNotifications()->latest()->take(5)->get();
   $unreadCount = $user->unreadNotifications()->count();
   $locales = \App\Http\Middleware\SetLocale::LOCALES;
+  $currentBranch = \App\Support\BranchContext::current();
 @endphp
 
 <nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl tb-topbar" id="navbarBlur" navbar-scroll="true">
@@ -22,6 +23,33 @@
           </div>
         </a>
       </li>
+
+      {{-- Branch: the superadmin switches between branches; everyone else just sees theirs --}}
+      @if ($user->isSuperadmin())
+        <li class="nav-item dropdown d-flex align-items-center">
+          <a href="javascript:;" class="nav-link text-body p-0" id="branchDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Branch') }}">
+            <i class="fa-solid fa-code-branch fa-lg"></i>
+            <span class="text-sm ms-1 font-weight-bold">{{ $currentBranch?->name ?? __('All branches') }}</span>
+            <i class="fa-solid fa-caret-down text-xs ms-1"></i>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="branchDropdown">
+            <li class="px-2 pb-1 text-xs text-secondary">{{ __('Show data for') }}</li>
+            @foreach ([null => __('All branches')] + \App\Models\Branch::options($currentBranch?->id)->pluck('name', 'id')->all() as $id => $name)
+              <li>
+                <form method="POST" action="{{ route('branch.switch') }}">
+                  @csrf
+                  <input type="hidden" name="branch_id" value="{{ $id }}">
+                  <button type="submit" class="dropdown-item border-radius-md {{ ($currentBranch?->id) == $id ? 'active' : '' }}">{{ $name }}</button>
+                </form>
+              </li>
+            @endforeach
+          </ul>
+        </li>
+      @elseif ($user->branch)
+        <li class="nav-item d-flex align-items-center">
+          <span class="text-sm text-body" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch me-1"></i>{{ $user->branch->name }}</span>
+        </li>
+      @endif
 
       {{-- Notifications --}}
       <li class="nav-item dropdown d-flex align-items-center">

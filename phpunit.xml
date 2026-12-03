@@ -23,6 +23,8 @@
         <server name="CACHE_DRIVER" value="array"/>
         <!-- <server name="DB_CONNECTION" value="sqlite"/> -->
         <!-- <server name="DB_DATABASE" value=":memory:"/> -->
+        <!-- Tests wipe their database: use a separate local MySQL database, never the real one. -->
+        <server name="DB_DATABASE" value="thinkbright_test"/>
         <server name="MAIL_MAILER" value="array"/>
         <server name="QUEUE_CONNECTION" value="sync"/>
         <server name="SESSION_DRIVER" value="array"/>

@@ -13,7 +13,7 @@ class FoodController extends Controller
 {
     public function index(Request $request)
     {
-        $food = Food::all();
+        $food = Food::with(['branch', 'food_type'])->get();
         
         return view('food.index')->with('food',$food);
     }

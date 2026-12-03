@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Salary extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
 	use SoftDeletes;
 	protected $fillable = [
@@ -43,6 +44,12 @@ class Salary extends Model
     
     public function user()
     {
-        return $this->belongsTo('App\Models\User','user_id');
+        return $this->belongsTo('App\Models\User','user_id')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
+    }
+
+    /** A salary is paid by the branch the staff member works in. */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->user_id ? User::allBranches()->whereKey($this->user_id)->value('branch_id') : null;
     }
 }

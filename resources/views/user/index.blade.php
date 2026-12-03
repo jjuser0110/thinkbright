@@ -13,6 +13,7 @@
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>
+          @allbranches<th>{{ __('Branch') }}</th>@endallbranches
           <th>{{ __('Username') }}</th>
           <th>{{ __('Contact') }}</th>
           <th class="text-end">{{ __('Basic salary') }}</th>
@@ -26,6 +27,7 @@
         @foreach ($user as $c)
           <tr>
             <td>{{ $c->name }} @if ($c->role === 'admin')<span class="badge bg-gradient-secondary ms-1">{{ __('Admin') }}</span>@endif</td>
+            @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
             <td>{{ $c->username }}</td>
             <td>{{ $c->contact }}</td>
             <td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>

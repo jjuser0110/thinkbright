@@ -11,6 +11,7 @@
             <form enctype="multipart/form-data" @if (isset($bankAccount)) method="post" action="{{ route('bank_account.update', $bankAccount) }}" @else method="post" action="{{ route('bank_account.store') }}" @endif>
               @csrf
               <div class="form-group row">
+                @include('branch._field', ['record' => $bankAccount ?? null, 'class' => 'col-sm-6 margin_top'])
                 <div class="col-sm-6 margin_top">
                     <label for="bank_id">Bank</label>
                     <select name="bank_id" class="form-control" required>

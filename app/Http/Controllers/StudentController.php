@@ -44,6 +44,8 @@ class StudentController extends Controller
             'charges' => $student->monthlyCharges(),
             'oneToOne' => $student->oneToOneClasses()->allBranches()->with('teacher')->orderByDesc('start_date')->get(),
             'since' => $since,
+            'comments' => ($comments = \App\Models\StudentComment::forStudent($student->id, request()->boolean('older_comments')))[0],
+            'olderComments' => $comments[1],
             'attendanceCounts' => $counts,
             'attendanceRate' => \App\Models\ClassAttendance::rateOf($counts),
             'missed' => $attendance->whereIn('status', ['absent', 'leave', 'cancelled'])->take(10),

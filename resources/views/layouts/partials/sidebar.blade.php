@@ -18,6 +18,7 @@
     ['label' => 'Daycare Attendance', 'icon' => 'fa-clipboard-check', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*'], 'admin' => false],
     ['label' => 'Daycare Timetable', 'icon' => 'fa-calendar-week', 'route' => 'timetable.view', 'pattern' => ['timetable.view'], 'admin' => false],
     ['label' => '1-to-1 Timetable', 'icon' => 'fa-calendar-days', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => false],
+    ['label' => 'Student Comments', 'icon' => 'fa-comment-dots', 'route' => 'student_comment.index', 'pattern' => ['student_comment.*'], 'admin' => false],
     ['label' => 'My Leave', 'icon' => 'fa-plane-departure', 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
     ['label' => 'My Salary', 'icon' => 'fa-wallet', 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
 

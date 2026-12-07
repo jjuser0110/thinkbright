@@ -1,153 +1,173 @@
 @extends('layouts.app')
 
-<link rel="stylesheet" href="{{ asset('plugins/datatables-bs4/css/dataTables.bootstrap4.min.css') }}">
+@php
+  $rm = fn ($v) => number_format((float) $v, 2);
+  $collected = $account->sum(fn ($a) => (float) $a->total);
+  $monthLabel = \Carbon\Carbon::parse($month_filter.'-01')->format('F Y');
+@endphp
+
+@push('styles')
+<style>
+  .tb-rc th, .tb-rc td { white-space: nowrap; vertical-align: middle; font-size: .8rem; padding: .45rem .6rem; }
+  .tb-rc thead th { background: #f8f9fa; font-size: .7rem; text-transform: uppercase; letter-spacing: .02em; }
+  .tb-rc td.num, .tb-rc th.num { text-align: right; }
+  .tb-rc td.num.zero { color: #c0c4cc; }
+  .tb-rc tfoot td { font-weight: 700; background: #fdf3fb; border-top: 2px solid #e9aede; }
+  .tb-rc .total { font-weight: 700; }
+  .tb-rc-items label { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem .5rem; border-radius: .4rem; cursor: pointer; margin: 0; }
+  .tb-rc-items label:hover { background: #f8e8f5; }
+  [data-theme="dark"] .tb-rc thead th { background: #1f2333; }
+  [data-theme="dark"] .tb-rc tfoot td { background: #2a2036; }
+</style>
+@endpush
+
 @section('body')
-<h4 class="font-weight-bolder mb-0">Receipt</h4>
-<div class="row" style="margin-top:20px">
-    <div class="card">
-      <div class="card-body p-3">
-          
-        <form class="form-inline" method="GET">
-            <div class="row">
-                <div class="col-lg-3 col-md-6 col-xs-6">
-    				<input type="month" class="form-control" name="month_filter" value="{{$month_filter??''}}">
-        		</div>
-        		<div class="col-lg-3 col-md-6 col-xs-6">
-    				<button class="btn" type="submit">Search</button>
-        		</div>
-    		</div>
-		</form>
-        <div class="row">
-            <table id="example1" class="table table-bordered table-striped">
-              <thead>
-                <tr>
-                  <th >Name</th>
-                  <th >Month</th>
-                  <th >Year</th>
-                  <th >Total</th>
-                  <th >Latest Print</th>
-                  <th >Print Count</th>
-                  <th ></th>
-                </tr>
-              </thead>
-              <tbody>
-                @foreach ($account as $a)
-                  <tr>
-                    <td>{{$a->student->name ??""}}</td>
-                    <td>{{$a->month->month_name ??""}}</td>
-                    <td>{{$a->month->year ??""}}</td>
-                    <td>{{$a->total ??""}}</td>
-                    <td>{{$a->print_record->created_at ??""}}</td>
-                    <td>{{$a->print_records->count() ??""}}</td>
-                    <td>
-                      <button style="text-decoration: none; color: inherit;"  onclick="openModal({{$a}})">
-                      <i class="fa-solid fa-print"></i>
-                      </button>
-                        
-                    </td>
-                  </tr>
-                  @endforeach
-              </tbody>  
-            </table>
-        </div>
-        <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-          <div class="modal-dialog" role="document">
-            <div class="modal-content">
-              <div class="modal-header">
-                <h5 class="modal-title" id="exampleModalLabel">Modal title</h5>
-                <button type="button" class="close" onclick="closeModal()">
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              </div>
-              <div class="modal-body">
-                <input type="text" name="account_id" id="account_id" hidden>
-                <input type="checkbox" onClick="toggle(this)" value="select_all"/> Select All<br/>
-                <input type="checkbox"  name="selected_field[]"  value="tuition"> Tuition <br>
-                <input type="checkbox"  name="selected_field[]"  value="tuition_extra"> Tuition Extra<br>
-                <input type="checkbox"  name="selected_field[]"  value="one_to_one"> 1-to-1 Class<br>
-                <input type="checkbox"  name="selected_field[]"  value="food"> Food <br>
-                <input type="checkbox"  name="selected_field[]"  value="transport"> Transport <br>
-                <input type="checkbox"  name="selected_field[]"  value="transport_extra"> Transport Extra <br>
-                <input type="checkbox"  name="selected_field[]"  value="deposit"> Deposit <br>
-                <input type="checkbox"  name="selected_field[]"  value="material"> Material <br>
-                <input type="checkbox"  name="selected_field[]"  value="registration"> Registration <br>
-                <input type="checkbox"  name="selected_field[]"  value="extra"> Extra <br>
-                <input type="text" class="form-control" name="extra_desc" id="extra_desc" placeholder="Extra descriptions"><br>
-                <input type="checkbox"  name="selected_field[]"  value="extra_2"> Extra_2 <br>
-                <input type="text" class="form-control" name="extra_desc_2" id="extra_desc_2" placeholder="Extra descriptions 2" ><br>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
-                <button type="button" class="btn btn-primary" onclick="openPDF()">Save changes</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h4 class="font-weight-bolder mb-0">{{ __('Receipt') }}</h4>
+    <p class="text-sm text-secondary mb-0">{{ __('Students ticked Paid for :month. Print their receipt here.', ['month' => $monthLabel]) }}</p>
+  </div>
+  <form method="GET" class="d-flex gap-2">
+    <input type="month" class="form-control form-control-sm" name="month_filter" value="{{ $month_filter ?? '' }}" onchange="this.form.submit()" aria-label="{{ __('Month') }}">
+  </form>
 </div>
 
+
+<div class="card">
+  <div class="card-body p-3">
+    @if ($account->isEmpty())
+      <p class="text-sm text-secondary mb-0">{{ __('Nobody has paid for this month yet. Tick "Paid" on the monthly bill when the money comes in.') }}</p>
+    @else
+    <div class="table-responsive">
+      <table class="table table-hover tb-rc mb-0" id="example1">
+        <thead>
+          <tr>
+            <th>{{ __('Name') }}</th>
+            <th>{{ __('Month') }}</th>
+            <th>{{ __('Year') }}</th>
+            <th class="num">{{ __('Total (RM)') }}</th>
+            <th>{{ __('Latest Print') }}</th>
+            <th>{{ __('Print Count') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach ($account as $a)
+            <tr>
+              <td class="font-weight-bold">{{ $a->student->name ?? '' }}</td>
+              <td>{{ $a->month->month_name ?? '' }}</td>
+              <td>{{ $a->month->year ?? '' }}</td>
+              <td class="num total">{{ $rm($a->total) }}</td>
+              <td>{{ $a->print_record?->created_at?->format('d M Y, h:i A') ?? '-' }}</td>
+              <td>{{ $a->print_records->count() }}</td>
+              <td>
+                <button type="button" class="btn btn-sm bg-gradient-primary mb-0 px-3" onclick='openModal(@json(collect($a->only(array_keys(\App\Http\Controllers\ReceiptController::ITEMS)))->put("id", $a->id)->put("name", $a->student->name ?? "")))'>
+                  <i class="fa-solid fa-print me-1"></i>{{ __('Receipt') }}
+                </button>
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">{{ __('Total collected') }}</td>
+            <td class="num">{{ $rm($collected) }}</td>
+            <td colspan="3"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    @endif
+  </div>
+</div>
+
+<div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="exampleModalLabel">{{ __("Choose items for the receipt") }}</h5>
+        <button type="button" class="btn-close text-dark" onclick="closeModal()" aria-label="{{ __('Close') }}"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-sm mb-2" id="rc-name"></p>
+        <input type="text" name="account_id" id="account_id" hidden>
+        <label class="d-flex align-items-center gap-2 text-sm mb-2"><input type="checkbox" class="tb-tick" onClick="toggle(this)" value="select_all"> {{ __('Select all') }}</label>
+        <div class="tb-rc-items text-sm">
+          @foreach (\App\Http\Controllers\ReceiptController::ITEMS as $f => $label)
+            <label data-item="{{ $f }}">
+              <span class="d-flex align-items-center gap-2"><input type="checkbox" class="tb-tick" name="selected_field[]" value="{{ $f }}"> {{ __($label) }}</span>
+              <span class="text-secondary" data-amount></span>
+            </label>
+            @if ($f === 'extra')<input type="text" class="form-control form-control-sm mb-2" name="extra_desc" id="extra_desc" placeholder="{{ __('Extra description') }}">@endif
+            @if ($f === 'extra_2')<input type="text" class="form-control form-control-sm mb-2" name="extra_desc_2" id="extra_desc_2" placeholder="{{ __('Extra 2 description') }}">@endif
+          @endforeach
+        </div>
+        <div class="d-flex justify-content-between border-top mt-2 pt-2 text-sm font-weight-bold"><span>{{ __('Receipt total') }}</span><span id="rc-total">RM 0.00</span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary mb-0" onclick="closeModal()">{{ __("Close") }}</button>
+        <button type="button" class="btn bg-gradient-primary mb-0" onclick="openPDF()"><i class="fa-solid fa-print me-1"></i>{{ __("Print receipt") }}</button>
+      </div>
+    </div>
+  </div>
+</div>
 @endsection
-<script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<script src="{{ asset('plugins/datatables/jquery.dataTables.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-bs4/js/dataTables.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-responsive/js/dataTables.responsive.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-responsive/js/responsive.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/dataTables.buttons.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.html5.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.print.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.colVis.min.js') }}"></script>
+
+@push('scripts')
 <script>
-    $(function () {
-      $("#example1").DataTable({
-        "responsive": true, "lengthChange": false, "autoWidth": false,
-  // "buttons": ["copy", "csv", "excel", "pdf", "print", "colvis"]
-  }).buttons().container().appendTo('#example1_wrapper .col-md-6:eq(0)');
-    });
+    var current = {};
+    function money(v) { return 'RM ' + (Math.round((parseFloat(v) || 0) * 100) / 100).toFixed(2); }
 
-
+    // Open the item list with every item that has an amount already ticked.
     function openModal(data){
+      current = data;
+      document.getElementById("account_id").value = data.id;
+      document.getElementById("rc-name").textContent = data.name;
+      document.querySelectorAll('.tb-rc-items [data-item]').forEach(function (row) {
+        var v = parseFloat(data[row.dataset.item]) || 0;
+        row.querySelector('input').checked = v > 0;
+        row.querySelector('[data-amount]').textContent = v ? money(v) : '-';
+      });
+      receiptTotal();
       $('#exampleModal').modal('show');
-      document.getElementById("account_id").value=data.id;
     }
     function closeModal(){
       $('#exampleModal').modal('hide');
     }
+    function receiptTotal() {
+      var t = 0;
+      document.querySelectorAll('input[name="selected_field[]"]:checked').forEach(function (c) { t += parseFloat(current[c.value]) || 0; });
+      document.getElementById('rc-total').textContent = money(t);
+    }
+    document.addEventListener('change', function (e) { if (e.target.name === 'selected_field[]') receiptTotal(); });
 
     function toggle(source) {
-      var  checkboxes = document.getElementsByName('selected_field[]');
-      for(var i=0, n=checkboxes.length;i<n;i++) {
-        checkboxes[i].checked = source.checked;
-      }
+      document.getElementsByName('selected_field[]').forEach(function (c) { c.checked = source.checked; });
+      receiptTotal();
     }
 
     function openPDF(){
       var array = [];
-      var checkboxes = document.querySelectorAll('input[type=checkbox]:checked');
-
-      for (var i = 0; i < checkboxes.length; i++) {
-        array.push(checkboxes[i].value);
-      }
+      document.querySelectorAll('input[name="selected_field[]"]:checked').forEach(function (c) { array.push(c.value); });
+      if (!array.length) { alert(@json(__('Tick at least one item.'))); return; }
       var postData = {};
       postData.selected_field = array;
       postData.account_id = document.getElementById("account_id").value;
       postData.extra_desc = document.getElementById("extra_desc").value;
       postData.extra_desc_2 = document.getElementById("extra_desc_2").value;
       postData._token = "{{ csrf_token() }}";
-      console.log(postData);
       $.ajax({
-        url: "<?php echo route("receipt.pdfDetails") ?>",
+        url: "{{ route('receipt.pdfDetails') }}",
         method: "POST",
         data: postData,
         success: function(response){
-          console.log(response);
           pdf_generate(response);
+          closeModal();
+          setTimeout(function () { location.reload(); }, 800); // show the new receipt no. and print count
         }
       });
     }
 
-    
     var height = 20;
     function pdf_generate(data){
       console.log(data);
@@ -224,3 +244,4 @@
       //location.reload();
     }
   </script>
+@endpush

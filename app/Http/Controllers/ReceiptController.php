@@ -13,6 +13,21 @@ use \NumberFormatter;
 
 class ReceiptController extends Controller
 {
+    /** Bill items that can go on a receipt, with the name shown when choosing them. */
+    public const ITEMS = [
+        'tuition' => 'Tuition',
+        'tuition_extra' => 'Additional Tuition Fees',
+        'one_to_one' => '1-to-1 Class',
+        'food' => 'Bath & Lunch',
+        'transport' => 'Transport',
+        'transport_extra' => 'Transport Extra',
+        'deposit' => 'Deposit',
+        'material' => 'Material',
+        'registration' => 'Registration',
+        'extra' => 'Extra',
+        'extra_2' => 'Extra 2',
+    ];
+
     public function index(Request $request)
     {
         $now=Carbon::now();
@@ -25,12 +40,13 @@ class ReceiptController extends Controller
             $month = $now->month;
             $year = $now->year;
         }
-        $account = Account::where('paid', '!=', null)
+        $all = Account::with(['student', 'month', 'print_record', 'print_records'])
         ->whereHas('month', function ($query) use($month,$year){
             $query->where('is_active', 1)->where('month',$month)->where('year',$year);
         })
         ->get();
-        
+        $account = $all->whereNotNull('paid')->sortByDesc('paid')->values();
+
         return view('receipt.index')->with('account',$account)->with('month_filter',$month_filter);
     }
 

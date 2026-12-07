@@ -66,6 +66,23 @@
               <label class="form-label" for="basic_salary">{{ __('Basic salary (RM / month)') }}</label>
               <input type="number" step="0.01" min="0" class="form-control" id="basic_salary" name="basic_salary" value="{{ old('basic_salary', $user->basic_salary ?? '') }}">
             </div>
+            <div class="col-12">
+              <p class="text-sm font-weight-bold mb-1">{{ __('Every month (RM)') }}</p>
+              <p class="text-xs text-secondary mb-2">{{ __('Filled into a new payslip when you press "Fill basic salary & 1-to-1 commission" on Add Salary. Leave empty if not used.') }}</p>
+              <div class="row g-2">
+                @foreach ([
+                  'allowances' => __('Allowance'), 'income_tax' => __('Income tax (PCB)'),
+                  'epf' => __('EPF (employee)'), 'employer_epf' => __('EPF (employer)'),
+                  'socso' => __('SOCSO (employee)'), 'employer_socso' => __('SOCSO (employer)'),
+                  'eis' => __('EIS (employee)'), 'employer_eis' => __('EIS (employer)'),
+                ] as $field => $label)
+                  <div class="col-6">
+                    <label class="form-label text-xs mb-1" for="{{ $field }}">{{ $label }}</label>
+                    <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $field }}" name="{{ $field }}" value="{{ old($field, $user->{$field} ?? '') }}">
+                  </div>
+                @endforeach
+              </div>
+            </div>
             <div class="col-md-12">
               <label class="form-label" for="max_one_to_one">{{ __('Most 1-to-1 classes a week') }}</label>
               <input type="number" min="0" class="form-control" id="max_one_to_one" name="max_one_to_one" value="{{ old('max_one_to_one', $user->max_one_to_one ?? '') }}" placeholder="{{ __('Empty = no limit') }}">

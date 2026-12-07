@@ -66,6 +66,12 @@ class SalaryController extends Controller
         return response()->json([
             'basic' => $teacher->basic_salary,
             'commission' => number_format($commission, 2, '.', ''),
+            // The teacher's usual monthly amounts (empty = leave the box as it is).
+            'fixed' => array_filter([
+                'allowances' => $teacher->allowances, 'epf' => $teacher->epf, 'socso' => $teacher->socso,
+                'employee_s_p' => $teacher->eis, 'income_tax' => $teacher->income_tax,
+                'employer_epf' => $teacher->employer_epf, 'employer_socso' => $teacher->employer_socso, 'employer_s_p' => $teacher->employer_eis,
+            ], fn ($v) => $v !== null),
             'message' => __(':name: :count 1-to-1 class(es), commission RM:amount', [
                 'name' => $teacher->name,
                 'count' => $classes,

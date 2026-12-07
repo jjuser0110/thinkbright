@@ -634,5 +634,15 @@
     "Payments and food": "Payments 和 Food",
     "Payslips this month": "这个月的薪水单",
     "Collected − expenses − salaries": "已收 − 开销 − 薪水",
-    "All unpaid bills so far": "到现在所有没付的账单"
+    "All unpaid bills so far": "到现在所有没付的账单",
+    "Every month (RM)": "每个月 (RM)",
+    "Filled into a new payslip when you press \"Fill basic salary & 1-to-1 commission\" on Add Salary. Leave empty if not used.": "在 Add Salary 按 \"Fill basic salary & 1-to-1 commission\" 时会自动填进薪水单。没有的就留空。",
+    "Allowance": "津贴",
+    "Income tax (PCB)": "所得税 (PCB)",
+    "EPF (employee)": "EPF（员工）",
+    "EPF (employer)": "EPF（雇主）",
+    "SOCSO (employee)": "SOCSO（员工）",
+    "SOCSO (employer)": "SOCSO（雇主）",
+    "EIS (employee)": "EIS（员工）",
+    "EIS (employer)": "EIS（雇主）"
 }

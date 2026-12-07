@@ -175,8 +175,11 @@ document.getElementById('prefill-btn').addEventListener('click', function () {
     .then(function (d) {
       if (d.basic !== null) document.getElementById('basic').value = d.basic;
       document.getElementById('commission').value = d.commission;
+      Object.keys(d.fixed || {}).forEach(function (k) { var el = document.getElementById(k); if (el) el.value = d.fixed[k]; });
       info.textContent = d.message;
       calculateTotal();
+      if (typeof calculateDeduction === 'function') calculateDeduction();
+      if (typeof calculateContribution === 'function') calculateContribution();
     });
 });
 

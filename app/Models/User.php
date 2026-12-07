@@ -34,6 +34,7 @@ class User extends Authenticatable
         'no_of_sick_leave',
         'basic_salary',
         'max_one_to_one',
+        'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis',
     ];
 
     /**

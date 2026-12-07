@@ -634,5 +634,15 @@
     "Payments and food": "Payments dan makanan",
     "Payslips this month": "Slip gaji bulan ini",
     "Collected − expenses − salaries": "Dikutip − perbelanjaan − gaji",
-    "All unpaid bills so far": "Semua bil belum dibayar setakat ini"
+    "All unpaid bills so far": "Semua bil belum dibayar setakat ini",
+    "Every month (RM)": "Setiap bulan (RM)",
+    "Filled into a new payslip when you press \"Fill basic salary & 1-to-1 commission\" on Add Salary. Leave empty if not used.": "Diisi ke slip gaji baru apabila anda tekan \"Fill basic salary & 1-to-1 commission\" di Add Salary. Biarkan kosong jika tiada.",
+    "Allowance": "Elaun",
+    "Income tax (PCB)": "Cukai pendapatan (PCB)",
+    "EPF (employee)": "KWSP (pekerja)",
+    "EPF (employer)": "KWSP (majikan)",
+    "SOCSO (employee)": "PERKESO (pekerja)",
+    "SOCSO (employer)": "PERKESO (majikan)",
+    "EIS (employee)": "SIP (pekerja)",
+    "EIS (employer)": "SIP (majikan)"
 }

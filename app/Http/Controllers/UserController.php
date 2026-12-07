@@ -98,6 +98,7 @@ class UserController extends Controller
             'ic' => ['nullable', 'string', 'max:50'],
             'contact' => ['nullable', 'string', 'max:50'],
             'basic_salary' => ['nullable', 'numeric', 'min:0'],
+            'max_one_to_one' => ['nullable', 'integer', 'min:0', 'max:200'],
             'no_of_annual_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
             'no_of_sick_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
             'bank_id' => ['nullable', 'exists:banks,id'],

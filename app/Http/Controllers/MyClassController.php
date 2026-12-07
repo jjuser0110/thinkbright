@@ -23,6 +23,7 @@ class MyClassController extends Controller
             'classes' => $classes,
             'sessions' => OneToOneClass::upcomingSessions($upcomingClasses, 14),
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
+            'recent' => \App\Support\ClassSessions::recentFor($user->id),
         ]);
     }
 }

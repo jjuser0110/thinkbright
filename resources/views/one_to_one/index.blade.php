@@ -3,12 +3,37 @@
 @section('title', __('1-to-1 Classes'))
 
 @section('body')
+@if ($load->isNotEmpty())
+<div class="card mb-3">
+  <div class="card-header pb-0">
+    <h6 class="mb-0">{{ __('Teachers: 1-to-1 classes a week') }}</h6>
+    <p class="text-xs text-secondary mb-0">{{ __('Set the most classes a week for a teacher in Teachers → Edit.') }}</p>
+  </div>
+  <div class="card-body pt-3">
+    <div class="d-flex flex-wrap gap-2">
+      @foreach ($load as $l)
+        @php
+          $max = $l->teacher->max_one_to_one;
+          $state = $max === null ? 'secondary' : ($l->classes > $max ? 'danger' : ($l->classes == $max ? 'warning' : 'success'));
+        @endphp
+        <a href="{{ route('one_to_one.index', ['teacher_id' => $l->teacher->id]) }}" class="border rounded-3 px-3 py-2 text-decoration-none" style="min-width:11rem">
+          <div class="text-sm font-weight-bold text-dark">{{ $l->teacher->name }}</div>
+          <div class="text-xs">
+            <span class="text-{{ $state }} font-weight-bold">{{ $l->classes }}{{ $max !== null ? ' / '.$max : '' }}</span> {{ __('class(es)') }}
+            · {{ trans_choice(':count student|:count students', $l->students, ['count' => $l->students]) }}
+          </div>
+        </a>
+      @endforeach
+    </div>
+  </div>
+</div>
+@endif
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <h6 class="mb-0">{{ __('1-to-1 Classes') }}</h6>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <form method="GET" class="d-flex gap-2">
-        <select name="teacher_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
+        <select name="teacher_id" class="form-select form-select-sm tb-filter-select2" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
           <option value="">{{ __('All teachers') }}</option>
           @foreach ($teachers as $t)
             <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
@@ -75,3 +100,12 @@
 </div>
 @include('layouts.partials.datatables', ['table' => '#o2o-table', 'options' => ['order' => [[3, 'asc']], 'columnDefs' => [['orderable' => false, 'targets' => 'no-sort']], 'language' => ['emptyTable' => __('No 1-to-1 classes yet.')]]])
 @endsection
+
+@push('scripts')
+<script>
+  // Teacher filter: type to search.
+  if (window.jQuery && jQuery.fn.select2) {
+    jQuery('.tb-filter-select2').select2({ width: '13rem' }); // its change event runs the onchange submit
+  }
+</script>
+@endpush

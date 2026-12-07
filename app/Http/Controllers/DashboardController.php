@@ -80,6 +80,7 @@ class DashboardController extends Controller
         return view('dashboard.teacher', [
             'sessions' => OneToOneClass::upcomingSessions($classes, 7),
             'balances' => MyLeaveController::balances($user),
+            'recent' => \App\Support\ClassSessions::recentFor($user->id),
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
             'classCount' => $user->oneToOneClasses()->currentlyActive()->count(),
             'pendingLeave' => $user->leaveApplications()->where('status', 'pending')->count(),

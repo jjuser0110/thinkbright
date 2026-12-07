@@ -66,6 +66,11 @@
               <label class="form-label" for="basic_salary">{{ __('Basic salary (RM / month)') }}</label>
               <input type="number" step="0.01" min="0" class="form-control" id="basic_salary" name="basic_salary" value="{{ old('basic_salary', $user->basic_salary ?? '') }}">
             </div>
+            <div class="col-md-12">
+              <label class="form-label" for="max_one_to_one">{{ __('Most 1-to-1 classes a week') }}</label>
+              <input type="number" min="0" class="form-control" id="max_one_to_one" name="max_one_to_one" value="{{ old('max_one_to_one', $user->max_one_to_one ?? '') }}" placeholder="{{ __('Empty = no limit') }}">
+              <div class="form-text">{{ __('Adding a 1-to-1 class over this number shows a warning first.') }}</div>
+            </div>
             <div class="col-md-6">
               <label class="form-label" for="no_of_annual_leave">{{ __('Annual leave (days / year)') }}</label>
               <input type="number" min="0" class="form-control" id="no_of_annual_leave" name="no_of_annual_leave" value="{{ old('no_of_annual_leave', $user->no_of_annual_leave ?? '') }}">

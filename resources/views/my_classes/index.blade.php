@@ -3,6 +3,8 @@
 @section('title', __('My 1-to-1 Classes'))
 
 @section('body')
+<div class="mb-4">@include('attendance._recent', ['recent' => $recent])</div>
+
 <div class="row g-4">
   <div class="col-lg-5">
     <div class="card h-100">

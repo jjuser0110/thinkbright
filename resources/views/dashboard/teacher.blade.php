@@ -21,6 +21,8 @@
   </div>
 </div>
 
+<div class="mb-4">@include('attendance._recent', ['recent' => $recent])</div>
+
 <div class="row g-4">
   <div class="col-lg-5">
     <div class="card h-100">

@@ -2,6 +2,8 @@
 
 @section('title', $slot->exists ? __('Edit timetable slot') : __('Add timetable slot'))
 
+
+
 @section('body')
 <div class="row">
   <div class="col-lg-6">
@@ -34,7 +36,7 @@
             </div>
             <div class="col-md-6">
               <label class="form-label" for="teacher_id">{{ __('Teacher in charge') }}</label>
-              <select class="form-select" id="teacher_id" name="teacher_id">
+              <select class="form-select tb-select2" id="teacher_id" name="teacher_id" data-placeholder="{{ __('Type a name...') }}">
                 <option value="">{{ __('-- None --') }}</option>
                 @foreach ($teachers as $t)
                   <option value="{{ $t->id }}" @selected(old('teacher_id', $slot->teacher_id) == $t->id)>{{ $t->name }}</option>
@@ -46,7 +48,8 @@
               <input type="text" class="form-control" id="remarks" name="remarks" value="{{ old('remarks', $slot->remarks) }}">
             </div>
           </div>
-          <div class="d-flex gap-2 mt-4">
+          <div class="mt-4">@include('layouts.partials.class_clash')</div>
+          <div class="d-flex gap-2 mt-2">
             <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
             <a href="{{ route('timetable.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
           </div>
@@ -56,3 +59,13 @@
   </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+  if (window.jQuery && jQuery.fn.select2) {
+    jQuery('#teacher_id').select2({ width: '100%', allowClear: true, placeholder: jQuery('#teacher_id').data('placeholder') });
+  }
+})();
+</script>
+@endpush

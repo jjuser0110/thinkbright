@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DaycareTimetable;
 use App\Models\User;
+use App\Support\ClassClash;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,9 @@ class DaycareTimetableController extends Controller
 
     public function store(Request $request)
     {
-        DaycareTimetable::create($this->validated($request));
+        $data = $this->validated($request);
+        ClassClash::stopUnlessConfirmed($request, $this->clashes($data));
+        DaycareTimetable::create($data);
 
         return redirect()->route('timetable.index')->with('success', __('Timetable slot saved.'));
     }
@@ -49,7 +52,9 @@ class DaycareTimetableController extends Controller
 
     public function update(Request $request, DaycareTimetable $timetable)
     {
-        $timetable->update($this->validated($request));
+        $data = $this->validated($request);
+        ClassClash::stopUnlessConfirmed($request, $this->clashes($data, $timetable));
+        $timetable->update($data);
 
         return redirect()->route('timetable.index')->with('success', __('Timetable slot saved.'));
     }
@@ -64,6 +69,18 @@ class DaycareTimetableController extends Controller
     private function teachers()
     {
         return User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
+    }
+
+    /** The teacher already has a 1-to-1 class or another daycare duty at that time. */
+    private function clashes(array $data, ?DaycareTimetable $slot = null): array
+    {
+        if (empty($data['teacher_id'])) {
+            return [];
+        }
+        $teacher = User::allBranches()->find($data['teacher_id']);
+
+        return array_map(fn ($line) => $teacher?->name.': '.$line,
+            ClassClash::forTeacher($teacher?->id, [(int) $data['day']], $data['start_time'], $data['end_time'], $slot));
     }
 
     private function validated(Request $request): array

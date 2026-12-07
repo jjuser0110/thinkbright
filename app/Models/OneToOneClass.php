@@ -11,6 +11,21 @@ class OneToOneClass extends Model
 {
     use Concerns\BelongsToBranch;
     /** ISO weekday number => English name. */
+    /** Malaysian primary school (KSSR) subjects: short name used on bills => full name. */
+    public const SUBJECTS = [
+        'BM' => 'Bahasa Melayu',
+        'BI' => 'Bahasa Inggeris (English)',
+        'BC' => 'Bahasa Cina',
+        'BT' => 'Bahasa Tamil',
+        'Maths' => 'Matematik',
+        'Science' => 'Sains',
+        'Sejarah' => 'Sejarah',
+        'Moral' => 'Pendidikan Moral',
+        'P. Islam' => 'Pendidikan Islam',
+        'RBT' => 'Reka Bentuk dan Teknologi',
+        'B. Arab' => 'Bahasa Arab',
+    ];
+
     public const DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
     protected $fillable = [
@@ -91,7 +106,7 @@ class OneToOneClass extends Model
         for ($i = 0; $i < $days; $i++) {
             $date = $start->copy()->addDays($i);
             foreach ($classes as $class) {
-                if ($class->day !== $date->dayOfWeekIso) continue;
+                if (! in_array($date->dayOfWeekIso, \App\Support\ClassClash::daysOf($class), true)) continue;
                 if ($class->start_date && $class->start_date->gt($date)) continue;
                 if ($class->end_date && $class->end_date->lt($date)) continue;
                 // Skip today's sessions that have already finished.

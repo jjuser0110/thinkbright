@@ -33,6 +33,7 @@ class User extends Authenticatable
         'no_of_annual_leave',
         'no_of_sick_leave',
         'basic_salary',
+        'max_one_to_one',
     ];
 
     /**

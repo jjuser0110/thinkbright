@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\ClassAttendance;
+use App\Models\OneToOneClass;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AttendanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $kepong;
+    private Branch $puchong;
+    private User $teacher;
+    private OneToOneClass $class;
+    private Student $ali;
+    private Student $bala;
+    private string $lastMonday;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->kepong = Branch::orderBy('id')->first();
+        $this->puchong = Branch::create(['name' => 'Puchong', 'is_active' => true]);
+        $this->teacher = $this->user('teacher', $this->kepong);
+        $this->ali = $this->student('Ali', $this->kepong);
+        $this->bala = $this->student('Bala', $this->kepong);
+
+        // Ali's 1-to-1 Maths class, every Monday.
+        $this->class = OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 1,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonths(2)->toDateString(), 'is_active' => true]);
+        $this->lastMonday = now()->startOfWeek()->subWeek()->toDateString();
+    }
+
+    private function user(string $role, ?Branch $branch): User
+    {
+        $user = new User(['name' => ucfirst($role).' '.uniqid(), 'username' => $role.'_'.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x']);
+        $user->branch_id = $branch?->id;
+        $user->save();
+
+        return $user;
+    }
+
+    private function student(string $name, Branch $branch): Student
+    {
+        $student = new Student(['name' => $name, 'is_active' => 1]);
+        $student->branch_id = $branch->id;
+        $student->save();
+
+        return $student;
+    }
+
+    private function url(?string $date = null, string $route = 'attendance.take'): string
+    {
+        return route($route, ['one-to-one', $this->class->id, $date ?? $this->lastMonday]);
+    }
+
+    public function test_teacher_takes_attendance_for_own_class(): void
+    {
+        $this->actingAs($this->teacher)->get($this->url())->assertOk()->assertSee('Ali')->assertDontSee('Bala');
+
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), [
+            'status' => [$this->ali->id => 'absent'],
+            'note' => [$this->ali->id => 'Sick'],
+        ])->assertRedirect(route('my_classes.index'));
+
+        $row = ClassAttendance::where('student_id', $this->ali->id)->first();
+        $this->assertSame('absent', $row->status);
+        $this->assertSame('Sick', $row->note);
+        $this->assertSame($this->kepong->id, $row->branch_id);
+        $this->assertSame($this->teacher->id, $row->marked_by);
+
+        // Saving again changes the row instead of adding one; an empty status removes it.
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'late']]);
+        $this->assertSame(1, ClassAttendance::count());
+        $this->assertSame('late', ClassAttendance::value('status'));
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => '']]);
+        $this->assertSame(0, ClassAttendance::count());
+    }
+
+    public function test_only_the_class_teacher_or_an_admin_may_mark(): void
+    {
+        $this->actingAs($this->user('teacher', $this->kepong))->get($this->url())->assertForbidden();
+        $this->actingAs($this->user('admin', $this->kepong))->get($this->url())->assertOk();
+        $this->actingAs($this->user('admin', $this->puchong))->get($this->url())->assertNotFound();
+        $this->actingAs($this->user('teacher', $this->kepong))->get(route('attendance.index'))->assertForbidden();
+    }
+
+    public function test_only_real_past_sessions_and_class_students(): void
+    {
+        $tuesday = now()->startOfWeek()->subWeek()->addDay()->toDateString();
+        $this->actingAs($this->teacher)->get($this->url($tuesday))->assertNotFound(); // the class meets on Mondays
+        $this->actingAs($this->teacher)->get($this->url(now()->startOfWeek()->addWeek()->toDateString()))->assertStatus(422);
+
+        $outsider = $this->student('Chong', $this->kepong);
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$outsider->id => 'present']]);
+        $this->assertSame(0, ClassAttendance::count());
+    }
+
+    public function test_one_to_one_attendance_and_admin_rates(): void
+    {
+        $o2o = OneToOneClass::create(['student_id' => $this->bala->id, 'teacher_id' => $this->teacher->id, 'subject' => 'English', 'day' => 1,
+            'start_time' => '17:00', 'end_time' => '18:00', 'monthly_fee' => 150, 'commission_percent' => 40,
+            'start_date' => now()->subMonths(2)->toDateString(), 'is_active' => true]);
+
+        $this->actingAs($this->teacher)->post(route('attendance.save', ['one-to-one', $o2o->id, $this->lastMonday]), ['status' => [$this->bala->id => 'present']]);
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'absent']]);
+
+        $month = substr($this->lastMonday, 0, 7);
+        $this->actingAs($this->user('admin', $this->kepong))->get(route('attendance.index', ['month' => $month]))
+            ->assertOk()->assertSee('0%')->assertSee('100%')->assertSee('English (1-to-1, Bala)');
+    }
+
+    public function test_student_page_shows_classes_attendance_and_bills(): void
+    {
+        ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $this->class->id, 'date' => $this->lastMonday,
+            'student_id' => $this->ali->id, 'status' => 'absent', 'note' => 'Fever']);
+        $month = new \App\Models\AccountMonth(['month' => '11', 'year' => '2026', 'is_active' => 1]);
+        $month->branch_id = $this->kepong->id;
+        $month->save();
+        \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $month->id, 'total' => 210]);
+
+        $admin = $this->user('admin', $this->kepong);
+        $this->actingAs($admin)->get(route('student.show', $this->ali))->assertOk()
+            ->assertSee('Maths')->assertSee('Fever')->assertSee('0%')->assertSee('210.00')->assertSee('Not paid');
+        $this->actingAs($this->user('admin', $this->puchong))->get(route('student.show', $this->ali))->assertNotFound();
+        $this->actingAs($this->teacher)->get(route('student.show', $this->ali))->assertForbidden();
+    }
+
+    public function test_teacher_sees_classes_to_mark(): void
+    {
+        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('Take attendance');
+    }
+}

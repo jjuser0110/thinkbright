@@ -8,11 +8,15 @@ use App\Notifications\LeaveApplied;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MyLeaveController extends Controller
 {
+    /** MC: a photo or PDF, up to 5 MB. */
+    private const MC_RULE = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,heic,pdf', 'max:5120'];
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -43,6 +47,7 @@ class MyLeaveController extends Controller
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'half_day' => ['nullable', 'boolean'],
             'reason' => ['nullable', 'string', 'max:1000'],
+            'mc' => self::MC_RULE,
         ]);
 
         $start = Carbon::parse($data['start_date']);
@@ -84,6 +89,7 @@ class MyLeaveController extends Controller
             'end_date' => $end,
             'days' => $days,
             'reason' => $data['reason'] ?? null,
+            'mc_path' => $request->hasFile('mc') ? $request->file('mc')->store('leave-mc', 'local') : null,
             'status' => 'pending',
         ]);
 
@@ -106,5 +112,28 @@ class MyLeaveController extends Controller
         $leave->update(['status' => 'cancelled']);
 
         return redirect()->route('my_leave.index')->with('success', __('Leave application cancelled.'));
+    }
+
+    /** Add or replace the MC of one of my applications (the MC often comes after applying). */
+    public function uploadMc(Request $request, LeaveApplication $leave)
+    {
+        abort_unless($leave->user_id === $request->user()->id, 403);
+        $request->validate(['mc' => array_merge(['required'], array_slice(self::MC_RULE, 1))]);
+        if ($leave->mc_path) {
+            Storage::disk('local')->delete($leave->mc_path);
+        }
+        $leave->update(['mc_path' => $request->file('mc')->store('leave-mc', 'local')]);
+
+        return redirect()->route('my_leave.index')->with('success', __('MC uploaded.'));
+    }
+
+    /** Show an MC: to the teacher who applied, or to an admin. */
+    public function mc(Request $request, LeaveApplication $leave)
+    {
+        $user = $request->user();
+        abort_unless($leave->user_id === $user->id || $user->isAdmin(), 403);
+        abort_unless($leave->mc_path && Storage::disk('local')->exists($leave->mc_path), 404);
+
+        return Storage::disk('local')->response($leave->mc_path);
     }
 }

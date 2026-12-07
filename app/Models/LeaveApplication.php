@@ -12,7 +12,7 @@ class LeaveApplication extends Model
     public const TYPES = ['annual' => 'Annual leave', 'sick' => 'Sick leave'];
 
     protected $fillable = [
-        'user_id', 'type', 'start_date', 'end_date', 'days', 'reason',
+        'user_id', 'type', 'start_date', 'end_date', 'days', 'reason', 'mc_path',
         'status', 'approved_by', 'approved_at', 'admin_remarks',
     ];
 

@@ -10,7 +10,7 @@
     <div class="card mt-4">
       <div class="card-header pb-0"><h6 class="mb-0">{{ __('Apply for leave') }}</h6></div>
       <div class="card-body">
-        <form method="POST" action="{{ route('my_leave.store') }}">
+        <form method="POST" action="{{ route('my_leave.store') }}" enctype="multipart/form-data">
           @csrf
           <div class="row g-3">
             <div class="col-12">
@@ -39,6 +39,12 @@
             <div class="col-12">
               <label class="form-label" for="reason">{{ __('Reason') }}</label>
               <textarea class="form-control" id="reason" name="reason" rows="3">{{ old('reason') }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="mc">{{ __('MC (for sick leave)') }}</label>
+              <input type="file" class="form-control" id="mc" name="mc" accept="image/*,.pdf">
+              <div class="form-text">{{ __('Photo or PDF, up to 5 MB. You can also add it later.') }}</div>
+              @error('mc')<div class="text-danger text-xs">{{ $message }}</div>@enderror
             </div>
           </div>
           <button type="submit" class="btn bg-gradient-primary mt-3 mb-0">{{ __('Submit application') }}</button>
@@ -73,6 +79,18 @@
                     @if ($a->admin_remarks)<br><span class="text-xs text-secondary">{{ $a->admin_remarks }}</span>@endif
                   </td>
                   <td class="text-end">
+                    @if ($a->mc_path)
+                      <a href="{{ route('my_leave.mc', $a) }}" target="_blank" class="text-xs d-block mb-1"><i class="fa-solid fa-file-medical me-1"></i>{{ __('View MC') }}</a>
+                    @endif
+                    @if ($a->type === 'sick' && in_array($a->status, ['pending', 'approved'], true))
+                      <form method="POST" action="{{ route('my_leave.upload_mc', $a) }}" enctype="multipart/form-data" class="mb-1">
+                        @csrf
+                        <label class="btn btn-link text-xs p-0 m-0">
+                          <i class="fa-solid fa-upload me-1"></i>{{ $a->mc_path ? __('Change MC') : __('Upload MC') }}
+                          <input type="file" name="mc" accept="image/*,.pdf" class="d-none" onchange="this.form.submit()">
+                        </label>
+                      </form>
+                    @endif
                     @if ($a->status === 'pending')
                       <form method="POST" action="{{ route('my_leave.cancel', $a) }}" data-confirm="{{ __('Cancel this application?') }}">
                         @csrf

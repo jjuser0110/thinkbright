@@ -611,5 +611,20 @@
     ":name: already has :have 1-to-1 class(es) a week, the most is :max. This makes :total.": ":name sudah ada :have kelas 1-ke-1 seminggu, had ialah :max. Ini menjadi :total.",
     "Teachers: 1-to-1 classes a week": "Guru: kelas 1-ke-1 seminggu",
     "Set the most classes a week for a teacher in Teachers → Edit.": "Tetapkan had kelas seminggu dalam Teachers → Edit.",
-    "class(es)": "kelas"
+    "class(es)": "kelas",
+    "My Salary": "Gaji saya",
+    "Your payslips. Press the PDF button to download one.": "Slip gaji anda. Tekan PDF untuk muat turun.",
+    "No payslip yet.": "Belum ada slip gaji.",
+    "Payment date": "Tarikh bayaran",
+    "Gross pay (RM)": "Gaji kasar (RM)",
+    "Deduction (RM)": "Potongan (RM)",
+    "Addition (RM)": "Tambahan (RM)",
+    "Net pay (RM)": "Gaji bersih (RM)",
+    "MC (for sick leave)": "MC (untuk cuti sakit)",
+    "Photo or PDF, up to 5 MB. You can also add it later.": "Gambar atau PDF, maksimum 5 MB. Boleh juga tambah kemudian.",
+    "View MC": "Lihat MC",
+    "Change MC": "Tukar MC",
+    "Upload MC": "Muat naik MC",
+    "MC uploaded.": "MC dimuat naik.",
+    "No MC yet": "Belum ada MC"
 }

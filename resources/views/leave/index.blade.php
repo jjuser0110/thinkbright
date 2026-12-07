@@ -39,7 +39,10 @@
               <td class="text-sm text-center" title="{{ __('Days left this year before this application') }}">
                 {{ rtrim(rtrim(number_format($a->user->leaveBalance($a->type, $a->start_date->year), 1), '0'), '.') }} / {{ (int) $a->user->leaveEntitlement($a->type) }}
               </td>
-              <td class="text-sm" style="max-width:220px;white-space:normal">{{ $a->reason }}</td>
+              <td class="text-sm" style="max-width:220px;white-space:normal">{{ $a->reason }}
+                @if ($a->mc_path)<br><a href="{{ route('my_leave.mc', $a) }}" target="_blank" class="text-xs"><i class="fa-solid fa-file-medical me-1"></i>{{ __('View MC') }}</a>
+                @elseif ($a->type === 'sick')<br><span class="text-xs text-warning">{{ __('No MC yet') }}</span>@endif
+              </td>
               <td class="text-sm">
                 <span class="tb-pill tb-pill-{{ $a->status }}">{{ __(ucfirst($a->status)) }}</span>
                 @if ($a->approver)<br><span class="text-xs text-secondary">{{ $a->approver->name }}, {{ $a->approved_at?->format('d M') }}</span>@endif

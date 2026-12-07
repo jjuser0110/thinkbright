@@ -9,6 +9,8 @@ Route::prefix('/my-leave')->as('my_leave.')->middleware('auth')->group(function 
     Route::get('/', 'MyLeaveController@index')->name('index');
     Route::post('/', 'MyLeaveController@store')->name('store');
     Route::post('/{leave}/cancel', 'MyLeaveController@cancel')->name('cancel');
+    Route::post('/{leave}/mc', 'MyLeaveController@uploadMc')->name('upload_mc');
+    Route::get('/{leave}/mc', 'MyLeaveController@mc')->name('mc');
 });
 
 // Admin: approve / reject

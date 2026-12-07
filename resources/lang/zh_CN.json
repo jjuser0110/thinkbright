@@ -611,5 +611,20 @@
     ":name: already has :have 1-to-1 class(es) a week, the most is :max. This makes :total.": ":name 一星期已经有 :have 堂 1 对 1，上限是 :max。加了之后变 :total 堂。",
     "Teachers: 1-to-1 classes a week": "老师：一星期几堂 1 对 1",
     "Set the most classes a week for a teacher in Teachers → Edit.": "每个老师的上限在 Teachers → Edit 设定。",
-    "class(es)": "堂"
+    "class(es)": "堂",
+    "My Salary": "我的薪水",
+    "Your payslips. Press the PDF button to download one.": "你的薪水单，按 PDF 可以下载。",
+    "No payslip yet.": "还没有薪水单。",
+    "Payment date": "付款日期",
+    "Gross pay (RM)": "总薪 (RM)",
+    "Deduction (RM)": "扣除 (RM)",
+    "Addition (RM)": "附加 (RM)",
+    "Net pay (RM)": "净薪 (RM)",
+    "MC (for sick leave)": "MC（病假用）",
+    "Photo or PDF, up to 5 MB. You can also add it later.": "照片或 PDF，最多 5 MB。也可以之后再上传。",
+    "View MC": "看 MC",
+    "Change MC": "换 MC",
+    "Upload MC": "上传 MC",
+    "MC uploaded.": "MC 已上传。",
+    "No MC yet": "还没有 MC"
 }

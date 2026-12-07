@@ -3,7 +3,7 @@
 @section('title', __('My 1-to-1 Classes'))
 
 @section('body')
-<div class="mb-4">@include('attendance._recent', ['recent' => $recent])</div>
+<div class="mb-4">@include('attendance._recent', ['recent' => $recent, 'recentMakeups' => $recentMakeups])</div>
 
 <div class="row g-4">
   <div class="col-lg-5">
@@ -12,6 +12,7 @@
         <h6 class="mb-0">{{ __('Upcoming classes (next 14 days)') }}</h6>
       </div>
       <div class="card-body">
+        @include('makeup._teacher_list')
         @include('my_classes._upcoming', ['sessions' => $sessions])
       </div>
     </div>

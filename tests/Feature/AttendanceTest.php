@@ -135,6 +135,6 @@ class AttendanceTest extends TestCase
 
     public function test_teacher_sees_classes_to_mark(): void
     {
-        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('Take attendance');
+        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('name="status['.$this->ali->id.']" value="present"', false)->assertSee('More');
     }
 }

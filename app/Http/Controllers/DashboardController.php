@@ -106,11 +106,11 @@ class DashboardController extends Controller
             'sessions' => OneToOneClass::upcomingSessions($classes, 7),
             'balances' => MyLeaveController::balances($user),
             'recent' => \App\Support\ClassSessions::recentFor($user->id),
+            'recentMakeups' => \App\Models\MakeupLesson::recentForTeacher($user->id),
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
             'classCount' => $user->oneToOneClasses()->currentlyActive()->count(),
             'pendingLeave' => $user->leaveApplications()->where('status', 'pending')->count(),
-            'makeups' => \App\Models\MakeupLesson::with(['student', 'oneToOneClass'])->where('teacher_id', $user->id)
-                ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->orderBy('start_time')->get(),
+            'makeups' => \App\Models\MakeupLesson::forTeacher($user->id),
             'todayTimetable' => $todayTimetable,
         ]);
     }

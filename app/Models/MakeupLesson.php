@@ -25,7 +25,7 @@ class MakeupLesson extends Model
 
     protected $fillable = [
         'one_to_one_class_id', 'student_id', 'missed_date', 'reason', 'leave_application_id',
-        'plan', 'makeup_date', 'start_time', 'end_time', 'teacher_id', 'status', 'note',
+        'plan', 'makeup_date', 'start_time', 'end_time', 'teacher_id', 'status', 'attendance', 'note',
     ];
 
     protected $casts = ['missed_date' => 'date', 'makeup_date' => 'date'];
@@ -66,6 +66,21 @@ class MakeupLesson extends Model
     public function timeRange(): string
     {
         return $this->start_time ? substr($this->start_time, 0, 5).' – '.substr($this->end_time, 0, 5) : '';
+    }
+
+    /** A teacher's coming make-up / cover lessons (today on). */
+    public static function forTeacher(int $teacherId)
+    {
+        return self::allBranches()->with(['student', 'oneToOneClass'])->where('teacher_id', $teacherId)->where('status', 'scheduled')
+            ->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->orderBy('start_time')->get();
+    }
+
+    /** A teacher's make-up / cover lessons of the last week up to today, to take attendance. */
+    public static function recentForTeacher(int $teacherId, int $days = 7)
+    {
+        return self::allBranches()->with(['student', 'oneToOneClass'])->where('teacher_id', $teacherId)
+            ->whereBetween('makeup_date', [now()->subDays($days)->toDateString(), now()->toDateString()])
+            ->where(fn ($q) => $q->where('status', 'scheduled')->orWhereNotNull('attendance'))->get();
     }
 
     /**

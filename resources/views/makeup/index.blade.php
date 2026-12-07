@@ -48,7 +48,9 @@
                 @endif
                 @if ($m->note)<br><span class="text-xs text-secondary">{{ $m->note }}</span>@endif
               </td>
-              <td class="text-sm"><span class="tb-pill tb-pill-mu-{{ $m->status }}">{{ $m->statusLabel() }}</span></td>
+              <td class="text-sm"><span class="tb-pill tb-pill-mu-{{ $m->status }}">{{ $m->statusLabel() }}</span>
+                @if ($m->attendance === 'present')<br><span class="text-xs text-success">{{ __('Student came') }}</span>@endif
+              </td>
               <td class="text-end text-nowrap">
                 <a href="{{ route('makeup.edit', $m) }}" class="btn btn-sm mb-0 {{ $m->status === 'waiting' ? 'bg-gradient-primary' : 'btn-outline-secondary' }}">
                   {{ $m->status === 'waiting' ? __('Arrange') : __('Change') }}

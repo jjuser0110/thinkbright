@@ -146,6 +146,53 @@ class MakeupLessonTest extends TestCase
         $this->assertNull($lesson->fresh()->teacher_id);
     }
 
+    public function test_cover_teacher_marks_present_or_absent(): void
+    {
+        $this->leave();
+        $this->actingAs($this->admin)->get(route('makeup.index'));
+        $lesson = MakeupLesson::first();
+        $this->actingAs($this->admin)->put(route('makeup.update', $lesson), ['plan' => 'cover', 'teacher_id' => $this->cover->id]);
+
+        // Shown with Present / Absent on the cover teacher's dashboard and My Classes.
+        $this->actingAs($this->cover)->get(route('dashboard'))->assertSee(route('makeup.attend', $lesson->id));
+        $this->actingAs($this->cover)->get(route('my_classes.index'))->assertSee(route('makeup.attend', $lesson->id));
+
+        // Another teacher cannot mark it.
+        $this->actingAs($this->teacher)->post(route('makeup.attend', $lesson->id), ['attendance' => 'present'])->assertForbidden();
+
+        // Absent: back to Waiting for the admin.
+        $this->actingAs($this->cover)->post(route('makeup.attend', $lesson->id), ['attendance' => 'absent'])->assertRedirect();
+        $lesson->refresh();
+        $this->assertSame('waiting', $lesson->status);
+        $this->assertSame('absent', $lesson->attendance);
+        $this->assertStringContainsString('Absent at make-up', $lesson->note);
+
+        // Arranged again, then Present: Done.
+        $this->actingAs($this->admin)->put(route('makeup.update', $lesson), ['plan' => 'cover', 'teacher_id' => $this->cover->id]);
+        $this->actingAs($this->cover)->post(route('makeup.attend', $lesson->id), ['attendance' => 'present']);
+        $lesson->refresh();
+        $this->assertSame('done', $lesson->status);
+        $this->assertSame('present', $lesson->attendance);
+    }
+
+    public function test_teacher_marks_from_dashboard_in_one_tap_and_leave_days_are_left_out(): void
+    {
+        // Lesson today (23:00, today's weekday): quick buttons on the dashboard.
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertOk()
+            ->assertSee('name="status['.$this->class->student_id.']"', false)->assertSee('2 not marked');
+
+        $this->actingAs($this->teacher)->post(route('attendance.save', ['one-to-one', $this->class->id, now()->toDateString()]), [
+            'status' => [$this->class->student_id => 'present'], 'back' => route('dashboard'),
+        ])->assertRedirect(route('dashboard'));
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertSee('1 not marked');
+
+        // On approved leave today: the lesson is not on the teacher's list.
+        \App\Models\ClassAttendance::query()->delete();
+        $this->leave();
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertDontSee(route('attendance.save', ['one-to-one', $this->class->id, now()->toDateString()]))
+            ->assertSee('1 not marked');
+    }
+
     public function test_teacher_cannot_open_make_up_page(): void
     {
         $this->actingAs($this->teacher)->get(route('makeup.index'))->assertForbidden();

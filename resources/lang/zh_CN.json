@@ -673,5 +673,11 @@
     ":n 1-to-1 lesson(s) affected": "影响 :n 堂 1-to-1 课",
     "Cover": "顶课",
     ":n lesson(s) waiting for make-up": ":n 堂课等待安排补课",
-    "Cancel, no make-up": "取消，不补课"
+    "Cancel, no make-up": "取消，不补课",
+    "This lesson cannot be marked now.": "这堂课现在不能点名。",
+    "Absent at make-up on :date": ":date 补课时缺席",
+    "Attendance saved.": "点名已保存。",
+    "Student came": "学生有来",
+    "More": "更多",
+    "On leave, cancelled, or a note": "请假、取消或备注"
 }

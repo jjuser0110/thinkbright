@@ -55,7 +55,11 @@ class ClassSessions
     public static function recentFor(int $teacherId, int $days = 7): Collection
     {
         $classes = OneToOneClass::with('student')->where('is_active', true)->where('teacher_id', $teacherId)->get();
-        $sessions = self::between($classes, today()->subDays($days), today());
+        // Days the teacher was on approved leave are left out (the cover / make-up teacher marks those).
+        $leave = \App\Models\LeaveApplication::allBranches()->where('user_id', $teacherId)->where('status', 'approved')
+            ->whereDate('end_date', '>=', today()->subDays($days))->whereDate('start_date', '<=', today())->get();
+        $sessions = self::between($classes, today()->subDays($days), today())
+            ->reject(fn ($s) => $leave->contains(fn ($l) => $s['date']->between($l->start_date, $l->end_date)))->values();
         $marks = self::marks($sessions);
 
         return $sessions->map(fn ($s) => $s + ['marked' => $marks->get(self::key(get_class($s['class']), $s['class']->id, $s['date']), collect())])

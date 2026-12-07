@@ -62,6 +62,30 @@ class MakeupLessonController extends Controller
         return redirect()->route('makeup.index', ['status' => $makeup->status])->with('success', __('Make-up saved.'));
     }
 
+    /**
+     * The teacher marks the make-up: Present makes it Done; Absent puts it back in Waiting
+     * so the admin can arrange it again (or cancel it).
+     */
+    public function attend(Request $request, int $makeup)
+    {
+        $makeup = MakeupLesson::allBranches()->findOrFail($makeup);
+        $user = $request->user();
+        abort_unless($makeup->teacher_id === $user->id || $user->isAdmin(), 403);
+        $data = $request->validate(['attendance' => ['required', Rule::in(['present', 'absent'])]]);
+        if ($makeup->status !== 'scheduled' || $makeup->makeup_date->gt(today())) {
+            return back()->with('error', __('This lesson cannot be marked now.'));
+        }
+
+        if ($data['attendance'] === 'present') {
+            $makeup->update(['attendance' => 'present', 'status' => 'done']);
+        } else {
+            $note = __('Absent at make-up on :date', ['date' => $makeup->makeup_date->format('d M')]);
+            $makeup->update(['attendance' => 'absent', 'status' => 'waiting', 'plan' => null, 'note' => $note]);
+        }
+
+        return back()->with('success', __('Attendance saved.'));
+    }
+
     /** Mark a scheduled make-up as taught, or back to scheduled. */
     public function done(MakeupLesson $makeup)
     {

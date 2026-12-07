@@ -673,5 +673,11 @@
     ":n 1-to-1 lesson(s) affected": ":n kelas 1-to-1 terjejas",
     "Cover": "Ganti",
     ":n lesson(s) waiting for make-up": ":n kelas menunggu kelas ganti",
-    "Cancel, no make-up": "Batal, tiada kelas ganti"
+    "Cancel, no make-up": "Batal, tiada kelas ganti",
+    "This lesson cannot be marked now.": "Kelas ini tidak boleh ditanda sekarang.",
+    "Absent at make-up on :date": "Tidak hadir kelas ganti pada :date",
+    "Attendance saved.": "Kehadiran disimpan.",
+    "Student came": "Pelajar hadir",
+    "More": "Lagi",
+    "On leave, cancelled, or a note": "Cuti, batal, atau catatan"
 }

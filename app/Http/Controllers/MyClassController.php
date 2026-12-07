@@ -22,8 +22,10 @@ class MyClassController extends Controller
         return view('my_classes.index', [
             'classes' => $classes,
             'sessions' => OneToOneClass::upcomingSessions($upcomingClasses, 14),
+            'makeups' => \App\Models\MakeupLesson::forTeacher($user->id),
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
             'recent' => \App\Support\ClassSessions::recentFor($user->id),
+            'recentMakeups' => \App\Models\MakeupLesson::recentForTeacher($user->id),
         ]);
     }
 }

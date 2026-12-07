@@ -101,7 +101,9 @@ class StudentCommentTest extends TestCase
 
         $this->actingAs($this->teacher)->get(route('student_comment.index'))->assertSee('Big improvement in the test.');
 
-        $this->actingAs($this->user('admin'))->get(route('student.show', $this->ali))->assertSee('Big improvement in the test.')->assertSee('Forgot homework today.');
+        $parent = $this->user('parent');
+        $parent->children()->attach($this->ali->id);
+        $this->actingAs($parent)->get(route('parent.home'))->assertSee('Big improvement in the test.')->assertSee('Forgot homework today.');
 
         // Only the teacher who wrote a note can delete it.
         $note = \App\Models\StudentNote::first();
@@ -116,5 +118,9 @@ class StudentCommentTest extends TestCase
 
         $admin = $this->user('admin');
         $this->actingAs($admin)->get(route('student.show', $this->ali))->assertOk()->assertSee('Good progress in fractions.');
+
+        $parent = $this->user('parent');
+        $parent->children()->attach($this->ali->id);
+        $this->actingAs($parent)->get(route('parent.home'))->assertOk()->assertSee('Good progress in fractions.')->assertSee($this->teacher->name);
     }
 }

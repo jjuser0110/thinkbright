@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\ClassAttendance;
+use App\Models\DaycareAttendance;
+use App\Models\MakeupLesson;
+use App\Models\OneToOneClass;
+use App\Models\Student;
+use App\Models\StudentLeave;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class ParentLoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $branch;
+    private User $admin;
+    private User $teacher;
+    private Student $ali;
+    private Student $abu;
+    private Student $other;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->branch = Branch::orderBy('id')->first();
+        $this->admin = $this->user('admin');
+        $this->teacher = $this->user('teacher');
+        // Ali and Abu are brothers (same mother's phone, written differently).
+        $this->ali = $this->student('Ali', ['parent_name' => 'Mdm Tan', 'parent_contact' => '012-345 6789', 'daycare' => 1]);
+        $this->abu = $this->student('Abu', ['parent_name' => 'Mdm Tan', 'parent_contact' => '+60123456789']);
+        $this->other = $this->student('Other', ['parent_name' => 'Mr Lee', 'parent_contact' => '0198887777']);
+    }
+
+    private function user(string $role): User
+    {
+        $user = new User(['name' => ucfirst($role).' '.uniqid(), 'username' => $role.'_'.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x']);
+        $user->branch_id = $this->branch->id;
+        $user->save();
+
+        return $user;
+    }
+
+    private function student(string $name, array $attrs): Student
+    {
+        $student = new Student(['name' => $name, 'is_active' => 1] + $attrs);
+        $student->branch_id = $this->branch->id;
+        $student->save();
+
+        return $student;
+    }
+
+    private function parentLogin(): User
+    {
+        $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1']);
+
+        return User::where('role', 'parent')->firstOrFail();
+    }
+
+    public function test_admin_creates_parent_login_and_siblings_are_linked(): void
+    {
+        $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1'])
+            ->assertSessionHas('parent_login', fn ($l) => $l['username'] === '0123456789' && strlen($l['password']) === 8);
+
+        $parent = User::where('role', 'parent')->firstOrFail();
+        $this->assertSame('Mdm Tan', $parent->name);
+        $this->assertSame(['Abu', 'Ali'], $parent->children()->pluck('name')->all());
+
+        // Creating it again from the brother's page does not make a second login.
+        $this->actingAs($this->admin)->post(route('parent_account.store', $this->abu), ['which' => '1'])
+            ->assertSessionHas('parent_login', fn ($l) => $l['password'] === null);
+        $this->assertSame(1, User::where('role', 'parent')->count());
+
+        $this->actingAs($this->admin)->get(route('student.show', $this->ali))->assertOk()->assertSee('0123456789');
+    }
+
+    public function test_parent_can_log_in_with_phone_and_new_password(): void
+    {
+        $parent = $this->parentLogin();
+        $this->actingAs($this->admin)->post(route('parent_account.password', [$this->ali, $parent->id]))
+            ->assertSessionHas('parent_login', function ($l) use (&$password) { $password = $l['password']; return true; });
+
+        auth()->logout();
+        $this->post(route('login'), ['username' => '0123456789', 'password' => $password]);
+        $this->assertAuthenticatedAs($parent->fresh());
+        $this->get(route('dashboard'))->assertRedirect(route('parent.home'));
+    }
+
+    public function test_parent_sees_own_children_only_and_no_staff_pages(): void
+    {
+        $parent = $this->parentLogin();
+        OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 3,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertOk()
+            ->assertSee('Ali')->assertSee('Abu')->assertDontSee('Other')->assertSee('Maths')->assertSee('My children');
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->other->id]))->assertOk()->assertDontSee('Other');
+
+        foreach (['student.index', 'my_leave.index', 'my_salary.index', 'my_classes.index', 'one_to_one_timetable'] as $route) {
+            $this->actingAs($parent)->get(route($route))->assertForbidden();
+        }
+        $this->actingAs($this->teacher)->get(route('parent.home'))->assertForbidden();
+    }
+
+    public function test_weekly_timetable_for_parent_and_admin(): void
+    {
+        $parent = $this->parentLogin();
+        OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 3,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+        $slot = new \App\Models\DaycareTimetable(['day' => 1, 'start_time' => '12:30', 'end_time' => '13:15', 'activity' => 'Lunch']);
+        $slot->branch_id = $this->branch->id;
+        $slot->save();
+
+        // Ali is a daycare student: his week has the Maths class and daycare lunch.
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertOk()
+            ->assertSee('Weekly timetable')->assertSee('Maths (1-to-1)')->assertSee('Lunch');
+        $this->actingAs($parent)->get(route('parent.timetable', $this->ali->id))->assertOk()->assertSee('Maths (1-to-1)')->assertSee('Print');
+        // Abu does not go to daycare.
+        $this->actingAs($parent)->get(route('parent.timetable', $this->abu->id))->assertOk()->assertDontSee('Lunch');
+        $this->actingAs($parent)->get(route('parent.timetable', $this->other->id))->assertNotFound();
+
+        $this->actingAs($this->admin)->get(route('student.timetable', $this->ali))->assertOk()->assertSee('Maths (1-to-1)')->assertSee('Lunch');
+    }
+
+    public function test_parent_applies_leave_and_lessons_go_to_make_up_list(): void
+    {
+        $parent = $this->parentLogin();
+        $day = now()->addDays(3);
+        $class = OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => $day->dayOfWeekIso,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Fever',
+        ])->assertRedirect(route('parent.home', ['child' => $this->ali->id]));
+
+        $mark = ClassAttendance::where('attendable_id', $class->id)->firstOrFail();
+        $this->assertSame('leave', $mark->status);
+        $this->assertSame($day->toDateString(), $mark->date->toDateString());
+        $this->assertSame($day->isWeekday() ? 1 : 0, DaycareAttendance::where('student_id', $this->ali->id)->where('status', 'leave')->count());
+
+        // The admin sees it on the dashboard, and the lesson is on the make-up list.
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertSee('Student leave (from parents)')->assertSee('Fever');
+        $this->actingAs($this->admin)->get(route('makeup.index'))->assertSee('Ali');
+        $this->assertSame(1, MakeupLesson::where('one_to_one_class_id', $class->id)->count());
+
+        // Cancelling before it starts removes the marks.
+        $leave = StudentLeave::firstOrFail();
+        $this->actingAs($parent)->delete(route('parent.leave.destroy', $leave->id))->assertRedirect();
+        $this->assertSame(0, ClassAttendance::count());
+        $this->assertSame(0, DaycareAttendance::count());
+    }
+
+    public function test_parent_cannot_apply_leave_for_someone_elses_child_or_the_past(): void
+    {
+        $parent = $this->parentLogin();
+
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->other->id), [
+            'start_date' => now()->toDateString(), 'end_date' => now()->toDateString(), 'reason' => 'x',
+        ])->assertNotFound();
+
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => now()->subDay()->toDateString(), 'end_date' => now()->toDateString(), 'reason' => 'x',
+        ])->assertSessionHasErrors('start_date');
+    }
+
+    public function test_staff_phone_cannot_become_parent_login(): void
+    {
+        $this->teacher->update(['username' => '0198887777']);
+
+        $this->actingAs($this->admin)->post(route('parent_account.store', $this->other), ['which' => '1'])
+            ->assertSessionHas('error');
+        $this->assertSame(0, User::where('role', 'parent')->count());
+    }
+}

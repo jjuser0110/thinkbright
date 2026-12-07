@@ -124,6 +124,17 @@
           @endforeach
         @endif
 
+        @if ($studentLeaves->isNotEmpty())
+          <hr class="horizontal dark my-2">
+          <p class="text-xs text-uppercase text-secondary font-weight-bold mb-1">{{ __('Student leave (from parents)') }}</p>
+          @foreach ($studentLeaves as $sl)
+            <div class="text-sm mb-1">
+              <a href="{{ route('student.show', $sl->student_id) }}">{{ $sl->student?->name }}</a> · {{ $sl->dateRange() }}
+              <br><span class="text-xs text-secondary">{{ $sl->reason }}</span>
+            </div>
+          @endforeach
+        @endif
+
         @if ($waitingMakeups)
           <hr class="horizontal dark my-2">
           <a href="{{ route('makeup.index') }}" class="text-sm">{{ __(':n lesson(s) waiting for make-up', ['n' => $waitingMakeups]) }} →</a>

@@ -38,6 +38,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\VerifyCsrfToken::class,
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\LogOutInactiveUser::class,
+            \App\Http\Middleware\KeepParentsInParentArea::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
 

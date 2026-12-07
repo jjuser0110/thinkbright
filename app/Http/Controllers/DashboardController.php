@@ -82,6 +82,8 @@ class DashboardController extends Controller
         $leaveLessons = $onLeaveToday->mapWithKeys(fn ($l) => [$l->user_id => collect(\App\Models\MakeupLesson::lessonsDuring($l->user_id, now(), now()))
             ->map(fn ($s) => ['class' => $s['class'], 'makeup' => $makeups[$s['class']->id] ?? null])]);
         $waitingMakeups = \App\Models\MakeupLesson::where('status', 'waiting')->count();
+        $studentLeaves = \App\Models\StudentLeave::with('student')->whereDate('end_date', '>=', now()->toDateString())
+            ->whereDate('start_date', '<=', now()->addDays(7)->toDateString())->orderBy('start_date')->get();
 
         return view('dashboard.admin', [
             'stats' => $stats,
@@ -91,6 +93,7 @@ class DashboardController extends Controller
             'onLeaveToday' => $onLeaveToday,
             'leaveLessons' => $leaveLessons,
             'waitingMakeups' => $waitingMakeups,
+            'studentLeaves' => $studentLeaves,
             'sessions' => OneToOneClass::upcomingSessions($classes, 3),
             'todayTimetable' => $todayTimetable,
         ]);

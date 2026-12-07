@@ -55,6 +55,13 @@ class Student extends Model
         return $this->hasMany(OneToOneClass::class);
     }
 
+    /** Parent logins linked to this student. */
+    public function parents()
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')
+            ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->withTimestamps();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', 1);

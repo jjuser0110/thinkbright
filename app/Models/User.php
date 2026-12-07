@@ -120,6 +120,27 @@ class User extends Authenticatable
         return ! $this->isSuperadmin();
     }
 
+    /** A parent login: sees only their own children (see KeepParentsInParentArea). */
+    public function isParent(): bool
+    {
+        return $this->role === 'parent';
+    }
+
+    /** A parent's children. */
+    public function children()
+    {
+        return $this->belongsToMany(Student::class, 'parent_student', 'parent_id', 'student_id')
+            ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->withTimestamps()->orderBy('name');
+    }
+
+    /** Phone number as a login name: digits only, Malaysian "60…" written as "0…". */
+    public static function phoneUsername(?string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        return str_starts_with($digits, '60') ? substr($digits, 1) : $digits;
+    }
+
     public function isTeacher(): bool
     {
         return $this->role === 'teacher';

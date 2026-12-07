@@ -40,6 +40,47 @@
       </div>
     </div>
 
+    {{-- Parent login --}}
+    <div class="card mb-4">
+      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parent login') }}</h6></div>
+      <div class="card-body text-sm">
+        @if ($login = session('parent_login'))
+          <div class="alert alert-info text-white text-sm mb-3">
+            {{ __('Username') }}: <strong>{{ $login['username'] }}</strong>
+            @if ($login['password'])<br>{{ __('Password') }}: <strong>{{ $login['password'] }}</strong><br><span class="text-xs">{{ __('Send this to the parent now. It is not shown again.') }}</span>@endif
+          </div>
+        @endif
+        @php $parents = $student->parents()->get(); @endphp
+        @foreach ($parents as $p)
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>{{ $p->name }}<br><span class="text-xs text-secondary">{{ __('Username') }}: {{ $p->username }} · {{ trans_choice(':count child|:count children', $p->children()->count()) }}</span></div>
+            <div class="d-flex gap-1">
+              <form method="POST" action="{{ route('parent_account.password', [$student, $p->id]) }}" onsubmit="return confirm('{{ __('Make a new password for this parent?') }}')">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('New password') }}"><i class="fa-solid fa-key"></i></button>
+              </form>
+              <form method="POST" action="{{ route('parent_account.unlink', [$student, $p->id]) }}" onsubmit="return confirm('{{ __('Remove this child from the parent login?') }}')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-sm btn-outline-danger mb-0" title="{{ __('Remove') }}"><i class="fa-solid fa-link-slash"></i></button>
+              </form>
+            </div>
+          </div>
+        @endforeach
+        @foreach (['1' => [$student->parent_name, $student->parent_contact], '2' => [$student->parent_name_2, $student->parent_contact_2]] as $which => [$name, $phone])
+          @continue(! $phone || $parents->contains('username', \App\Models\User::phoneUsername($phone)))
+          <form method="POST" action="{{ route('parent_account.store', $student) }}" class="mb-1">
+            @csrf
+            <input type="hidden" name="which" value="{{ $which }}">
+            <button type="submit" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-user-plus me-1"></i>{{ __('Create login for :name', ['name' => $name ?: $phone]) }}</button>
+          </form>
+        @endforeach
+        @if ($parents->isEmpty() && ! $student->parent_contact && ! $student->parent_contact_2)
+          <p class="text-secondary mb-0">{{ __('Add a parent phone number first.') }}</p>
+        @endif
+      </div>
+    </div>
+
     <div class="card mb-4">
       <div class="card-header pb-0"><h6 class="mb-0">{{ __('Monthly fees now') }}</h6></div>
       <div class="card-body text-sm">

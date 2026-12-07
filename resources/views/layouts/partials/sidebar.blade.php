@@ -11,7 +11,7 @@
       : 0;
 
   $menu = [
-    ['label' => 'Dashboard', 'icon' => 'fa-house', 'route' => 'dashboard', 'pattern' => ['dashboard']],
+    ['label' => 'Dashboard', 'icon' => 'fa-house', 'route' => 'dashboard', 'pattern' => ['dashboard'], 'parent' => false],
 
     // Teacher menu
     ['label' => 'My Classes', 'icon' => 'fa-chalkboard-user', 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
@@ -21,6 +21,9 @@
     ['label' => 'Student Comments', 'icon' => 'fa-comment-dots', 'route' => 'student_comment.index', 'pattern' => ['student_comment.*'], 'admin' => false],
     ['label' => 'My Leave', 'icon' => 'fa-plane-departure', 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
     ['label' => 'My Salary', 'icon' => 'fa-wallet', 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
+
+    // Parent menu
+    ['label' => 'My children', 'icon' => 'fa-children', 'route' => 'parent.home', 'pattern' => ['parent.*'], 'parent' => true],
 
     // Admin menu
     ['label' => 'Daycare', 'icon' => 'fa-child-reaching', 'admin' => true, 'children' => [
@@ -65,6 +68,8 @@
   $visible = function ($item) use ($user) {
       $admin = $item['admin'] ?? null;
       $super = $item['superadmin'] ?? null;
+      // Parents only see parent items; staff never see them.
+      if (($item['parent'] ?? false) !== $user->isParent()) return false;
       if ($super === true && ! $user->isSuperadmin()) return false;
       if ($super === false && $user->isSuperadmin()) return false;
       if ($admin === true && ! $user->isAdmin()) return false;

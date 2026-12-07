@@ -22,6 +22,10 @@
 .tb-pill-pending { background: #fff4de; color: #b26b00; }
 .tb-pill-approved { background: #dcf7e3; color: #17803d; }
 .tb-pill-rejected, .tb-pill-cancelled { background: #fde2e2; color: #b42318; }
+.tb-pill-mu-waiting { background: #fff4de; color: #b26b00; }
+.tb-pill-mu-scheduled { background: #e0ecff; color: #1d4ed8; }
+.tb-pill-mu-done { background: #dcf7e3; color: #17803d; }
+.tb-pill-mu-skipped { background: #eceef1; color: #5b6470; }
 .tb-yes { color: #17ad37; }
 .tb-no { color: #c4c4c4; }
 

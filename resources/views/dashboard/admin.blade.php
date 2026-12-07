@@ -76,27 +76,57 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Pending leave') }}</h6>
+        <h6 class="mb-0">{{ __('Leave & make-up') }}</h6>
         <a href="{{ route('leave.index') }}" class="text-sm">{{ __('View all') }}</a>
       </div>
-      <div class="card-body">
+      <div class="card-body" style="max-height:340px;overflow-y:auto">
+        <p class="text-xs text-uppercase text-secondary font-weight-bold mb-1">{{ __('Waiting for approval') }}</p>
         @forelse ($pendingLeave as $l)
-          <div class="d-flex justify-content-between align-items-start text-sm mb-2">
+          <div class="d-flex justify-content-between align-items-start text-sm mb-2 gap-2">
             <div>
               <strong>{{ $l->user->name }}</strong> · {{ $l->typeLabel() }}<br>
               <span class="text-xs text-secondary">{{ $l->dateRange() }} ({{ rtrim(rtrim((string) $l->days, '0'), '.') }} {{ __('day(s)') }})</span>
+              <br><span class="text-xs {{ $l->lessonCount ? 'text-warning' : 'text-secondary' }}">{{ __(':n 1-to-1 lesson(s) affected', ['n' => $l->lessonCount]) }}</span>
+              @if ($l->mc_path) · <a href="{{ route('my_leave.mc', $l) }}" target="_blank" class="text-xs">{{ __('View MC') }}</a>@endif
             </div>
-            <a href="{{ route('leave.index') }}" class="btn btn-sm btn-outline-primary mb-0 py-1 px-2">{{ __('Review') }}</a>
+            <form method="POST" class="d-flex gap-1 flex-shrink-0">
+              @csrf
+              <button type="submit" formaction="{{ route('leave.approve', $l) }}" class="btn btn-sm bg-gradient-success mb-0 py-1 px-2" title="{{ __('Approve') }}"><i class="fa-solid fa-check"></i></button>
+              <button type="submit" formaction="{{ route('leave.reject', $l) }}" class="btn btn-sm bg-gradient-danger mb-0 py-1 px-2" title="{{ __('Reject') }}"><i class="fa-solid fa-xmark"></i></button>
+            </form>
           </div>
         @empty
-          <p class="text-sm text-secondary mb-0">{{ __('No pending applications.') }}</p>
+          <p class="text-sm text-secondary mb-2">{{ __('No pending applications.') }}</p>
         @endforelse
+
         @if ($onLeaveToday->isNotEmpty())
           <hr class="horizontal dark my-2">
           <p class="text-xs text-uppercase text-secondary font-weight-bold mb-1">{{ __('On leave today') }}</p>
           @foreach ($onLeaveToday as $l)
-            <span class="badge bg-gradient-info me-1">{{ $l->user->name }}</span>
+            <div class="mb-2">
+              <span class="badge bg-gradient-info">{{ $l->user->name }}</span>
+              @forelse ($leaveLessons[$l->user_id] ?? [] as $row)
+                @php $c = $row['class']; $m = $row['makeup']; @endphp
+                <div class="d-flex justify-content-between align-items-center text-sm mt-1 gap-2">
+                  <span>{{ substr($c->start_time, 0, 5) }} {{ $c->student?->name }} <span class="text-xs text-secondary">({{ $c->subject }})</span></span>
+                  @if ($m && $m->status !== 'waiting')
+                    <a href="{{ route('makeup.edit', $m) }}" class="tb-pill tb-pill-mu-{{ $m->status }} text-nowrap">
+                      {{ $m->plan === 'none' ? __('Cancelled') : ($m->plan === 'cover' ? __('Cover').': ' : __('Make-up').': '.$m->makeup_date->format('d M').' ').$m->teacher?->name }}
+                    </a>
+                  @elseif ($m)
+                    <a href="{{ route('makeup.edit', $m) }}" class="btn btn-sm bg-gradient-primary mb-0 py-1 px-2">{{ __('Arrange') }}</a>
+                  @endif
+                </div>
+              @empty
+                <span class="text-xs text-secondary ms-1">{{ __('No 1-to-1 lessons today') }}</span>
+              @endforelse
+            </div>
           @endforeach
+        @endif
+
+        @if ($waitingMakeups)
+          <hr class="horizontal dark my-2">
+          <a href="{{ route('makeup.index') }}" class="text-sm">{{ __(':n lesson(s) waiting for make-up', ['n' => $waitingMakeups]) }} →</a>
         @endif
       </div>
     </div>

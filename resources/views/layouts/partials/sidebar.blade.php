@@ -31,6 +31,7 @@
       ['label' => '1-to-1 Classes', 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*']],
       ['label' => '1-to-1 Timetable', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable']],
       ['label' => 'Attendance', 'route' => 'attendance.index', 'pattern' => ['attendance.*']],
+      ['label' => 'Make-up Classes', 'route' => 'makeup.index', 'pattern' => ['makeup.*']],
     ]],
     ['label' => 'Billing', 'icon' => 'fa-money-bill', 'admin' => true, 'children' => [
       ['label' => 'Monthly Account', 'route' => 'account_month.index', 'pattern' => ['account_month.*']],

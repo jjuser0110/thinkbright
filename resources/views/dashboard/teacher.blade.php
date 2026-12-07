@@ -31,6 +31,13 @@
         <a href="{{ route('my_classes.index') }}" class="text-sm">{{ __('My classes') }}</a>
       </div>
       <div class="card-body">
+        @if ($makeups->isNotEmpty())
+          <p class="text-xs text-uppercase text-secondary font-weight-bold mb-1">{{ __('Make-up / cover lessons') }}</p>
+          @foreach ($makeups as $m)
+            <div class="text-sm mb-1">{{ $m->makeup_date->format('D d M') }} · {{ $m->timeRange() }} · {{ $m->student?->name }} ({{ $m->oneToOneClass?->subject }})</div>
+          @endforeach
+          <hr class="horizontal dark my-2">
+        @endif
         @include('my_classes._upcoming', ['sessions' => $sessions])
       </div>
     </div>

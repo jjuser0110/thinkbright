@@ -70,13 +70,27 @@ class DashboardController extends Controller
             $money['outstanding'] = (new \App\Support\BranchPerformance($branchIds, 200001, $thisMonth))->total()['unpaid'];
         }
 
+        // Leave in one place: pending ones (with the lessons they would affect) to approve here,
+        // and today's lessons of teachers on leave with their make-up / cover teacher.
+        $pendingLeave = LeaveApplication::with('user')->where('status', 'pending')->oldest()->take(5)->get()
+            ->each(fn ($l) => $l->lessonCount = count(\App\Models\MakeupLesson::lessonsDuring($l->user_id, $l->start_date, $l->end_date)));
+        \App\Models\MakeupLesson::sync();
+        $onLeaveToday = LeaveApplication::with('user')->where('status', 'approved')
+            ->whereDate('start_date', '<=', now())->whereDate('end_date', '>=', now())->get();
+        $makeups = \App\Models\MakeupLesson::with('teacher')->where('reason', 'teacher_leave')
+            ->whereDate('missed_date', now()->toDateString())->get()->keyBy('one_to_one_class_id');
+        $leaveLessons = $onLeaveToday->mapWithKeys(fn ($l) => [$l->user_id => collect(\App\Models\MakeupLesson::lessonsDuring($l->user_id, now(), now()))
+            ->map(fn ($s) => ['class' => $s['class'], 'makeup' => $makeups[$s['class']->id] ?? null])]);
+        $waitingMakeups = \App\Models\MakeupLesson::where('status', 'waiting')->count();
+
         return view('dashboard.admin', [
             'stats' => $stats,
             'money' => $money,
             'billing' => $billing,
-            'pendingLeave' => LeaveApplication::with('user')->where('status', 'pending')->oldest()->take(5)->get(),
-            'onLeaveToday' => LeaveApplication::with('user')->where('status', 'approved')
-                ->whereDate('start_date', '<=', now())->whereDate('end_date', '>=', now())->get(),
+            'pendingLeave' => $pendingLeave,
+            'onLeaveToday' => $onLeaveToday,
+            'leaveLessons' => $leaveLessons,
+            'waitingMakeups' => $waitingMakeups,
             'sessions' => OneToOneClass::upcomingSessions($classes, 3),
             'todayTimetable' => $todayTimetable,
         ]);
@@ -95,6 +109,8 @@ class DashboardController extends Controller
             'commission' => $user->oneToOneCommission(now()->year, now()->month),
             'classCount' => $user->oneToOneClasses()->currentlyActive()->count(),
             'pendingLeave' => $user->leaveApplications()->where('status', 'pending')->count(),
+            'makeups' => \App\Models\MakeupLesson::with(['student', 'oneToOneClass'])->where('teacher_id', $user->id)
+                ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->orderBy('start_time')->get(),
             'todayTimetable' => $todayTimetable,
         ]);
     }

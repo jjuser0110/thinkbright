@@ -1,0 +1,184 @@
+@extends('layouts.app')
+
+@section('title', $student->displayName())
+
+@php
+  $rm = fn ($v) => number_format((float) $v, 2);
+  $statusColor = \App\Models\ClassAttendance::COLORS;
+@endphp
+
+@section('body')
+<div class="row g-4">
+  {{-- Details --}}
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header pb-0 d-flex justify-content-between align-items-start">
+        <div>
+          <h5 class="mb-0">{{ $student->name }}</h5>
+          @if ($student->c_name)<p class="mb-0">{{ $student->c_name }}</p>@endif
+          @unless ($student->is_active)<span class="tb-pill tb-pill-cancelled">{{ __('Inactive') }}</span>@endunless
+        </div>
+        <a href="{{ route('student.edit', $student) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
+      </div>
+      <div class="card-body text-sm">
+        <dl class="row mb-0">
+          @allbranches<dt class="col-5">{{ __('Branch') }}</dt><dd class="col-7">{{ $student->branch?->name }}</dd>@endallbranches
+          <dt class="col-5">{{ __('School') }}</dt><dd class="col-7">{{ $student->school?->name ?? '-' }}</dd>
+          <dt class="col-5">{{ __('Level') }} / {{ __('Class') }}</dt><dd class="col-7">{{ $student->level ?? '-' }} · {{ $student->class ?? '-' }}</dd>
+          @if ($student->dob)<dt class="col-5">{{ __('Date of birth') }}</dt><dd class="col-7">{{ \Carbon\Carbon::parse($student->dob)->format('d M Y') }}</dd>@endif
+          <dt class="col-5">{{ $student->parent_relation ?: __('Parent') }}</dt>
+          <dd class="col-7">{{ $student->parent_name ?? '-' }}@if ($student->parent_contact)<br><a href="tel:{{ $student->parent_contact }}">{{ $student->parent_contact }}</a>@endif</dd>
+          @if ($student->parent_name_2)
+            <dt class="col-5">{{ $student->parent_relation_2 ?: __('Parent') }}</dt>
+            <dd class="col-7">{{ $student->parent_name_2 }}@if ($student->parent_contact_2)<br><a href="tel:{{ $student->parent_contact_2 }}">{{ $student->parent_contact_2 }}</a>@endif</dd>
+          @endif
+          <dt class="col-5">{{ __('Deposit') }}</dt><dd class="col-7">RM {{ $rm($student->deposit) }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Monthly fees now') }}</h6></div>
+      <div class="card-body text-sm">
+        @php
+          $lines = [
+            [__('Daycare'), $student->daycare, $charges['daycare']],
+            [__('Bath & lunch'), $student->bath_lunch, $charges['bath_lunch']],
+            [__('Transport'), $student->transport, $charges['transport']],
+            [__('1-to-1 classes'), $charges['one_to_one'] > 0, $charges['one_to_one']],
+          ];
+        @endphp
+        @foreach ($lines as [$label, $taken, $amount])
+          <div class="d-flex justify-content-between py-1 {{ $taken ? '' : 'text-secondary' }}">
+            <span>{{ $label }}</span><span>{{ $taken ? 'RM '.$rm($amount) : '-' }}</span>
+          </div>
+        @endforeach
+        <div class="d-flex justify-content-between border-top pt-2 mt-1 font-weight-bold">
+          <span>{{ __('Total') }}</span><span>RM {{ $rm($charges['total']) }}</span>
+        </div>
+      </div>
+    </div>
+
+    @if ($transfers->isNotEmpty())
+      <div class="card">
+        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Branch history') }}</h6></div>
+        <div class="card-body text-sm">
+          @foreach ($transfers as $t)
+            <p class="mb-1">{{ $t->created_at->format('d M Y') }}: {{ $t->fromBranch?->name ?? '-' }} → {{ $t->toBranch?->name }}@if ($t->note) <span class="text-secondary">({{ $t->note }})</span>@endif</p>
+          @endforeach
+        </div>
+      </div>
+    @endif
+  </div>
+
+  <div class="col-lg-8">
+    {{-- Classes --}}
+    <div class="card mb-4">
+      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ __('Classes') }}</h6>
+        @if (in_array(auth()->user()->role, ['admin', 'superadmin'], true) && \Illuminate\Support\Facades\Route::has('one_to_one.create'))
+          <a href="{{ route('one_to_one.create', ['student_id' => $student->id]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Enrol in 1-to-1 class') }}</a>
+        @endif
+      </div>
+      <div class="card-body table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr><th>{{ __('Class') }}</th><th>{{ __('Days & time') }}</th><th>{{ __('Teacher') }}</th><th class="text-end">{{ __('Fee / month') }}</th><th>{{ __('Period') }}</th></tr>
+          </thead>
+          <tbody>
+            @foreach ($oneToOne as $c)
+              @php $ended = ! $c->is_active || ($c->end_date && $c->end_date->lt(today())); @endphp
+              <tr @class(['text-secondary' => $ended])>
+                <td class="text-sm"><i class="fa-solid fa-user text-xs me-1"></i>{{ __('1-to-1') }} {{ $c->subject }}</td>
+                <td class="text-sm">{{ $c->dayName() }}<br><span class="text-xs">{{ $c->timeRange() }}</span></td>
+                <td class="text-sm">{{ $c->teacher?->name ?? '-' }}</td>
+                <td class="text-sm text-end">{{ $rm($c->monthly_fee) }}</td>
+                <td class="text-sm">{{ $c->start_date?->format('d M Y') }} – {{ $c->end_date?->format('d M Y') ?? __('ongoing') }}@unless ($c->is_active) <span class="tb-pill tb-pill-cancelled">{{ __('Inactive') }}</span>@endunless</td>
+              </tr>
+            @endforeach
+            @if ($oneToOne->isEmpty())
+              <tr><td colspan="5" class="text-sm text-secondary">{{ __('Not in any class.') }}</td></tr>
+            @endif
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {{-- Attendance --}}
+    <div class="card mb-4">
+      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ __('Attendance') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('since :date', ['date' => $since->format('d M Y')]) }}</span></h6>
+        @if ($attendanceRate !== null)
+          <h5 class="mb-0 {{ $attendanceRate < 80 ? 'text-danger' : 'text-success' }}">{{ $attendanceRate }}%</h5>
+        @endif
+      </div>
+      <div class="card-body">
+        @if ($attendanceRate === null)
+          <p class="text-sm text-secondary mb-0">{{ __('No attendance marked yet.') }}</p>
+        @else
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            @foreach (\App\Models\ClassAttendance::STATUSES as $value => $label)
+              <span class="badge bg-gradient-{{ $statusColor[$value] }}">{{ __($label) }} {{ $attendanceCounts[$value] ?? 0 }}</span>
+            @endforeach
+          </div>
+          @if ($missed->isNotEmpty())
+            <p class="text-xs text-uppercase font-weight-bold text-secondary mb-1">{{ __('Recent absences') }}</p>
+            @foreach ($missed as $a)
+              <p class="text-sm mb-1">
+                {{ $a->date->format('d M Y') }} · {{ $a->attendable ? \App\Support\ClassSessions::title($a->attendable) : '-' }}
+                <span class="badge bg-gradient-{{ $statusColor[$a->status] }} ms-1">{{ __(\App\Models\ClassAttendance::STATUSES[$a->status]) }}</span>
+                @if ($a->note)<span class="text-secondary">· {{ $a->note }}</span>@endif
+              </p>
+            @endforeach
+          @endif
+        @endif
+      </div>
+    </div>
+
+    {{-- Bills --}}
+    <div class="card">
+      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ __('Bills') }}</h6>
+        @if ($unpaid > 0)
+          <span class="text-danger font-weight-bold">{{ __('Unpaid') }}: RM {{ $rm($unpaid) }}</span>
+        @elseif ($bills->isNotEmpty())
+          <span class="text-success text-sm"><i class="fa-solid fa-check me-1"></i>{{ __('All paid') }}</span>
+        @endif
+      </div>
+      <div class="card-body table-responsive">
+        <table class="table align-middle mb-0" id="bills-table">
+          <thead>
+            <tr>
+              <th>{{ __('Month') }}</th>
+              @allbranches<th>{{ __('Branch') }}</th>@endallbranches
+              <th class="text-end">{{ __('Total') }}</th>
+              <th>{{ __('Paid on') }}</th>
+              <th>{{ __('Receipt') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($bills as $b)
+              <tr>
+                <td class="text-sm" data-order="{{ $b->month?->year }}{{ $b->month?->month }}">{{ $b->month?->month }}/{{ $b->month?->year }}</td>
+                @allbranches<td class="text-sm">{{ $b->branch?->name }}</td>@endallbranches
+                <td class="text-sm text-end">{{ $rm($b->total) }}</td>
+                <td class="text-sm">
+                  @if ($b->paid)
+                    <span class="text-success">{{ \Carbon\Carbon::parse($b->paid)->format('d M Y') }}</span>
+                  @elseif ($b->total > 0)
+                    <span class="text-danger font-weight-bold">{{ __('Not paid') }}</span>
+                  @else - @endif
+                </td>
+                <td class="text-sm">{{ $b->receipt_no ?? '-' }}</td>
+                <td class="text-end">@if ($b->month)<a href="{{ route('account_month.edit', $b->month) }}" class="text-body" title="{{ __('Open month') }}"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>@endif</td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+@include('layouts.partials.datatables', ['table' => '#bills-table', 'options' => ['order' => [[0, 'desc']], 'pageLength' => 12, 'searching' => false, 'language' => ['emptyTable' => __('No bills yet.')]]])
+@endsection

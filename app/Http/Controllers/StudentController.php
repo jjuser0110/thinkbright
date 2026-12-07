@@ -28,6 +28,32 @@ class StudentController extends Controller
         return redirect()->route('student.index')->with('success', __('Student saved.'));
     }
 
+    /** Everything about one student on one page: details, classes, attendance and bills. */
+    public function show(Student $student)
+    {
+        $student->load(['school', 'branch']);
+        $since = today()->subMonths(3)->startOfDay();
+        $attendance = \App\Models\ClassAttendance::with('attendable')->where('student_id', $student->id)
+            ->whereDate('date', '>=', $since)->orderByDesc('date')->get();
+        $counts = $attendance->countBy('status');
+        $bills = \App\Models\Account::with(['month', 'branch'])->where('student_id', $student->id)->get()
+            ->sortByDesc(fn ($a) => sprintf('%04d%02d', $a->month?->year, $a->month?->month))->values();
+
+        return view('student.show', [
+            'student' => $student,
+            'charges' => $student->monthlyCharges(),
+            'oneToOne' => $student->oneToOneClasses()->allBranches()->with('teacher')->orderByDesc('start_date')->get(),
+            'since' => $since,
+            'attendanceCounts' => $counts,
+            'attendanceRate' => \App\Models\ClassAttendance::rateOf($counts),
+            'missed' => $attendance->whereIn('status', ['absent', 'leave', 'cancelled'])->take(10),
+            'bills' => $bills,
+            'unpaid' => $bills->filter(fn ($b) => ! $b->paid && $b->total > 0)->sum('total'),
+            'transfers' => \App\Models\BranchTransfer::with(['fromBranch', 'toBranch'])
+                ->where('transferable_type', $student->getMorphClass())->where('transferable_id', $student->id)->latest()->get(),
+        ]);
+    }
+
     public function edit(Student $student)
     {
         return view('student.create', $this->formData() + ['student' => $student]);

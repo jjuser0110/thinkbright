@@ -13,6 +13,12 @@ class StudentComment extends Model
 
     protected $fillable = ['student_id', 'teacher_id', 'year', 'month', 'comment'];
 
+    protected static function booted(): void
+    {
+        static::created(fn (StudentComment $c) => \App\Support\ParentNotifier::send($c->student_id, ':student: new comment from :teacher for :month',
+            ['teacher' => $c->teacher?->name, 'month' => $c->monthLabel()]));
+    }
+
     public function student()
     {
         return $this->belongsTo(Student::class)->withoutGlobalScope(BranchScope::class);

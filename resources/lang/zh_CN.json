@@ -729,5 +729,9 @@
     "Note deleted.": "备注已删除。",
     ":student is on leave: :dates (:reason)": ":student 请假：:dates（:reason）",
     "Student on leave": "学生请假",
+    ":student: bill for :month is RM :total": ":student：:month 的账单是 RM :total",
+    ":student: payment for :month received (RM :total). The receipt is ready.": ":student：已收到 :month 的付款（RM :total），收据可以下载了。",
+    ":student: new note from :teacher": ":student：:teacher 加了新备注",
+    ":student: new comment from :teacher for :month": ":student：:teacher 写了 :month 的评语",
     "Download receipt": "下载收据"
 }

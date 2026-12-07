@@ -32,6 +32,12 @@ class Account extends Model
         'receipt_no',
     ];
 
+    protected static function booted(): void
+    {
+        // Parents with a login are told when their bill is sent and when it is paid.
+        static::updated(fn (Account $account) => \App\Support\ParentNotifier::billChanged($account));
+    }
+
     public function month()
     {
         return $this->belongsTo('App\Models\AccountMonth','account_month_id');

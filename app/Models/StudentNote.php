@@ -12,6 +12,11 @@ class StudentNote extends Model
 
     protected $fillable = ['student_id', 'teacher_id', 'note'];
 
+    protected static function booted(): void
+    {
+        static::created(fn (StudentNote $n) => \App\Support\ParentNotifier::send($n->student_id, ':student: new note from :teacher', ['teacher' => $n->teacher?->name]));
+    }
+
     public function teacher()
     {
         return $this->belongsTo(User::class, 'teacher_id')->withoutGlobalScope(BranchScope::class);

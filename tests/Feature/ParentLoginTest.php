@@ -171,7 +171,7 @@ class ParentLoginTest extends TestCase
         ])->assertSessionHasErrors('start_date');
     }
 
-    public function test_parent_downloads_paid_receipts(): void
+    public function test_parent_is_told_about_bills_and_downloads_paid_receipts(): void
     {
         $parent = $this->parentLogin();
         $this->actingAs($this->admin);
@@ -184,6 +184,9 @@ class ParentLoginTest extends TestCase
 
         $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'sent', 'value' => 'yes'])->assertOk();
         $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'paid', 'value' => 'yes'])->assertOk();
+        $messages = $parent->fresh()->notifications->pluck('data.message');
+        $this->assertTrue($messages->contains('Ali: bill for Dec 2026 is RM 350.00'));
+        $this->assertTrue($messages->contains('Ali: payment for Dec 2026 received (RM 350.00). The receipt is ready.'));
 
         $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertSee(route('parent.receipt', $bill->id));
         $this->actingAs($parent)->post(route('parent.receipt', $bill->id))->assertOk()

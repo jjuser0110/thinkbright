@@ -105,11 +105,15 @@ class StudentCommentTest extends TestCase
         $parent->children()->attach($this->ali->id);
         $this->actingAs($parent)->get(route('parent.home'))->assertSee('Big improvement in the test.')->assertSee('Forgot homework today.');
 
+        // A parent with a login is told about new notes.
+        $this->actingAs($this->teacher)->post(route('student_comment.note'), ['student_id' => $this->ali->id, 'note' => 'Well done.']);
+        $this->assertSame('Ali: new note from '.$this->teacher->name, $parent->notifications()->first()->data['message']);
+
         // Only the teacher who wrote a note can delete it.
         $note = \App\Models\StudentNote::first();
         $this->actingAs($this->otherTeacher)->delete(route('student_comment.note_destroy', $note->id))->assertNotFound();
         $this->actingAs($this->teacher)->delete(route('student_comment.note_destroy', $note->id))->assertRedirect();
-        $this->assertSame(1, \App\Models\StudentNote::count());
+        $this->assertSame(2, \App\Models\StudentNote::count());
     }
 
     public function test_parent_and_admin_see_the_comment(): void

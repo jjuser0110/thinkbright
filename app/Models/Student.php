@@ -75,14 +75,18 @@ class Student extends Model
      */
     public function monthlyCharges(?int $year = null, ?int $month = null): array
     {
-        $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
-        $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;
         $transport = $this->transport ? (float) ($this->transport_fee ?? $this->school?->transport_fee ?? 0) : 0.0;
-        $classes = $this->oneToOneClasses();
-        $oneToOne = (float) (($year && $month)
-            ? $classes->activeInMonth($year, $month)
-            : $classes->currentlyActive()
-        )->sum('monthly_fee');
+        if ($year && $month) {
+            // A real month: daycare and bath & lunch by days present, 1-to-1 by lessons (see FeeBreakdown).
+            $breakdown = \App\Support\FeeBreakdown::for($this, $year, $month);
+            $daycare = (float) ($breakdown['daycare']['amount'] ?? 0);
+            $bathLunch = (float) ($breakdown['bath_lunch']['amount'] ?? 0);
+            $oneToOne = (float) collect($breakdown['one_to_one'])->sum('amount');
+        } else {
+            $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
+            $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;
+            $oneToOne = (float) $this->oneToOneClasses()->currentlyActive()->sum('monthly_fee');
+        }
 
         return [
             'daycare' => $daycare,

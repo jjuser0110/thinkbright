@@ -10,7 +10,6 @@ use App\Models\Branch;
 use App\Models\DaycareTimetable;
 use App\Models\ExtraReceived;
 use App\Models\Food;
-use App\Models\FoodType;
 use App\Models\LeaveApplication;
 use App\Models\OneToOneClass;
 use App\Models\Payment;
@@ -80,6 +79,9 @@ class DemoDataSeeder extends Seeder
             $students = $this->students($schools);
             $this->timetable($teachers);
             $this->oneToOneClasses($students, $teachers);
+            $this->attendance();
+            $this->siblings($students);
+            $this->daycareAttendance($students);
             $this->accounts($students);
             $this->expenses();
             $this->food();
@@ -365,7 +367,7 @@ class DemoDataSeeder extends Seeder
 
     private function oneToOneClasses(array $students, array $teachers): void
     {
-        $subjects = ['Mathematics', 'English', 'Bahasa Melayu', 'Science', 'Chinese', 'English Phonics', 'Mental Arithmetic'];
+        $subjects = ['Maths', 'BI', 'BM', 'Science', 'BC', 'Sejarah', 'Maths'];
         $times = [['18:30', '19:30'], ['19:30', '20:30'], ['17:00', '18:00']];
         $notes = ['Focus on exam preparation', 'Weak in spelling, extra practice', 'Parent requests weekly progress report',
             'Preparing for UASA', 'Bring own workbook', 'Needs help with comprehension', 'Advanced syllabus'];
@@ -393,6 +395,112 @@ class DemoDataSeeder extends Seeder
             ]);
             $class->forceFill(['created_at' => $startDate->copy()->subDays(5), 'updated_at' => $startDate->copy()->subDays(5)])->save();
             $teacher->notify(new OneToOneAssigned($class));
+        }
+    }
+
+    /**
+     * Attendance for the last eight weeks of 1-to-1 classes. The last two days
+     * of some classes are left unmarked, so "Not marked" has something to show.
+     */
+    private function attendance(): void
+    {
+        $classes = OneToOneClass::allBranches()->with('student')->where('is_active', true)->get();
+        $sessions = \App\Support\ClassSessions::between($classes, $this->today->copy()->subWeeks(8), $this->today->copy()->subDay());
+        $statuses = array_merge(array_fill(0, 85, 'present'), array_fill(0, 6, 'late'), array_fill(0, 6, 'absent'), array_fill(0, 3, 'leave'));
+        $notes = ['absent' => ['Sick', 'No reason given', 'Family trip'], 'leave' => ['Parent informed', 'School event'], 'late' => ['Traffic', 'School ended late']];
+        $rows = [];
+
+        foreach ($sessions as $s) {
+            $class = $s['class'];
+            if ($s['date']->gte($this->today->copy()->subDays(2)) && $class->id % 2 === 0) {
+                continue;
+            }
+            foreach (\App\Support\ClassSessions::students($class, $s['date']) as $student) {
+                $status = $this->pick($statuses);
+                // Now and then a 1-to-1 lesson is called off; it is not charged.
+                if ($class instanceof OneToOneClass && $this->chance(5)) {
+                    $status = 'cancelled';
+                }
+                $at = $s['date']->copy()->setTimeFromTimeString($class->end_time);
+                $rows[] = [
+                    'branch_id' => $class->branch_id,
+                    'attendable_type' => get_class($class),
+                    'attendable_id' => $class->id,
+                    'date' => $s['date']->toDateString(),
+                    'student_id' => $student->id,
+                    'status' => $status,
+                    'note' => isset($notes[$status]) && $this->chance(60) ? $this->pick($notes[$status]) : null,
+                    'marked_by' => $class->teacher_id,
+                    'created_at' => $at,
+                    'updated_at' => $at,
+                ];
+            }
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            \App\Models\ClassAttendance::insert($chunk);
+        }
+    }
+
+    /** A few brothers and sisters: same surname and parent phone, so they get one bill message. */
+    private function siblings(array $students): void
+    {
+        $byBranch = collect($students)->filter(fn ($s) => $s->leftIndex === null)->groupBy('branch_id');
+        foreach ($byBranch as $list) {
+            foreach ($list->values()->chunk(2)->take(2) as $pair) {
+                if ($pair->count() < 2) {
+                    continue;
+                }
+                [$older, $younger] = $pair->values()->all();
+                $surname = strtok($older->name, ' ');
+                $same = [
+                    'name' => $surname.' '.implode(' ', array_slice(explode(' ', $younger->name), 1)),
+                    'parent_name' => $older->parent_name,
+                    'parent_contact' => $older->parent_contact,
+                ];
+                // Saved by query: the student object also carries joinIndex / leftIndex, which are not columns.
+                Student::allBranches()->whereKey($younger->id)->update($same);
+                $younger->forceFill($same)->syncOriginalAttributes(array_keys($same));
+            }
+        }
+    }
+
+    /**
+     * Daily daycare attendance for the last three months and this month so far
+     * (older months have none, so their bills use the full monthly fee).
+     */
+    private function daycareAttendance(array $students): void
+    {
+        $months = $this->months();
+        $from = $this->today->copy()->startOfMonth()->subMonths(3);
+        $statuses = array_merge(array_fill(0, 90, 'present'), array_fill(0, 6, 'absent'), array_fill(0, 4, 'leave'));
+        $notes = ['absent' => ['Sick', 'Fever', 'Family trip'], 'leave' => ['Parent informed', 'School event']];
+        $rows = [];
+
+        for ($date = $from->copy(); $date->lt($this->today->copy()->startOfDay()); $date->addDay()) {
+            if ($date->isWeekend()) {
+                continue;
+            }
+            $index = array_search($date->format('Y-m'), array_map(fn ($m) => $m->format('Y-m'), $months), true);
+            foreach ($students as $s) {
+                if (! $s->daycare || $index < $s->joinIndex || ($s->leftIndex !== null && $index > $s->leftIndex)) {
+                    continue;
+                }
+                $status = $this->pick($statuses);
+                $at = $date->copy()->setTime(9, mt_rand(0, 30));
+                $rows[] = [
+                    'branch_id' => $s->branch_id,
+                    'student_id' => $s->id,
+                    'date' => $date->toDateString(),
+                    'status' => $status,
+                    'note' => isset($notes[$status]) && $this->chance(60) ? $this->pick($notes[$status]) : null,
+                    'marked_by' => null,
+                    'created_at' => $at,
+                    'updated_at' => $at,
+                ];
+            }
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            \App\Models\DaycareAttendance::insert($chunk);
         }
     }
 
@@ -512,28 +620,26 @@ class DemoDataSeeder extends Seeder
 
     private function food(): void
     {
-        $types = [
-            ['Rice (10kg)', 38.90], ['Chicken (1kg)', 11.50], ['Eggs (30 pcs)', 14.20], ['Fish (1kg)', 18.00],
-            ['Green vegetables (1kg)', 6.50], ['Cabbage (1kg)', 4.20], ['Carrots (1kg)', 5.00], ['Tofu (pack)', 2.80],
-            ['Cooking oil (5kg)', 31.50], ['Noodles (pack)', 6.90], ['Bee hoon (pack)', 5.60], ['Soy sauce (bottle)', 7.80],
-            ['Fresh milk (1L)', 7.50], ['Bread (loaf)', 4.30], ['Biscuits (tin)', 16.90], ['Bananas (comb)', 8.00],
-            ['Apples (bag)', 12.00], ['Oranges (bag)', 11.00], ['Milo (1.5kg)', 32.90], ['Sugar (1kg)', 2.85],
+        // [what was bought, usual unit price, unit]; the price changes a little every time.
+        $items = [
+            ['Rice', 38.90, '10kg bag'], ['Chicken', 11.50, 'kg'], ['Eggs', 14.20, 'tray'], ['Fish', 18.00, 'kg'],
+            ['Green vegetables', 6.50, 'kg'], ['Cabbage', 4.20, 'kg'], ['Carrots', 5.00, 'kg'], ['Tofu', 2.80, 'pack'],
+            ['Cooking oil', 31.50, '5kg bottle'], ['Noodles', 6.90, 'pack'], ['Bee hoon', 5.60, 'pack'], ['Soy sauce', 7.80, 'bottle'],
+            ['Fresh milk', 7.50, 'litre'], ['Bread', 4.30, 'loaf'], ['Biscuits', 16.90, 'tin'], ['Bananas', 8.00, 'comb'],
+            ['Apples', 12.00, 'bag'], ['Oranges', 11.00, 'bag'], ['Milo', 32.90, '1.5kg pack'], ['Sugar', 2.85, 'kg'],
         ];
-        $foodTypes = [];
-        foreach ($types as [$name, $price]) {
-            $foodTypes[] = FoodType::create(['name' => $name, 'price' => $price]);
-        }
 
         foreach ($this->branches as $b => $branch) {
         foreach ($this->months() as $month) {
             $lastDay = $month->format('Y-m') === $this->today->format('Y-m') ? $this->today->day : $month->daysInMonth;
             for ($k = 0; $k < [6, 4, 3][$b]; $k++) {
-                $type = $this->pick($foodTypes);
+                [$name, $price, $unit] = $this->pick($items);
                 $qty = mt_rand(1, 10);
+                $price *= mt_rand(90, 115) / 100;
                 $this->make(Food::class, [
                     'month' => $month->format('m'), 'year' => $month->format('Y'),
                     'date_of_food' => $month->copy()->day(mt_rand(1, $lastDay))->toDateString(),
-                    'food_type_id' => $type->id, 'quantity' => $qty, 'total' => round($type->price * $qty, 2),
+                    'item' => "{$name} {$qty} x {$unit}", 'total' => round($price * $qty, 2),
                 ], $branch->id);
             }
         }

@@ -13,6 +13,9 @@ class FeeSettingController extends Controller
         return view('fee_setting.edit', [
             'daycareFee' => Setting::daycareFee(),
             'bathLunchFee' => Setting::bathLunchFee(),
+            'daysPerMonth' => Setting::daysPerMonth(),
+            'oneToOneLessons' => Setting::oneToOneLessons(),
+            'billByAttendance' => Setting::billByAttendance(),
             'schools' => School::orderBy('name')->get(['id', 'name', 'transport_fee']),
         ]);
     }
@@ -22,7 +25,10 @@ class FeeSettingController extends Controller
         $data = $request->validate([
             'daycare_fee' => ['required', 'numeric', 'min:0'],
             'bath_lunch_fee' => ['required', 'numeric', 'min:0'],
+            'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
+            'one_to_one_lessons' => ['required', 'integer', 'min:1', 'max:10'],
         ]);
+        $data['bill_by_attendance'] = $request->boolean('bill_by_attendance') ? 1 : 0;
 
         foreach ($data as $key => $value) {
             Setting::set($key, $value);

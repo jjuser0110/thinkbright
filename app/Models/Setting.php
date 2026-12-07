@@ -13,6 +13,13 @@ class Setting extends Model
     public const DEFAULTS = [
         'daycare_fee' => 350,
         'bath_lunch_fee' => 160,
+        // Daycare and bath & lunch per day = monthly fee / this many days.
+        'days_per_month' => 20,
+        // 1-to-1: most lessons charged in one month; one lesson = monthly fee / this.
+        'one_to_one_lessons' => 4,
+        // Off (default): bills use the full monthly fees. On: daycare / bath & lunch by days present,
+        // 1-to-1 by lessons (cancelled ones not charged).
+        'bill_by_attendance' => 0,
     ];
 
     public static function get(string $key, $default = null)
@@ -36,5 +43,20 @@ class Setting extends Model
     public static function bathLunchFee(): float
     {
         return (float) static::get('bath_lunch_fee');
+    }
+
+    public static function daysPerMonth(): int
+    {
+        return max(1, (int) static::get('days_per_month'));
+    }
+
+    public static function billByAttendance(): bool
+    {
+        return (bool) (int) static::get('bill_by_attendance');
+    }
+
+    public static function oneToOneLessons(): int
+    {
+        return max(1, (int) static::get('one_to_one_lessons'));
     }
 }

@@ -132,9 +132,47 @@ class AccountMonthController extends Controller
 
     public function edit(AccountMonth $account_month)
     {
-        $account_month->load('accounts.student');
+        $account_month->load(['accounts.student', 'branch']);
+        // Students A to Z, so a name is easy to find.
+        $account_month->setRelation('accounts', $account_month->accounts
+            ->sortBy(fn ($a) => mb_strtolower($a->student?->name ?? ''))->values());
 
         return view('account_month.edit')->with('account_month', $account_month);
+    }
+
+    /**
+     * Save one cell of the bill table (an amount, the remarks, or the sent / paid tick).
+     * Returns the row's new total and its sent / paid dates.
+     */
+    public function saveCell(Request $request, AccountMonth $account_month)
+    {
+        $data = $request->validate([
+            'account_id' => ['required', 'integer'],
+            'field' => ['required', 'string'],
+            'value' => ['nullable', 'string', 'max:255'],
+        ]);
+        $account = $account_month->accounts()->findOrFail($data['account_id']);
+        $field = $data['field'];
+        $value = $data['value'];
+
+        if (in_array($field, ['paid', 'sent'], true)) {
+            $account->update([$field => $value === 'yes' ? Carbon::now() : null]);
+        } elseif ($field === 'remarks') {
+            $account->update(['remarks' => $value]);
+        } elseif (in_array($field, self::AMOUNT_COLUMNS, true)) {
+            abort_unless($value === null || $value === '' || is_numeric($value), 422, __('Please enter a number.'));
+            $account->{$field} = ($value === null || $value === '') ? null : (float) $value;
+            $account->total = $this->sumAmounts($account);
+            $account->save();
+        } else {
+            abort(422);
+        }
+
+        return [
+            'total' => (float) $account->total,
+            'paid' => $account->paid ? Carbon::parse($account->paid)->format('d M Y') : null,
+            'sent' => $account->sent ? Carbon::parse($account->sent)->format('d M Y') : null,
+        ];
     }
 
     public function update($table_name, $table_value)

@@ -7,7 +7,7 @@
   <script src="{{ asset('plugins/datatables-bs4/js/dataTables.bootstrap4.min.js') }}"></script>
   <script>
     $(function () {
-      $(@json($table)).DataTable(Object.assign({ lengthChange: false, autoWidth: false, pageLength: 25 }, @json($options ?? (object) [])));
+      $(@json($table)).DataTable(Object.assign({ lengthChange: false, autoWidth: false, pageLength: 25, language: { search: '', searchPlaceholder: @json(__('Search...')) } }, @json($options ?? (object) [])));
     });
   </script>
 @endpush

@@ -13,11 +13,8 @@
               <thead>
                 <tr>
                   @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Date</th>
-                  <th >Food Type</th>
-                  <th >Quantity</th>
-                  @if(Auth::user()->role=='superadmin')
-                  <th >Total</th>
-                  @endif
+                  <th >{{ __('What was bought') }}</th>
+                  <th >{{ __('Total (RM)') }}</th>
                   <th ></th>
                 </tr>
               </thead>
@@ -26,11 +23,8 @@
                   <tr>
                     @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->date_of_food ??""}}</td>
-                    <td>{{$c->food_type->name ??""}}</td>
-                    <td>{{$c->quantity ??""}}</td>
-                  @if(Auth::user()->role=='superadmin')
-                    <td>{{$c->total ??""}}</td>
-                  @endif
+                    <td>{{ $c->itemName() }}</td>
+                    <td>{{ number_format((float) $c->total, 2) }}</td>
                     <td>
                       <a style="text-decoration: none; color: inherit;" href="{{ route('food.edit',$c) }}" title="Edit">
                         <i class="fas fa-pencil-alt"></i>

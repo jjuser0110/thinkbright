@@ -38,16 +38,12 @@
                 <input type="date" class="form-control dateformat" id="date_of_food" name="date_of_food" data-date="" data-date-format="DD MMMM YYYY" @if(isset($food)) value="{{$food->date_of_food}}" @else value="<?php echo date('Y-m-d'); ?>" @endif required autocomplete="off">
                 </div>
                 <div class="col-sm-6 margin_top">
-                <label for="name">Food Type</label>
-                <select name="food_type_id" class="form-control" required>
-                  @foreach($food_type as $f)
-                    <option value="{{$f->id}}">{{$f->name}}</option>
-                  @endforeach
-                </select>
+                <label for="item">{{ __('What was bought') }}</label>
+                <input type="text" class="form-control" id="item" name="item" maxlength="255" value="{{ old('item', isset($food) ? $food->itemName() : '') }}" placeholder="{{ __('e.g. Rice 10kg, chicken 3kg') }}" required autocomplete="off">
                 </div>
                 <div class="col-sm-6 margin_top">
-                <label for="name">QTY</label>
-                <input type="number" step="1" min="0" class="form-control" id="quantity" name="quantity"  @if(isset($food)) value="{{$food->quantity}}"  @endif required autocomplete="off">
+                <label for="total">{{ __('Total (RM)') }}</label>
+                <input type="number" step="0.01" min="0" class="form-control" id="total" name="total" value="{{ old('total', isset($food) ? $food->total : '') }}" required autocomplete="off">
                 </div>
               </div>
               <div class="form-group row">

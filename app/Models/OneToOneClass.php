@@ -115,6 +115,13 @@ class OneToOneClass extends Model
             }
         }
 
+        // Lessons where the student is already marked On leave (e.g. a parent applied leave).
+        $leave = $sessions->isEmpty() ? collect() : ClassAttendance::allBranches()->where('attendable_type', self::class)
+            ->whereIn('attendable_id', $sessions->map(fn ($s) => $s['class']->id)->unique())->where('status', 'leave')
+            ->whereBetween('date', [$start->toDateString(), $start->copy()->addDays($days)->toDateString()])->get()
+            ->keyBy(fn ($a) => $a->attendable_id.':'.$a->date->toDateString());
+        $sessions = $sessions->map(fn ($s) => $s + ['leave' => $leave->get($s['class']->id.':'.$s['date']->toDateString())]);
+
         return $sessions->sortBy(fn ($s) => $s['date']->format('Y-m-d').' '.$s['class']->start_time)->values();
     }
 }

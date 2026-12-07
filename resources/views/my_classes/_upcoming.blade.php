@@ -9,6 +9,7 @@
     <div class="tb-slot {{ $d->isToday() ? 'tb-today' : '' }}">
       <span class="tb-slot-time">{{ $s['class']->timeRange() }}</span>
       {{ $s['class']->student?->displayName() }} · {{ $s['class']->subject }}
+      @if (! empty($s['leave']))<span class="d-block text-xs text-warning"><i class="fa-solid fa-plane-departure me-1"></i>{{ __('Student on leave') }}@if ($s['leave']->note) · {{ $s['leave']->note }}@endif</span>@endif
       @if ($showTeacher)<span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $s['class']->teacher?->name }}</span>@endif
     </div>
   @endforeach

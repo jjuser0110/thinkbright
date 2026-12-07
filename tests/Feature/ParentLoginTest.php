@@ -171,6 +171,23 @@ class ParentLoginTest extends TestCase
         ])->assertSessionHasErrors('start_date');
     }
 
+    public function test_teacher_sees_student_leave(): void
+    {
+        $parent = $this->parentLogin();
+        $day = now()->addDays(2);
+        OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => $day->dayOfWeekIso,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Fever',
+        ]);
+
+        $this->assertStringContainsString('Ali is on leave', $this->teacher->fresh()->notifications->first()->data['message']);
+        $this->assertStringContainsString('Ali is on leave', $this->admin->fresh()->notifications->first()->data['message']);
+        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertSee('Student on leave')->assertSee('Fever');
+    }
+
     public function test_staff_phone_cannot_become_parent_login(): void
     {
         $this->teacher->update(['username' => '0198887777']);

@@ -726,5 +726,7 @@
     "Add note": "Tambah catatan",
     "Save monthly comments": "Simpan ulasan bulanan",
     "Note added.": "Catatan ditambah.",
-    "Note deleted.": "Catatan dipadam."
+    "Note deleted.": "Catatan dipadam.",
+    ":student is on leave: :dates (:reason)": ":student bercuti: :dates (:reason)",
+    "Student on leave": "Pelajar bercuti"
 }

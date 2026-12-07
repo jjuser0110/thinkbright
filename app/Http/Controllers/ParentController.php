@@ -74,6 +74,15 @@ class ParentController extends Controller
         $leave->save();
         $leave->markAttendance();
 
+        // The child's 1-to-1 teachers with a lesson in those days, and the branch admins, are told.
+        $teacherIds = collect(\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->get())
+            ->filter(fn ($c) => collect(\Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date))->contains(fn ($d) => $d->dayOfWeekIso === (int) $c->day))
+            ->pluck('teacher_id')->unique();
+        $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
+        $admins = \App\Models\User::allBranches()->whereIn('role', ['admin'])->where('branch_id', $child->branch_id)->where('is_active', 1)->get();
+        foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('my_classes.index')));
+        foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
+
         return redirect()->route('parent.home', ['child' => $child->id])->with('success', __('Leave applied for :name.', ['name' => $child->name]));
     }
 

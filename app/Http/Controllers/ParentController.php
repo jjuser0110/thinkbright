@@ -60,6 +60,16 @@ class ParentController extends Controller
             'back' => route('parent.home', ['child' => $child->id])]);
     }
 
+    /** Receipt data (for the PDF) of a paid bill of one of the parent's children. */
+    public function receipt(Request $request, int $account)
+    {
+        $account = Account::allBranches()->with(['month', 'student'])->findOrFail($account);
+        $this->child($request, $account->student_id);
+        abort_unless($account->paid, 404);
+
+        return ReceiptController::receiptData($account, array_keys(ReceiptController::ITEMS))[0];
+    }
+
     public function storeLeave(Request $request, int $student)
     {
         $child = $this->child($request, $student);

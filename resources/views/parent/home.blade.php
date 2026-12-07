@@ -89,6 +89,7 @@
             <span>{{ \Carbon\Carbon::create((int) $b->month->year, (int) $b->month->month, 1)->translatedFormat('F Y') }}</span>
             <span>RM {{ number_format((float) $b->total, 2) }}
               @if ($b->paid)<span class="tb-pill tb-pill-approved ms-2">{{ __('Paid') }}</span>
+                <button type="button" class="btn btn-link text-primary text-xs p-0 m-0 ms-2" data-receipt="{{ route('parent.receipt', $b->id) }}" title="{{ __('Download receipt') }}"><i class="fa-solid fa-file-pdf me-1"></i>{{ __('Receipt') }}</button>
               @elseif ((float) $b->total > 0)<span class="tb-pill tb-pill-rejected ms-2">{{ __('Unpaid') }}</span>@endif
             </span>
           </div>
@@ -119,3 +120,15 @@
 </div>
 @endif
 @endsection
+
+@push('scripts')
+<script>
+  document.querySelectorAll('[data-receipt]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      $.post(btn.dataset.receipt, {_token: '{{ csrf_token() }}'}, function (data) { pdf_generate(data); });
+    });
+  });
+
+  @include('receipt._pdf_script')
+</script>
+@endpush

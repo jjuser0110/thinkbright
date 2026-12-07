@@ -171,13 +171,36 @@ class ParentLoginTest extends TestCase
         ])->assertSessionHasErrors('start_date');
     }
 
-    public function test_teacher_sees_student_leave(): void
+    public function test_parent_downloads_paid_receipts(): void
+    {
+        $parent = $this->parentLogin();
+        $this->actingAs($this->admin);
+        $month = \App\Models\AccountMonth::create(['month' => '12', 'year' => '2026', 'is_active' => 1]);
+        $bill = \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $month->id, 'tuition' => 350, 'total' => 350]);
+        $other = \App\Models\Account::create(['student_id' => $this->other->id, 'account_month_id' => $month->id, 'tuition' => 300, 'total' => 300, 'paid' => now()]);
+
+        // Not paid yet: no receipt.
+        $this->actingAs($parent)->post(route('parent.receipt', $bill->id))->assertNotFound();
+
+        $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'sent', 'value' => 'yes'])->assertOk();
+        $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'paid', 'value' => 'yes'])->assertOk();
+
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertSee(route('parent.receipt', $bill->id));
+        $this->actingAs($parent)->post(route('parent.receipt', $bill->id))->assertOk()
+            ->assertJson(['student_name' => 'Ali', 'for' => 'Dec 2026', 'total' => 350])->assertJsonPath('item.0.item_name', 'Tuition Fees');
+        $this->assertNotNull($bill->fresh()->receipt_no);
+        // Someone else's child: not found.
+        $this->actingAs($parent)->post(route('parent.receipt', $other->id))->assertNotFound();
+    }
+
+    public function test_teacher_sees_student_leave_and_parent_has_no_profile_link(): void
     {
         $parent = $this->parentLogin();
         $day = now()->addDays(2);
         OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => $day->dayOfWeekIso,
             'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
             'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+        $this->actingAs($parent)->get(route('parent.home'))->assertDontSee(route('profile.edit'));
 
         $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
             'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Fever',

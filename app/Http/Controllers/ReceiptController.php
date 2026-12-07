@@ -51,8 +51,21 @@ class ReceiptController extends Controller
     }
 
     public function pdfDetails(Request $request){
-        $now=Carbon::now();
         $account = Account::find($request->account_id);
+        [$invoice_data, $field] = self::receiptData($account, (array) $request->selected_field, $request->extra_desc, $request->extra_desc_2);
+
+        PrintRecord::create(['account_id'=>$account->id,'content'=>$field]);
+
+        return $invoice_data;
+    }
+
+    /**
+     * What goes on a receipt for these bill items (also used for parents' downloads). Gives the
+     * receipt a number the first time. Returns [receipt data, "Item,Item," for the print record].
+     */
+    public static function receiptData(Account $account, array $fields, ?string $extraDesc = null, ?string $extraDesc2 = null): array
+    {
+        $now=Carbon::now();
         if(isset($account->receipt_no)){
             $receipt_no = $account->receipt_no;
         }else{
@@ -70,7 +83,7 @@ class ReceiptController extends Controller
         $item = [];
         $total = 0;
         $field = "";
-        foreach($request->selected_field as $row){
+        foreach($fields as $row){
             switch ($row) {
                 case "tuition":
                   $item_name= "Tuition Fees";
@@ -101,14 +114,14 @@ class ReceiptController extends Controller
                   break;
                 case "extra":
                     $item_name = "Extra";
-                    if($request->extra_desc!=''){
-                        $item_name = $request->extra_desc;
+                    if($extraDesc!=''){
+                        $item_name = $extraDesc;
                     }
                   break;
                 case "extra_2":
                     $item_name = "Extra 2";
-                    if($request->extra_desc_2!=''){
-                        $item_name = $request->extra_desc_2;
+                    if($extraDesc2!=''){
+                        $item_name = $extraDesc2;
                     }
                   break;
                 default:
@@ -136,9 +149,7 @@ class ReceiptController extends Controller
             'total_english' =>'RINGGIT MALAYSIA '.strtoupper($f->format($total)).' ONLY',
         ];
 
-        PrintRecord::create(['account_id'=>$account->id,'content'=>$field]);
-
-        return $invoice_data;
+        return [$invoice_data, $field];
     }
 
     public function create()

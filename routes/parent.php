@@ -15,6 +15,7 @@ Route::prefix('/student/{student}/parent-login')->as('parent_account.')->middlew
 Route::prefix('/parent')->as('parent.')->middleware('auth')->group(function () {
     Route::get('/', 'ParentController@home')->name('home');
     Route::get('/{student}/timetable', 'ParentController@timetable')->whereNumber('student')->name('timetable');
+    Route::post('/receipt/{account}', 'ParentController@receipt')->whereNumber('account')->name('receipt');
     Route::post('/{student}/leave', 'ParentController@storeLeave')->whereNumber('student')->name('leave.store');
     Route::delete('/leave/{leave}', 'ParentController@destroyLeave')->whereNumber('leave')->name('leave.destroy');
 });

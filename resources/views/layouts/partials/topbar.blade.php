@@ -117,7 +117,9 @@
         </a>
         <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="userDropdown">
           <li class="px-2 pb-2 text-xs text-secondary">{{ $user->username }} · {{ __(ucfirst($user->role ?? 'user')) }}</li>
-          <li><a class="dropdown-item border-radius-md" href="{{ route('profile.edit') }}"><i class="fa-solid fa-user me-2"></i>{{ __('Profile') }}</a></li>
+          @unless ($user->isParent())
+            <li><a class="dropdown-item border-radius-md" href="{{ route('profile.edit') }}"><i class="fa-solid fa-user me-2"></i>{{ __('Profile') }}</a></li>
+          @endunless
           <li><a class="dropdown-item border-radius-md" href="{{ route('user.change_password') }}"><i class="fa-solid fa-lock me-2"></i>{{ __('Change Password') }}</a></li>
           <li><hr class="dropdown-divider my-1"></li>
           <li>

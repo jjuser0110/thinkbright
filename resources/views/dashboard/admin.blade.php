@@ -23,6 +23,34 @@
   @endforeach
 </div>
 
+@if ($money)
+<div class="card mb-4">
+  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+    <h6 class="mb-0">{{ __('Money this month') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('F Y') }}</span></h6>
+    <a href="{{ route('branch.performance') }}" class="text-sm">{{ __('Branch Performance') }}</a>
+  </div>
+  <div class="card-body pt-3">
+    <div class="row g-3">
+      @foreach ([
+        [__('Collected'), $money['income'], 'text-success', __('Bills marked paid')],
+        [__('Expenses'), $money['expenses'] + $money['food'], '', __('Payments and food')],
+        [__('Salaries'), $money['salary'], '', __('Payslips this month')],
+        [__('Income − expenses'), $money['net'], $money['net'] < 0 ? 'text-danger' : 'text-success', __('Collected − expenses − salaries')],
+        [__('Outstanding'), $money['outstanding'], 'text-danger', __('All unpaid bills so far')],
+      ] as [$label, $amount, $color, $hint])
+        <div class="col-6 col-md">
+          <div class="border rounded-3 p-3 h-100">
+            <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold">{{ $label }}</p>
+            <h5 class="mb-0 {{ $color }}">RM {{ number_format($amount, 2) }}</h5>
+            <p class="text-xs text-secondary mb-0">{{ $hint }}</p>
+          </div>
+        </div>
+      @endforeach
+    </div>
+  </div>
+</div>
+
+@endif
 <div class="row g-4 mb-4">
   <div class="col-lg-4">
     <div class="card h-100">

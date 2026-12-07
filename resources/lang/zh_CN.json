@@ -626,5 +626,13 @@
     "Change MC": "换 MC",
     "Upload MC": "上传 MC",
     "MC uploaded.": "MC 已上传。",
-    "No MC yet": "还没有 MC"
+    "No MC yet": "还没有 MC",
+    "Money this month": "这个月的钱",
+    "Salaries": "薪水",
+    "Income − expenses": "收入 − 开销",
+    "Bills marked paid": "已打勾 Paid 的账单",
+    "Payments and food": "Payments 和 Food",
+    "Payslips this month": "这个月的薪水单",
+    "Collected − expenses − salaries": "已收 − 开销 − 薪水",
+    "All unpaid bills so far": "到现在所有没付的账单"
 }

@@ -60,8 +60,19 @@ class DashboardController extends Controller
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
             ->get();
 
+        // Money this month (same sums as Branch Performance): collected, expenses, salaries, net,
+        // and every unpaid bill so far. Only the superadmin (boss) sees it.
+        $money = null;
+        if (auth()->user()->isSuperadmin()) {
+            $branchIds = ($id = \App\Support\BranchContext::filterId()) ? [$id] : \App\Models\Branch::pluck('id')->all();
+            $thisMonth = now()->year * 100 + now()->month;
+            $money = (new \App\Support\BranchPerformance($branchIds, $thisMonth, $thisMonth))->total();
+            $money['outstanding'] = (new \App\Support\BranchPerformance($branchIds, 200001, $thisMonth))->total()['unpaid'];
+        }
+
         return view('dashboard.admin', [
             'stats' => $stats,
+            'money' => $money,
             'billing' => $billing,
             'pendingLeave' => LeaveApplication::with('user')->where('status', 'pending')->oldest()->take(5)->get(),
             'onLeaveToday' => LeaveApplication::with('user')->where('status', 'approved')

@@ -29,6 +29,13 @@ class StudentController extends Controller
     }
 
     /** Everything about one student on one page: details, classes, attendance and bills. */
+    /** Print-friendly weekly timetable of one student. */
+    public function timetable(Student $student)
+    {
+        return view('student.timetable', ['student' => $student, 'week' => \App\Support\StudentTimetable::week($student),
+            'back' => route('student.show', $student)]);
+    }
+
     public function show(Student $student)
     {
         $student->load(['school', 'branch']);

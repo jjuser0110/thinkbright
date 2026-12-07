@@ -34,6 +34,8 @@
 .tb-slot { border-radius: .5rem; padding: .4rem .5rem; margin-bottom: .35rem; background: #f0f2ff; border-left: 3px solid #cb0c9f; font-size: .8rem; }
 .tb-slot .tb-slot-time { font-weight: 700; display: block; }
 .tb-today { background: rgba(203, 12, 159, .06); }
+.tb-slot-daycare { background: #eefaf3; border-left-color: #17ad37; }
+.tb-slot-makeup { background: #fff4de; border-left-color: #f59e0b; }
 
 @media print {
   .sidenav, .tb-topbar, .no-print { display: none !important; }

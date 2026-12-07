@@ -18,7 +18,10 @@
           @if ($student->c_name)<p class="mb-0">{{ $student->c_name }}</p>@endif
           @unless ($student->is_active)<span class="tb-pill tb-pill-cancelled">{{ __('Inactive') }}</span>@endunless
         </div>
-        <a href="{{ route('student.edit', $student) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
+        <div class="d-flex gap-1">
+          <a href="{{ route('student.timetable', $student) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Weekly timetable') }}"><i class="fa-solid fa-calendar-week"></i></a>
+          <a href="{{ route('student.edit', $student) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
+        </div>
       </div>
       <div class="card-body text-sm">
         <dl class="row mb-0">

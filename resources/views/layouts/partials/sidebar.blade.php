@@ -14,19 +14,30 @@
     ['label' => 'Dashboard', 'icon' => 'fa-house', 'route' => 'dashboard', 'pattern' => ['dashboard']],
 
     // Teacher menu
-    ['label' => 'My 1-to-1 Classes', 'icon' => 'fa-chalkboard-user', 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
+    ['label' => 'My Classes', 'icon' => 'fa-chalkboard-user', 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
+    ['label' => 'Daycare Attendance', 'icon' => 'fa-clipboard-check', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*'], 'admin' => false],
     ['label' => 'Daycare Timetable', 'icon' => 'fa-calendar-week', 'route' => 'timetable.view', 'pattern' => ['timetable.view'], 'admin' => false],
+    ['label' => '1-to-1 Timetable', 'icon' => 'fa-calendar-days', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => false],
     ['label' => 'My Leave', 'icon' => 'fa-plane-departure', 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
 
     // Admin menu
     ['label' => 'Daycare', 'icon' => 'fa-child-reaching', 'admin' => true, 'children' => [
+      ['label' => 'Attendance', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*']],
       ['label' => 'Timetable', 'route' => 'timetable.index', 'pattern' => ['timetable.*']],
       ['label' => 'Enrolments', 'route' => 'enrolment.index', 'pattern' => ['enrolment.*']],
     ]],
-    ['label' => '1-to-1 Classes', 'icon' => 'fa-chalkboard-user', 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*'], 'admin' => true],
+    ['label' => 'Classes', 'icon' => 'fa-chalkboard-user', 'admin' => true, 'children' => [
+      ['label' => '1-to-1 Classes', 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*']],
+      ['label' => '1-to-1 Timetable', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable']],
+      ['label' => 'Attendance', 'route' => 'attendance.index', 'pattern' => ['attendance.*']],
+    ]],
     ['label' => 'Billing', 'icon' => 'fa-money-bill', 'admin' => true, 'children' => [
       ['label' => 'Monthly Account', 'route' => 'account_month.index', 'pattern' => ['account_month.*']],
       ['label' => 'Receipt', 'route' => 'receipt.index', 'pattern' => ['receipt.*']],
+    ]],
+    ['label' => 'Expenses', 'icon' => 'fa-receipt', 'admin' => true, 'children' => [
+      ['label' => 'Payments', 'route' => 'payment.index', 'pattern' => ['payment.*']],
+      ['label' => 'Food', 'route' => 'food.index', 'pattern' => ['food.*']],
     ]],
     ['label' => 'Bank Account', 'icon' => 'fa-building-columns', 'route' => 'bank_account.index', 'pattern' => ['bank_account.*'], 'admin' => true],
     ['label' => 'Leave Applications', 'icon' => 'fa-plane-departure', 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],

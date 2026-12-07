@@ -23,7 +23,7 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->post('/login', [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'password',
         ]);
 
@@ -36,10 +36,29 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create();
 
         $this->post('/login', [
-            'email' => $user->email,
+            'username' => $user->username,
             'password' => 'wrong-password',
         ]);
 
+        $this->assertGuest();
+    }
+
+    public function test_inactive_users_cannot_log_in(): void
+    {
+        $user = User::factory()->create(['is_active' => 0]);
+
+        $this->post('/login', ['username' => $user->username, 'password' => 'password'])
+            ->assertSessionHasErrors(['username' => __('This account is inactive. Please ask the admin.')]);
+        $this->assertGuest();
+    }
+
+    public function test_user_turned_inactive_is_logged_out(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+
+        $user->update(['is_active' => 0]);
+        $this->get('/dashboard')->assertRedirect(route('login'));
         $this->assertGuest();
     }
 }

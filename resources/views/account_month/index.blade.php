@@ -23,7 +23,7 @@
                   <!--<th >Payment (RM)</th>-->
                   <!--<th >Food (RM)</th>-->
                   <!--<th >Salary (RM)</th>-->
-                  <th >Oustanding (RM)</th>
+                  <th >Outstanding (RM)</th>
                   @endif
                   <th ></th>
                 </tr>

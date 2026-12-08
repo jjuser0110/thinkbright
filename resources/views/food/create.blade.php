@@ -23,9 +23,9 @@
   </style> -->
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.10.3/moment.min.js"></script>
-<h4 class="font-weight-bolder mb-0">Add/Edit Food</h4>
-<div class="row margin_top">
-    <div class="card">
+<div>
+  <div class="card">
+    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Add/Edit Food') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
               
@@ -48,8 +48,8 @@
               </div>
               <div class="form-group row">
                 <div class="col-sm-12 margin_top">
-                  <button type="submit" class="btn btn-success mr-2 float-right">Submit</button>
-                  <a class="btn btn-light float-right margin-right" onclick="window.location.href='{{ route('food.index') }}'">Back</a>
+                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
+                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ route('food.index') }}">{{ __('Back') }}</a>
                 </div>
               </div>
             </form>

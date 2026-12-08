@@ -2,9 +2,9 @@
 
 @section('body')
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<h4 class="font-weight-bolder mb-0">Change Password</h4>
-<div class="row margin_top">
-    <div class="card">
+<div>
+  <div class="card">
+    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Change Password') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
               
@@ -44,7 +44,7 @@
 							</div>
               <div class="form-group row">
                 <div class="col-sm-6 margin_top">
-                  <button type="submit" class="btn btn-success mr-2 float-right">Submit</button>
+                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
                 </div>
               </div>
             </form>

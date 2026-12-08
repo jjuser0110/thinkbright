@@ -72,6 +72,16 @@
       Scrollbar.init(document.querySelector('#sidenav-scrollbar'), { damping: '0.5' });
     }
   </script>
+  <script>
+    // Money columns in list tables line up on the right, like School Setting.
+    document.querySelectorAll('table.tb-list').forEach(function (table) {
+      table.querySelectorAll('thead th').forEach(function (th, i) {
+        if (!/RM|Amount|Total|Pay|Deduction|Addition|Contribution|Salary/i.test(th.textContent) || /Month|Date|Name/i.test(th.textContent)) return;
+        th.classList.add('text-end');
+        table.querySelectorAll('tbody tr').forEach(function (tr) { if (tr.children[i]) tr.children[i].classList.add('text-end'); });
+      });
+    });
+  </script>
   @yield('scripts')
   @stack('scripts')
 </body>

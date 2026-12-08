@@ -1,6 +1,5 @@
 @extends('layouts.app')
 
-<link rel="stylesheet" href="{{ asset('plugins/datatables-bs4/css/dataTables.bootstrap4.min.css') }}">
 <style>
   td
   {
@@ -13,15 +12,17 @@
   }
 </style>
 @section('body')
-<h4 class="font-weight-bolder mb-0">Payments</h4>
-<div class="row" style="margin-top:20px">
-    <div class="card">
-      <div class="card-body p-3">
-      <button class="btn btn-sm btn-primary" style="margin-right:10px" onclick="window.location.href='{{ route('payment.create') }}'"><i class="mdi mdi-plus-circle-outline"></i>Add Payment</button>  
+<div>
+  <div class="card">
+    <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+      <h6 class="mb-0">{{ __('Payments') }}</h6>
+      <a href="{{ route('payment.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Payment') }}</a>
+    </div>
+      <div class="card-body p-3">  
       
         <div class="row">
           <div class = "table-responsive">
-            <table id="example1" class="table table-bordered table-striped">
+            <table id="example1" class="table table-striped align-middle tb-list">
               <thead>
                 <tr>
                   @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Month</th>
@@ -61,22 +62,11 @@
     </div>
 </div>
 
+@include('layouts.partials.datatables', ['table' => '#example1', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]]]])
 @endsection
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<script src="{{ asset('plugins/datatables/jquery.dataTables.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-bs4/js/dataTables.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-responsive/js/dataTables.responsive.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-responsive/js/responsive.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/dataTables.buttons.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.bootstrap4.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.html5.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.print.min.js') }}"></script>
-<script src="{{ asset('plugins/datatables-buttons/js/buttons.colVis.min.js') }}"></script>
 <script>
     $(function () {
-      $("#example1").DataTable({
-        "responsive": true, "lengthChange": false, "autoWidth": false,
-  // "buttons": ["copy", "csv", "excel", "pdf", "print", "colvis"]
-  }).buttons().container().appendTo('#example1_wrapper .col-md-6:eq(0)');
+      
     });
   </script>

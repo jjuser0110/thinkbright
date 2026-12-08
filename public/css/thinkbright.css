@@ -157,3 +157,7 @@ input.tb-tick:checked {
 tr.tb-paid > td { background-color: #c8f7c5 !important; }
 [data-theme="dark"] tr.tb-paid > td { background-color: #14532d !important; }
 [data-theme="dark"] .table input[type="number"], [data-theme="dark"] .table input[type="text"] { background: #111827; color: #e5e7eb; border: 1px solid #4b5563; }
+
+/* Older list pages: actions stay on one line */
+.tb-list td:last-child { white-space: nowrap; }
+.tb-list td .btn { margin-bottom: 0; }

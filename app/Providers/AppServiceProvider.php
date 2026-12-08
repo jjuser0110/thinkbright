@@ -28,5 +28,8 @@ class AppServiceProvider extends ServiceProvider
         // @allbranches ... @endallbranches: only when the superadmin views all branches (e.g. a Branch column).
         Blade::if('allbranches', fn () => BranchContext::viewingAll());
         Blade::if('superadmin', fn () => (bool) auth()->user()?->isSuperadmin());
+
+        // Activity log: every create / update / delete made by a logged-in user.
+        \App\Support\ActivityRecorder::register();
     }
 }

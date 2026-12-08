@@ -119,6 +119,7 @@
         <option value="paid">{{ __('Paid') }}</option>
       </select>
       <span class="text-xs text-secondary align-self-center">{{ __('Changes save by themselves. Press Enter to go to the next student.') }}</span>
+      <a href="{{ route('account_month.view', $account_month) }}" class="btn btn-sm btn-outline-secondary mb-0 ms-auto">{{ __('Read-only view & copy') }}</a>
     </div>
 
     <div class="tb-bill-wrap">

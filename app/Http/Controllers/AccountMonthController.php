@@ -28,7 +28,9 @@ class AccountMonthController extends Controller
             $a->paid = $a->accounts->where('paid', '!=', null)->sum('total');
             // Each month only counts its own branch's income and costs.
             $a->extra_received = ExtraReceived::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
-            $a->payment = Payment::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
+            // A paid salary also has an expense row (category salary): it is counted under salary.
+            $a->payment = Payment::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)
+                ->where(fn ($q) => $q->whereNull('source_type')->orWhere('source_type', '!=', Salary::class))->sum('amount');
             $a->food = Food::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('total');
             $a->salary = Salary::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
             $a->outstanding = $a->paid + $a->extra_received - $a->payment - $a->food - $a->salary;

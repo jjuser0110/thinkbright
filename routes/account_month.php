@@ -15,3 +15,7 @@ Route::prefix('/account_month')->as('account_month.')->middleware(['auth', 'admi
     Route::get('/destroy/{account_month}', 'AccountMonthController@destroy')->name('destroy');
     Route::get('/destroy_specific_acc/{account}', 'AccountMonthController@destroy_specific_acc')->name('destroy_specific_acc');
 });
+
+// Read-only monthly account (view and copy; edit at the source).
+\Illuminate\Support\Facades\Route::get('/account_month/view/{account_month}', [\App\Http\Controllers\AccountMonthViewController::class, 'show'])
+    ->middleware(['auth', 'admin'])->name('account_month.view');

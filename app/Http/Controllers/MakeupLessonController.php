@@ -44,17 +44,23 @@ class MakeupLessonController extends Controller
             'end_time' => ['nullable', 'required_if:plan,makeup', 'date_format:H:i', 'after:start_time'],
             'teacher_id' => ['nullable', 'required_unless:plan,none', Rule::exists('users', 'id')],
             'note' => ['nullable', 'string', 'max:255'],
+            'apply_month' => ['nullable', 'date_format:Y-m'],
         ]);
 
         $class = $makeup->oneToOneClass;
         if ($data['plan'] === 'none') {
-            $data = array_merge($data, ['makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null, 'status' => 'skipped']);
+            // Cancelled: the lesson's fee comes off a later bill (default: the month after the absence).
+            $data = array_merge($data, ['makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null, 'status' => 'skipped',
+                'deduct_amount' => \App\Support\Commission::lessonPrice($class), 'apply_month' => $data['apply_month'] ?? $makeup->nextMonth()]);
         } elseif ($data['plan'] === 'cover') {
             // Same day and time as the missed lesson, only the teacher changes.
             $data = array_merge($data, ['makeup_date' => $makeup->missed_date->toDateString(),
-                'start_time' => substr($class->start_time, 0, 5), 'end_time' => substr($class->end_time, 0, 5), 'status' => 'scheduled']);
+                'start_time' => substr($class->start_time, 0, 5), 'end_time' => substr($class->end_time, 0, 5), 'status' => 'scheduled',
+                'deduct_amount' => null, 'apply_month' => null]);
         } else {
-            $data['status'] = 'scheduled';
+            // Replacement lesson: counted in the month it takes place.
+            $data = array_merge($data, ['status' => 'scheduled', 'deduct_amount' => null,
+                'apply_month' => \Carbon\Carbon::parse($data['makeup_date'])->format('Y-m')]);
         }
 
         $makeup->update($data);
@@ -80,7 +86,7 @@ class MakeupLessonController extends Controller
             $makeup->update(['attendance' => 'present', 'status' => 'done']);
         } else {
             $note = __('Absent at make-up on :date', ['date' => $makeup->makeup_date->format('d M')]);
-            $makeup->update(['attendance' => 'absent', 'status' => 'waiting', 'plan' => null, 'note' => $note]);
+            $makeup->update(['attendance' => 'absent', 'status' => 'waiting', 'plan' => null, 'note' => $note, 'deduct_amount' => null, 'apply_month' => null]);
         }
 
         return back()->with('success', __('Attendance saved.'));

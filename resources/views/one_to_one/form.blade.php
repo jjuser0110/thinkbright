@@ -134,6 +134,13 @@
 @push('scripts')
 <script>
   (function () {
+    // A lesson is 1 hour 30 minutes: fill the end time from the start time when it is empty.
+    var st = document.getElementById('start_time'), et = document.getElementById('end_time');
+    if (st && et) st.addEventListener('change', function () {
+      if (et.value || !st.value) return;
+      var p = st.value.split(':'), m = (+p[0]) * 60 + (+p[1]) + 90;
+      if (m < 24 * 60) et.value = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    });
     var fee = document.getElementById('monthly_fee'), pct = document.getElementById('commission_percent'), out = document.getElementById('commission-preview');
     var per = document.getElementById('per_lesson'), lessons = {{ $lessons }};
     function times() { var d = document.querySelectorAll('[data-day]'); if (!d.length) return 1; var n = 0; d.forEach(function (c) { if (c.checked) n++; }); return n; }

@@ -89,6 +89,8 @@ class Student extends Model
             $daycare = (float) ($breakdown['daycare']['amount'] ?? 0);
             $bathLunch = (float) ($breakdown['bath_lunch']['amount'] ?? 0);
             $oneToOne = (float) collect($breakdown['one_to_one'])->sum('amount');
+            // Lessons cancelled earlier (already paid) come off this month's 1-to-1 fee.
+            $oneToOne = max(0.0, round($oneToOne - MakeupLesson::deductionsFor($this->id, $year, $month), 2));
         } else {
             $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
             $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;

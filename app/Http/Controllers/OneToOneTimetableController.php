@@ -58,6 +58,10 @@ class OneToOneTimetableController extends Controller
                 ? User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
                 : collect(),
             'teacherId' => $teacherId,
-        ]);
+        ] + ($user->isAdmin() ? [] : [
+            // A teacher sees next week only once an admin has published it.
+            'nextMonday' => $next = \App\Support\WeekTimetable::monday(now()->addWeek()->toDateString()),
+            'nextWeek' => \App\Models\TimetablePublication::rowsFor($next, $user->id),
+        ]));
     }
 }

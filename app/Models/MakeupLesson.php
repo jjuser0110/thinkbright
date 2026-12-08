@@ -26,9 +26,29 @@ class MakeupLesson extends Model
     protected $fillable = [
         'one_to_one_class_id', 'student_id', 'missed_date', 'reason', 'leave_application_id',
         'plan', 'makeup_date', 'start_time', 'end_time', 'teacher_id', 'status', 'attendance', 'note',
+        'deduct_amount', 'apply_month',
     ];
 
     protected $casts = ['missed_date' => 'date', 'makeup_date' => 'date'];
+
+    /** Month the student was absent (YYYY-MM). */
+    public function absentMonth(): string
+    {
+        return $this->missed_date->format('Y-m');
+    }
+
+    /** Default month a cancellation is deducted from: the month after the absence (already paid). */
+    public function nextMonth(): string
+    {
+        return $this->missed_date->copy()->startOfMonth()->addMonth()->format('Y-m');
+    }
+
+    /** Total cancelled-lesson deductions on a student's bill for a month. */
+    public static function deductionsFor(int $studentId, int $year, int $month): float
+    {
+        return (float) self::allBranches()->where('student_id', $studentId)->where('plan', 'none')
+            ->where('apply_month', sprintf('%04d-%02d', $year, $month))->sum('deduct_amount');
+    }
 
     public function oneToOneClass()
     {

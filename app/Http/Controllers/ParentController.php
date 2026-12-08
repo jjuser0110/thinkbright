@@ -56,8 +56,12 @@ class ParentController extends Controller
     {
         $child = $this->child($request, $student);
 
+        $next = \App\Support\WeekTimetable::monday(now()->addWeek()->toDateString());
+
         return view('student.timetable', ['student' => $child, 'week' => \App\Support\StudentTimetable::week($child),
-            'back' => route('parent.home', ['child' => $child->id])]);
+            'back' => route('parent.home', ['child' => $child->id]),
+            // Next week's 1-to-1 lessons, once an admin has published them.
+            'nextMonday' => $next, 'nextWeek' => \App\Models\TimetablePublication::rowsFor($next, null, $child->id)]);
     }
 
     /** Receipt data (for the PDF) of a paid bill of one of the parent's children. */

@@ -47,6 +47,8 @@
                   <span class="text-secondary">—</span>
                 @endif
                 @if ($m->note)<br><span class="text-xs text-secondary">{{ $m->note }}</span>@endif
+                @if ($m->plan === 'none' && $m->deduct_amount)<br><span class="text-xs text-warning">{{ __('Deduct RM:amount from :month bill', ['amount' => number_format($m->deduct_amount, 2), 'month' => $m->apply_month]) }}</span>
+                @elseif ($m->plan === 'makeup' && $m->apply_month)<br><span class="text-xs text-info">{{ __('Replacement in :month', ['month' => $m->apply_month]) }}</span>@endif
               </td>
               <td class="text-sm"><span class="tb-pill tb-pill-mu-{{ $m->status }}">{{ $m->statusLabel() }}</span>
                 @if ($m->attendance === 'present')<br><span class="text-xs text-success">{{ __('Student came') }}</span>@endif

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\School;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Support\ParentLogin;
 use Illuminate\Http\Request;
 
 class StudentController extends Controller
@@ -23,9 +24,9 @@ class StudentController extends Controller
 
     public function store(Request $request)
     {
-        Student::create($this->validated($request));
+        $student = Student::create($this->validated($request));
 
-        return redirect()->route('student.index')->with('success', __('Student saved.'));
+        return $this->saved($student);
     }
 
     /** Everything about one student on one page: details, classes, attendance and bills. */
@@ -72,7 +73,19 @@ class StudentController extends Controller
     {
         $student->update($this->validated($request));
 
-        return redirect()->route('student.index')->with('success', __('Student saved.'));
+        return $this->saved($student);
+    }
+
+    /** Make parent logins for new parent phones; show them on the student page once. */
+    private function saved(Student $student)
+    {
+        [$logins, $warnings] = ParentLogin::forNewPhones($student);
+        if (! $logins && ! $warnings) {
+            return redirect()->route('student.index')->with('success', __('Student saved.'));
+        }
+        $redirect = redirect()->route('student.show', $student)->with('success', __('Student saved.'))->with('parent_logins', $logins);
+
+        return $warnings ? $redirect->with('error', __('Parent login not made').': '.implode(' ', $warnings)) : $redirect;
     }
 
     public function destroy(Student $student)

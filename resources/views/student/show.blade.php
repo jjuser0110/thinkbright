@@ -44,12 +44,13 @@
     <div class="card mb-4">
       <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parent login') }}</h6></div>
       <div class="card-body text-sm">
-        @if ($login = session('parent_login'))
+        @foreach (session('parent_logins', []) as $login)
           <div class="alert alert-info text-white text-sm mb-3">
+            {{ $login['name'] }}<br>
             {{ __('Username') }}: <strong>{{ $login['username'] }}</strong>
-            @if ($login['password'])<br>{{ __('Password') }}: <strong>{{ $login['password'] }}</strong><br><span class="text-xs">{{ __('Send this to the parent now. It is not shown again.') }}</span>@endif
+            @if ($login['password'])<br>{{ __('Password') }}: <strong>{{ $login['password'] }}</strong><br><span class="text-xs">{{ __('Send this to the parent now. It is not shown again.') }}</span>@else<br><span class="text-xs">{{ __('Existing login: this child is now linked to it.') }}</span>@endif
           </div>
-        @endif
+        @endforeach
         @php $parents = $student->parents()->get(); @endphp
         @foreach ($parents as $p)
           <div class="d-flex justify-content-between align-items-center mb-2">

@@ -31,5 +31,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Activity log: every create / update / delete made by a logged-in user.
         \App\Support\ActivityRecorder::register();
+
+        // Remember each user's last login (quietly: not an activity-log change).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->user instanceof \App\Models\User) {
+                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
     }
 }

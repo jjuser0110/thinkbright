@@ -84,8 +84,18 @@ class UserController extends Controller
             return back()->with('error', __('Current password does not match!'));
         }
 
+        if (Hash::check($request->password, $user->password)) {
+            return back()->with('error', __('The new password must be different from the current one.'));
+        }
+
+        $wasForced = (bool) $user->must_change_password;
         $user->password = Hash::make($request->password);
+        $user->must_change_password = false;
         $user->save();
+
+        if ($wasForced) {
+            return redirect()->route($user->isParent() ? 'parent.home' : 'dashboard')->withSuccess(__('Password Changed!'));
+        }
 
         return redirect()->back()->withSuccess(__('Password Changed!'));
     }

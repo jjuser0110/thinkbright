@@ -55,6 +55,8 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'basic_salary' => 'decimal:2',
+        'must_change_password' => 'boolean',
+        'last_login_at' => 'datetime',
     ];
 
     /** One-to-one classes this user teaches. */
@@ -139,6 +141,12 @@ class User extends Authenticatable
         $digits = preg_replace('/\D+/', '', (string) $phone);
 
         return str_starts_with($digits, '60') ? substr($digits, 1) : $digits;
+    }
+
+    /** A parent's first password: the last 6 digits of their phone number. */
+    public static function initialParentPassword(?string $phone): string
+    {
+        return substr(self::phoneUsername($phone), -6);
     }
 
     public function isTeacher(): bool

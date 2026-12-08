@@ -59,13 +59,17 @@ class ParentLoginTest extends TestCase
     {
         $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1']);
 
-        return User::where('role', 'parent')->firstOrFail();
+        // As if the parent already changed the first password (see ParentFirstLoginTest).
+        $parent = User::where('role', 'parent')->firstOrFail();
+        $parent->forceFill(['must_change_password' => false])->save();
+
+        return $parent;
     }
 
     public function test_admin_creates_parent_login_and_siblings_are_linked(): void
     {
         $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1'])
-            ->assertSessionHas('parent_login', fn ($l) => $l['username'] === '0123456789' && strlen($l['password']) === 8);
+            ->assertSessionHas('parent_logins', fn ($ls) => ($l = $ls[0]) && $l['username'] === '0123456789' && $l['password'] === '456789');
 
         $parent = User::where('role', 'parent')->firstOrFail();
         $this->assertSame('Mdm Tan', $parent->name);
@@ -73,7 +77,7 @@ class ParentLoginTest extends TestCase
 
         // Creating it again from the brother's page does not make a second login.
         $this->actingAs($this->admin)->post(route('parent_account.store', $this->abu), ['which' => '1'])
-            ->assertSessionHas('parent_login', fn ($l) => $l['password'] === null);
+            ->assertSessionHas('parent_logins', fn ($ls) => ($l = $ls[0]) && $l['password'] === null);
         $this->assertSame(1, User::where('role', 'parent')->count());
 
         $this->actingAs($this->admin)->get(route('student.show', $this->ali))->assertOk()->assertSee('0123456789');
@@ -83,7 +87,7 @@ class ParentLoginTest extends TestCase
     {
         $parent = $this->parentLogin();
         $this->actingAs($this->admin)->post(route('parent_account.password', [$this->ali, $parent->id]))
-            ->assertSessionHas('parent_login', function ($l) use (&$password) { $password = $l['password']; return true; });
+            ->assertSessionHas('parent_logins', function ($ls) use (&$password) { $password = $ls[0]['password']; return true; });
 
         auth()->logout();
         $this->post(route('login'), ['username' => '0123456789', 'password' => $password]);

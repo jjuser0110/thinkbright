@@ -10,7 +10,8 @@ class MySalaryController extends Controller
 {
     public function index(Request $request)
     {
-        $salaries = Salary::allBranches()->with('branch')->where('user_id', $request->user()->id)
+        // A payslip is only shown once the salary is marked paid.
+        $salaries = Salary::allBranches()->with('branch')->where('user_id', $request->user()->id)->whereNotNull('paid_at')
             ->orderByDesc('year_month')->orderByDesc('payment_date')->get();
 
         return view('my_salary.index', ['salaries' => $salaries]);
@@ -19,7 +20,7 @@ class MySalaryController extends Controller
     /** Data for the PDF payslip: only the teacher's own. */
     public function pdfDetails(Request $request)
     {
-        $salary = Salary::allBranches()->with(['user', 'branch'])->where('user_id', $request->user()->id)
+        $salary = Salary::allBranches()->with(['user', 'branch'])->where('user_id', $request->user()->id)->whereNotNull('paid_at')
             ->findOrFail($request->integer('salary_id'));
 
         return $salary->toArray() + ['header' => ($salary->branch ?? new \App\Models\Branch)->documentHeader()];

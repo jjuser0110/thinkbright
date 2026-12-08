@@ -21,6 +21,22 @@ class Transaction extends Model
         'remarks'
     ];
 
+    /** The record this money movement belongs to (salary, expense...), if any. */
+    public function source()
+    {
+        return $this->morphTo();
+    }
+
+    /** [label, url] of the record this transaction pays for, or null. */
+    public function sourceLink(): ?array
+    {
+        return match ($this->source_type) {
+            Salary::class => [__('Salary payment'), route('salary.pay', $this->source_id)],
+            Payment::class => [__('Expense'), route('payment.edit', $this->source_id)],
+            default => null,
+        };
+    }
+
     public function bankAccount()
     {
         return $this->belongsTo(BankAccount::class);

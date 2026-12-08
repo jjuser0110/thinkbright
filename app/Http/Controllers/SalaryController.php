@@ -47,6 +47,7 @@ class SalaryController extends Controller
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
         //dd($request->all());
         $salary->update($request->all());
+        \App\Support\Payroll::sync($salary->fresh());
         
         return redirect()->route('salary.index');
     }
@@ -80,8 +81,38 @@ class SalaryController extends Controller
         ]);
     }
 
+    /** Mark as paid: choose the bank account the money left from. */
+    public function pay(Salary $salary)
+    {
+        return view('salary.pay', [
+            'salary' => $salary->load('user'),
+            'accounts' => \App\Models\BankAccount::with('bank')->orderBy('account_name')->get(),
+            'expense' => \App\Support\Payroll::expense($salary),
+            'transaction' => \App\Support\BankLedger::for($salary),
+        ]);
+    }
+
+    public function markPaid(Request $request, Salary $salary)
+    {
+        $data = $request->validate([
+            'bank_account_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('bank_accounts', 'id')],
+            'paid_date' => ['required', 'date'],
+        ]);
+        \App\Support\Payroll::markPaid($salary, $data['bank_account_id'] ?? null, $data['paid_date']);
+
+        return redirect()->route('salary.pay', $salary)->with('success', __('Salary marked as paid. The payslip, expense and bank record are ready.'));
+    }
+
+    public function markUnpaid(Salary $salary)
+    {
+        \App\Support\Payroll::markUnpaid($salary);
+
+        return redirect()->route('salary.pay', $salary)->with('success', __('Salary marked as not paid. Its expense and bank record were removed.'));
+    }
+
     public function destroy(Salary $salary)
     {
+        \App\Support\Payroll::removeLinks($salary);
         $salary->delete();
 
         return redirect()->route('salary.index');

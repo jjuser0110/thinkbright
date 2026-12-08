@@ -38,6 +38,7 @@
                     <td>{{$c->total_contribution ??""}}</td>
                     <td>{{$c->employer_total_paid ??""}}</td>
                     <td>
+                      <a href="{{ route('salary.pay', $c) }}" class="btn btn-sm mb-0 me-2 {{ $c->paid_at ? 'btn-outline-success' : 'bg-gradient-primary' }}" title="{{ __('Pay salary') }}">{{ $c->paid_at ? __('Paid') : __('Pay') }}</a>
                       <a style="text-decoration: none; color: inherit;" href="{{ route('salary.edit',$c) }}" title="Edit">
                         <i class="fas fa-pencil-alt"></i>
                       </a>

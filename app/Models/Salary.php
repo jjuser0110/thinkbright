@@ -42,6 +42,13 @@ class Salary extends Model
 
     
     
+    protected $casts = ['paid_at' => 'datetime'];
+
+    public function isPaid(): bool
+    {
+        return $this->paid_at !== null;
+    }
+
     public function user()
     {
         return $this->belongsTo('App\Models\User','user_id')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);

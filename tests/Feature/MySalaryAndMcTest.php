@@ -30,6 +30,8 @@ class MySalaryAndMcTest extends TestCase
         $ben = $this->user('teacher', 'Ben Teacher');
         $mine = Salary::create(['user_id' => $amy->id, 'year_month' => '2026-11', 'month' => '11', 'year' => '2026', 'payment_date' => '2026-11-30', 'gross_pay' => 2500, 'net_pay' => 2219.5]);
         $other = Salary::create(['user_id' => $ben->id, 'year_month' => '2026-11', 'month' => '11', 'year' => '2026', 'payment_date' => '2026-11-30', 'gross_pay' => 3100, 'net_pay' => 2777.7]);
+        // A payslip shows once the salary is marked paid.
+        Salary::whereKey([$mine->id, $other->id])->update(['paid_at' => '2026-11-30 12:00:00']);
 
         $this->actingAs($amy)->get(route('my_salary.index'))->assertOk()
             ->assertSee('November 2026')->assertSee('2,219.50')->assertDontSee('2,777.70');

@@ -26,6 +26,7 @@
                 <tr>
                   @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th >Month</th>
                   <th >Year</th>
+                  <th>{{ __('Category') }}</th>
                   <th >Title</th>
                   <th>Description</th>
                   <th >Amount (RM)</th>
@@ -38,6 +39,7 @@
                     @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
                     <td>{{$c->month_name ??""}}</td>
                     <td>{{$c->year ??""}}</td>
+                    <td>{{ $c->categoryLabel() }}</td>
                     <td>{{$c->title ??""}}</td>
                     <td id="descriptions">{{$c->description ??""}}</td>
                     <td>{{$c->amount ??""}}</td>

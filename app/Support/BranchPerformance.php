@@ -128,6 +128,8 @@ class BranchPerformance
         foreach ($simple as $key => [$table, $column]) {
             $rows = $rows->concat(DB::table($table)
                 ->whereNull('deleted_at')
+                // A paid salary is also an expense row (category salary): it is already in "salary".
+                ->when($table === 'payments', fn ($q) => $q->where(fn ($w) => $w->whereNull('source_type')->orWhere('source_type', '!=', \App\Models\Salary::class)))
                 ->whereIn('branch_id', $this->branchIds)
                 ->whereRaw($ym($table).' BETWEEN ? AND ?', [$this->from, $this->to])
                 ->groupBy('branch_id', DB::raw($ym($table)))

@@ -29,6 +29,9 @@
                     <td>{{ $transaction->date }}</td>
                     <td>{{ $transaction->description }}<br>
                         <span class="text-small"><i>{{ $transaction->remarks }}</i></span>
+                        @if ($link = $transaction->sourceLink())
+                          <br><a href="{{ $link[1] }}" class="text-xs"><i class="fa-solid fa-link me-1"></i>{{ $link[0] }}</a>
+                        @endif
 
                     </td>
                     <td style="text-align: right;">
@@ -39,6 +42,9 @@
                         @endif
                     </td>
                     <td>
+                      @if ($transaction->source_type)
+                        <span class="text-xs text-secondary" title="{{ __('Change it from the linked record.') }}">{{ __('Linked') }}</span>
+                      @else
                         <a style="text-decoration: none; color: inherit;" onclick="openTransactionModal('{{ $transaction->type }}', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}', {{ $transaction->id }}, {{ $transaction->amount }}, '{{ $transaction->date }}', '{{ $transaction->remarks }}')" title="Edit">
                             <i class="fas fa-pencil-alt"></i>
                         </a>
@@ -46,6 +52,7 @@
                         @if(Auth::user()->role == "superadmin")
                             <button type="button" style="background: none; padding: 0px; border: none; color: inherit;" onclick="if(confirm('Are you sure you want to delete?')){ window.location.href='{{ route('bank_account.transaction.destroy', $transaction) }}' }"><i class="fas fa-trash-alt"></i></button>
                         @endif
+                      @endif
                     </td>
                   </tr>
                   @endforeach

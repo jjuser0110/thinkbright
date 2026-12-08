@@ -28,6 +28,34 @@
                 <label for="name">Amount</label>
                 <input type="number" class="form-control" id="amount" name="amount"  step="0.01"  @if(isset($payment)) value="{{$payment->amount}}" @endif autocomplete="off">
                 </div>
+                <div class="col-sm-6 margin_top">
+                <label for="category">{{ __('Category') }}</label>
+                <select class="form-select" id="category" name="category">
+                  @foreach (\App\Models\Payment::CATEGORIES as $key => $label)
+                    <option value="{{ $key }}" @selected(old('category', $payment->category ?? 'other') === $key)>{{ __($label) }}</option>
+                  @endforeach
+                </select>
+                </div>
+                @if (isset($payment) && $payment->source_type)
+                  <div class="col-sm-6 margin_top">
+                    <p class="text-sm text-secondary mt-4 mb-0">{{ __('Created automatically (salary or lunch). Change the amount and bank account there.') }}</p>
+                  </div>
+                @else
+                  @php $bankTx = isset($payment) ? \App\Support\BankLedger::for($payment) : null; @endphp
+                  <div class="col-sm-6 margin_top">
+                  <label for="bank_account_id">{{ __('Paid from bank account') }}</label>
+                  <select class="form-select" id="bank_account_id" name="bank_account_id">
+                    <option value="">{{ __('Not from a bank account (cash)') }}</option>
+                    @foreach (\App\Models\BankAccount::with('bank')->orderBy('account_name')->get() as $acc)
+                      <option value="{{ $acc->id }}" @selected((string) old('bank_account_id', $bankTx?->bank_account_id) === (string) $acc->id)>{{ $acc->bank?->name }} {{ $acc->account_name }} {{ $acc->account_no }}</option>
+                    @endforeach
+                  </select>
+                  </div>
+                  <div class="col-sm-6 margin_top">
+                  <label for="paid_date">{{ __('Paid on') }}</label>
+                  <input type="date" class="form-control" id="paid_date" name="paid_date" value="{{ old('paid_date', $bankTx ? \Carbon\Carbon::parse($bankTx->date)->toDateString() : now()->toDateString()) }}">
+                  </div>
+                @endif
               </div>
               <div class="form-group row">
                 <div class="col-sm-12 margin_top">

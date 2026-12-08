@@ -12,4 +12,7 @@ Route::prefix('/salary')->as('salary.')->middleware(['auth', 'admin'])->group(fu
     Route::get('/destroy/{salary}', 'SalaryController@destroy')->name('destroy');
     Route::post('/pdfDetails', 'SalaryController@pdfDetails')->name('pdfDetails');
     Route::get('/prefill', 'SalaryController@prefill')->name('prefill');
+    Route::get('/pay/{salary}', 'SalaryController@pay')->name('pay');
+    Route::post('/pay/{salary}', 'SalaryController@markPaid')->name('mark_paid');
+    Route::post('/unpay/{salary}', 'SalaryController@markUnpaid')->name('mark_unpaid');
 });

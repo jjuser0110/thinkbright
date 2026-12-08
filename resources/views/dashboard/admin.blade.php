@@ -23,54 +23,9 @@
   @endforeach
 </div>
 
-@if ($money)
-<div class="card mb-4">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Money this month') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('F Y') }}</span></h6>
-    <a href="{{ route('branch.performance') }}" class="text-sm">{{ __('Branch Performance') }}</a>
-  </div>
-  <div class="card-body pt-3">
-    <div class="row g-3">
-      @foreach ([
-        [__('Collected'), $money['income'], 'text-success', __('Bills marked paid')],
-        [__('Expenses'), $money['expenses'] + $money['food'], '', __('Payments and food')],
-        [__('Salaries'), $money['salary'], '', __('Payslips this month')],
-        [__('Income − expenses'), $money['net'], $money['net'] < 0 ? 'text-danger' : 'text-success', __('Collected − expenses − salaries')],
-        [__('Outstanding'), $money['outstanding'], 'text-danger', __('All unpaid bills so far')],
-      ] as [$label, $amount, $color, $hint])
-        <div class="col-6 col-md">
-          <div class="border rounded-3 p-3 h-100">
-            <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold">{{ $label }}</p>
-            <h5 class="mb-0 {{ $color }}">RM {{ number_format($amount, 2) }}</h5>
-            <p class="text-xs text-secondary mb-0">{{ $hint }}</p>
-          </div>
-        </div>
-      @endforeach
-    </div>
-  </div>
-</div>
-
-@endif
 <div class="row g-4 mb-4">
   <div class="col-lg-4">
-    <div class="card h-100">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Billing') }} @if ($billing)<span class="text-sm text-secondary font-weight-normal">· {{ $billing['label'] }}</span>@endif</h6>
-        @if ($billing)<a href="{{ $billing['link'] }}" class="text-sm">{{ __('Open') }}</a>@endif
-      </div>
-      <div class="card-body">
-        @if ($billing)
-          @php $pct = $billing['billed'] > 0 ? round($billing['paid'] / $billing['billed'] * 100) : 0; @endphp
-          <div class="d-flex justify-content-between text-sm"><span>{{ __('Billed') }}</span><strong>RM {{ number_format($billing['billed'], 2) }}</strong></div>
-          <div class="d-flex justify-content-between text-sm"><span>{{ __('Paid') }}</span><strong class="text-success">RM {{ number_format($billing['paid'], 2) }}</strong></div>
-          <div class="d-flex justify-content-between text-sm"><span>{{ __('Outstanding') }}</span><strong class="text-danger">RM {{ number_format($billing['billed'] - $billing['paid'], 2) }}</strong></div>
-          <div class="progress mt-3" style="height:8px"><div class="progress-bar bg-gradient-success" style="width: {{ $pct }}%"></div></div>
-          <p class="text-xs text-secondary mt-2 mb-0">{{ __(':pct% collected · :count unpaid bill(s)', ['pct' => $pct, 'count' => $billing['unpaid_count']]) }}</p>
-        @else
-          <p class="text-sm text-secondary mb-0">{{ __('No billing month yet.') }}</p>
-        @endif
-      </div>
-    </div>
+    @include('dashboard._today')
   </div>
 
   <div class="col-lg-4">

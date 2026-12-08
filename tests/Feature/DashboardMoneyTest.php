@@ -16,7 +16,7 @@ class DashboardMoneyTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_boss_dashboard_shows_money_this_month(): void
+    public function test_dashboard_shows_no_money_for_anyone(): void
     {
         $branch = Branch::orderBy('id')->value('id');
         $admin = new User(['name' => 'Boss', 'username' => 'boss_'.uniqid(), 'role' => 'admin', 'is_active' => 1, 'password' => 'x']);
@@ -32,12 +32,11 @@ class DashboardMoneyTest extends TestCase
         Salary::create(['user_id' => $admin->id, 'year_month' => now()->format('Y-m'), 'month' => now()->format('m'), 'year' => now()->format('Y'),
             'payment_date' => now()->toDateString(), 'employer_total_paid' => 200]);
 
-        // A branch admin does not see it; the superadmin (boss) does.
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('Money this month');
+        // The dashboard shows today's activities only: no money for anyone (finance is under Reports).
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Money this month')->assertDontSee('RM 510.00')->assertSee('Today');
         $boss = new User(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']);
         $boss->save();
         $this->actingAs($boss)->get(route('dashboard'))->assertOk()
-            ->assertSee('Money this month')
-            ->assertSeeInOrder(['Collected', 'RM 510.00', 'Expenses', 'RM 120.00', 'Salaries', 'RM 200.00', 'Income', 'RM 190.00', 'Outstanding', 'RM 300.00']);
+            ->assertDontSee('Money this month')->assertDontSee('RM 510.00')->assertDontSee('RM 300.00')->assertSee('Teachers on leave');
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AccountMonth;
 use App\Models\DaycareTimetable;
 use App\Models\LeaveApplication;
 use App\Models\OneToOneClass;
@@ -37,38 +36,9 @@ class DashboardController extends Controller
             ['fa-users', __('Teachers'), User::teachers()->where('is_active', 1)->count(), route('user.index')],
         ];
 
-        // Current month if it exists, otherwise the latest month that is not in the future.
-        $month = AccountMonth::where('is_active', 1)
-            ->whereRaw('CAST(year AS UNSIGNED) * 100 + CAST(month AS UNSIGNED) <= ?', [now()->year * 100 + now()->month])
-            ->orderByRaw('CAST(year AS UNSIGNED) DESC, CAST(month AS UNSIGNED) DESC')
-            ->first();
-        $billing = null;
-        if ($month) {
-            // Each branch has its own billing month; add up every branch the user can see.
-            $months = AccountMonth::where('is_active', 1)->where('year', $month->year)->where('month', $month->month)->with('accounts')->get();
-            $accounts = $months->flatMap->accounts;
-            $billing = [
-                'label' => $month->month.'/'.$month->year,
-                'link' => $months->count() === 1 ? route('account_month.edit', $month) : route('account_month.index'),
-                'billed' => $accounts->sum('total'),
-                'paid' => $accounts->whereNotNull('paid')->sum('total'),
-                'unpaid_count' => $accounts->whereNull('paid')->where('total', '>', 0)->count(),
-            ];
-        }
-
         $classes = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
             ->get();
-
-        // Money this month (same sums as Branch Performance): collected, expenses, salaries, net,
-        // and every unpaid bill so far. Only the superadmin (boss) sees it.
-        $money = null;
-        if (auth()->user()->isSuperadmin()) {
-            $branchIds = ($id = \App\Support\BranchContext::filterId()) ? [$id] : \App\Models\Branch::pluck('id')->all();
-            $thisMonth = now()->year * 100 + now()->month;
-            $money = (new \App\Support\BranchPerformance($branchIds, $thisMonth, $thisMonth))->total();
-            $money['outstanding'] = (new \App\Support\BranchPerformance($branchIds, 200001, $thisMonth))->total()['unpaid'];
-        }
 
         // Leave in one place: pending ones (with the lessons they would affect) to approve here,
         // and today's lessons of teachers on leave with their make-up / cover teacher.
@@ -87,8 +57,7 @@ class DashboardController extends Controller
 
         return view('dashboard.admin', [
             'stats' => $stats,
-            'money' => $money,
-            'billing' => $billing,
+            'today' => \App\Support\TodaySummary::make(),
             'pendingLeave' => $pendingLeave,
             'onLeaveToday' => $onLeaveToday,
             'leaveLessons' => $leaveLessons,

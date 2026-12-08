@@ -1,0 +1,11 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Support\Facades\Route;
+
+// Daily lunch list and its expense: admins only.
+Route::prefix('/lunch')->as('lunch.')->middleware(['auth', 'admin'])->group(function () {
+    Route::get('/', 'LunchController@index')->name('index');
+    Route::post('/', 'LunchController@store')->name('store');
+});

@@ -1,0 +1,88 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Account;
+use App\Models\AccountMonth;
+use App\Models\Branch;
+use App\Models\ExtraReceived;
+use App\Models\Payment;
+use App\Models\Salary;
+use App\Models\Student;
+use App\Models\User;
+use App\Support\LunchList;
+use App\Support\Payroll;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ReportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $main;
+    private Branch $second;
+    private User $admin;
+    private User $boss;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->main = Branch::orderBy('id')->first();
+        $this->second = Branch::create(['name' => 'Second branch', 'is_active' => true]);
+        $this->admin = $this->user('admin', $this->main);
+        $this->boss = $this->user('superadmin', null);
+
+        $this->actingAs($this->admin);
+        $month = AccountMonth::create(['month' => '12', 'year' => '2026', 'is_active' => 1]);
+        $ali = Student::create(['name' => 'Ali', 'is_active' => 1]);
+        $abu = Student::create(['name' => 'Abu', 'is_active' => 1]);
+        Account::create(['student_id' => $ali->id, 'account_month_id' => $month->id, 'total' => 500, 'paid' => '2026-12-05']);
+        Account::create(['student_id' => $abu->id, 'account_month_id' => $month->id, 'total' => 300]);
+        ExtraReceived::create(['month' => '12', 'year' => '2026', 'title' => 'Hall rental', 'amount' => 200]);
+        Payment::create(['month' => '12', 'year' => '2026', 'title' => 'Driver December', 'amount' => 400, 'category' => 'transport']);
+        Payment::create(['month' => '12', 'year' => '2026', 'title' => 'Electric', 'amount' => 100, 'category' => 'utilities']);
+        $salary = Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'payment_date' => '2026-12-31', 'net_pay' => 1000, 'employer_total_paid' => 1100]);
+        Payroll::markPaid($salary, null, '2026-12-31');
+        LunchList::save(Carbon::parse('2026-12-07'), [$ali->id], [], 0, 5, null);
+
+        // The second branch's money.
+        $other = $this->user('admin', $this->second);
+        $this->actingAs($other);
+        Payment::create(['month' => '12', 'year' => '2026', 'title' => 'Second rent', 'amount' => 999, 'category' => 'rent']);
+    }
+
+    private function user(string $role, ?Branch $branch): User
+    {
+        $u = new User(['name' => ucfirst($role).' '.uniqid(), 'username' => $role.'_'.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x']);
+        $u->branch_id = $branch?->id;
+        $u->save();
+
+        return $u;
+    }
+
+    public function test_branch_admin_sees_own_branch_reports(): void
+    {
+        $this->actingAs($this->admin);
+        $q = ['from' => '2026-12', 'to' => '2026-12'];
+
+        // Summary: collected 500, extra 200, expenses 400 + 100 + lunch 5, salary 1100 (once), net 500+200-505-1100.
+        $this->get(route('report.index', $q))->assertOk()
+            ->assertSee('500.00')->assertSee('1,100.00')->assertSee('-905.00')->assertDontSee('999.00')->assertDontSee('All branches');
+        $this->get(route('report.index', $q + ['type' => 'billing', 'status' => 'unpaid']))->assertOk()->assertSee('Abu')->assertDontSee('>Ali<', false);
+        $this->get(route('report.index', $q + ['type' => 'income']))->assertOk()->assertSee('Hall rental');
+        $this->get(route('report.index', $q + ['type' => 'expenses', 'category' => 'transport']))->assertOk()->assertSee('Driver December')->assertDontSee('Electric');
+        $this->get(route('report.index', $q + ['type' => 'lunch']))->assertOk()->assertSee('5.00');
+        $this->get(route('report.index', $q + ['type' => 'transport']))->assertOk()->assertSee('Driver December');
+        $this->get(route('report.index', $q + ['type' => 'payroll']))->assertOk()->assertSee('1,000.00')->assertSee('Paid');
+    }
+
+    public function test_superadmin_sees_all_branches_or_one_and_teachers_cannot(): void
+    {
+        $q = ['from' => '2026-12', 'to' => '2026-12', 'type' => 'expenses'];
+        $this->actingAs($this->boss)->get(route('report.index', $q))->assertOk()->assertSee('All branches')->assertSee('Second rent')->assertSee('Electric');
+        $this->actingAs($this->boss)->get(route('report.index', $q + ['branch' => $this->second->id]))->assertOk()->assertSee('Second rent')->assertDontSee('Electric');
+
+        $this->actingAs($this->user('teacher', $this->main))->get(route('report.index'))->assertForbidden();
+    }
+}

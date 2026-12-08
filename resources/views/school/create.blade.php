@@ -18,6 +18,21 @@
             <input type="number" step="0.01" min="0" class="form-control" id="transport_fee" name="transport_fee" value="{{ old('transport_fee', $school->transport_fee ?? '') }}" placeholder="{{ __('e.g. 80') }}">
             <div class="form-text">{{ __('Charged to students from this school who take transport.') }}</div>
           </div>
+          <div class="mb-3">
+            <label class="form-label" for="address">{{ __('Address / area') }}</label>
+            <textarea class="form-control" id="address" name="address" rows="2">{{ old('address', $school->address ?? '') }}</textarea>
+          </div>
+          <div class="row mb-3">
+            <div class="col-6">
+              <label class="form-label" for="am_pickup_time">{{ __('Morning pickup time') }}</label>
+              <input type="time" class="form-control" id="am_pickup_time" name="am_pickup_time" value="{{ old('am_pickup_time', isset($school) && $school->am_pickup_time ? substr($school->am_pickup_time, 0, 5) : '') }}">
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="pm_pickup_time">{{ __('Afternoon pickup time') }}</label>
+              <input type="time" class="form-control" id="pm_pickup_time" name="pm_pickup_time" value="{{ old('pm_pickup_time', isset($school) && $school->pm_pickup_time ? substr($school->pm_pickup_time, 0, 5) : '') }}">
+            </div>
+            <div class="col-12 form-text">{{ __('Preset times used by transport assignments without their own time.') }}</div>
+          </div>
           <div class="d-flex gap-2">
             <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
             <a href="{{ route('school.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>

@@ -29,6 +29,7 @@ class TodaySummary
         }
         $rows[] = ['fa-user-clock', __('Students on leave'), $onLeave->count(), null];
         $rows[] = ['fa-person-walking-luggage', __('Teachers on leave'), $teachersOnLeave, route('leave.index')];
+        $rows[] = ['fa-van-shuttle', __('Students to pick up'), TransportList::active(now()->startOfDay())->count(), route('transport.daily')];
         $rows[] = ['fa-utensils', __('Lunch sets'), LunchList::count(now()->startOfDay()), route('lunch.index')];
 
         return $rows;

@@ -58,6 +58,7 @@ class DashboardController extends Controller
         return view('dashboard.admin', [
             'stats' => $stats,
             'today' => \App\Support\TodaySummary::make(),
+            'pickups' => \App\Support\TransportList::active(now()->startOfDay()),
             'pendingLeave' => $pendingLeave,
             'onLeaveToday' => $onLeaveToday,
             'leaveLessons' => $leaveLessons,

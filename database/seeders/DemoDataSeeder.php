@@ -88,6 +88,7 @@ class DemoDataSeeder extends Seeder
             $this->salaries($teachers);
             $this->bankAccounts();
             $this->leave($teachers);
+            $this->call(TransportDemoSeeder::class);
         });
 
         $this->command?->info('Demo data created. Teachers: teacher01..teacher20 / teacher123456');

@@ -23,7 +23,8 @@ class MyClassController extends Controller
             'classes' => $classes,
             'sessions' => OneToOneClass::upcomingSessions($upcomingClasses, 14),
             'makeups' => \App\Models\MakeupLesson::forTeacher($user->id),
-            'commission' => $user->oneToOneCommission(now()->year, now()->month),
+            'commission' => ($detail = \App\Support\Commission::forTeacher($user, now()->year, now()->month))['total'],
+            'commissionDetail' => $detail,
             'recent' => \App\Support\ClassSessions::recentFor($user->id),
             'recentMakeups' => \App\Models\MakeupLesson::recentForTeacher($user->id),
         ]);

@@ -25,6 +25,10 @@
         <div class="text-end">
           <p class="text-xs text-secondary mb-0">{{ __('Commission this month') }}</p>
           <h6 class="mb-0">RM {{ number_format($commission, 2) }}</h6>
+          <p class="text-xs text-secondary mb-0">{{ __(':count lesson(s) taught', ['count' => $commissionDetail['lessons']->count()]) }}@if ($commissionDetail['handling'] > 0) · {{ __('handling') }} RM {{ number_format($commissionDetail['handling'], 2) }}@endif</p>
+          @if ($commissionDetail['missed']->isNotEmpty())
+            <p class="text-xs text-danger mb-0" title="{{ $commissionDetail['missed']->map(fn ($l) => $l['date'].' '.$l['class']->student?->name)->implode(', ') }}">{{ __(':count lesson(s) not completed: RM:amount not earned', ['count' => $commissionDetail['missed']->count(), 'amount' => number_format($commissionDetail['missed']->sum('commission'), 2)]) }}</p>
+          @endif
         </div>
       </div>
       <div class="card-body">

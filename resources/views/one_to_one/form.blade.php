@@ -106,7 +106,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label" for="commission_percent">{{ __('Teacher commission (%)') }} *</label>
-            <input type="number" step="0.01" min="0" max="100" class="form-control" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent ?? 0) }}" required>
+            <input type="number" step="0.01" min="0" max="100" class="form-control" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent ?? 50) }}" required>
           </div>
           <div class="border-top pt-3 text-sm">
             <div class="d-flex justify-content-between"><span>{{ __('1 week') }}</span><strong><span id="per-week">1</span> {{ __('time(s)') }}</strong></div>

@@ -38,6 +38,11 @@
             <input type="number" step="1" min="1" max="10" class="form-control" id="one_to_one_lessons" name="one_to_one_lessons" value="{{ old('one_to_one_lessons', $oneToOneLessons) }}" required>
             <div class="form-text">{{ __('One lesson = the class monthly fee ÷ this. At most this many lessons are charged in a month; cancelled lessons are not charged.') }}</div>
           </div>
+          <div class="mb-3">
+            <label class="form-label" for="handling_commission_percent">{{ __('Handling teacher commission (%)') }}</label>
+            <input type="number" step="0.01" min="0" max="100" class="form-control" id="handling_commission_percent" name="handling_commission_percent" value="{{ old('handling_commission_percent', $handlingPercent) }}">
+            <div class="form-text">{{ __('% of the teaching teacher\'s commission for each completed lesson (10%: RM27.50 → RM2.75).') }}</div>
+          </div>
           <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
         </form>
       </div>

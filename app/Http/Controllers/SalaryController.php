@@ -62,10 +62,11 @@ class SalaryController extends Controller
         [$year, $month] = array_map('intval', explode('-', $data['year_month']));
         $teacher = User::findOrFail($data['user_id']);
         $classes = $teacher->oneToOneClasses()->activeInMonth($year, $month)->count();
-        $commission = $teacher->oneToOneCommission($year, $month);
+        $detail = \App\Support\Commission::forTeacher($teacher, $year, $month);
+        $commission = $detail['total'];
 
         return response()->json([
-            'basic' => $teacher->basic_salary,
+            'basic' => number_format($teacher->monthlyBasic(), 2, '.', ''),
             'commission' => number_format($commission, 2, '.', ''),
             // The teacher's usual monthly amounts (empty = leave the box as it is).
             'fixed' => array_filter([
@@ -77,7 +78,18 @@ class SalaryController extends Controller
                 'name' => $teacher->name,
                 'count' => $classes,
                 'amount' => number_format($commission, 2),
+            ]).' '.__(':done lesson(s) taught RM:teaching, handling RM:handling, :missed lesson(s) missed (RM:lost not earned).', [
+                'done' => $detail['lessons']->count(),
+                'teaching' => number_format($detail['teaching'], 2),
+                'handling' => number_format($detail['handling'], 2),
+                'missed' => $detail['missed']->count(),
+                'lost' => number_format($detail['missed']->sum('commission'), 2),
             ]),
+            'commission_detail' => [
+                'teaching' => $detail['teaching'],
+                'handling' => $detail['handling'],
+                'missed' => $detail['missed']->map(fn ($l) => ['date' => $l['date'], 'student' => $l['class']->student?->name, 'subject' => $l['class']->subject, 'commission' => $l['commission']])->values(),
+            ],
         ]);
     }
 

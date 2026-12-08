@@ -16,6 +16,7 @@ class FeeSettingController extends Controller
             'daysPerMonth' => Setting::daysPerMonth(),
             'oneToOneLessons' => Setting::oneToOneLessons(),
             'billByAttendance' => Setting::billByAttendance(),
+            'handlingPercent' => \App\Support\Commission::handlingPercent(),
             'schools' => School::orderBy('name')->get(['id', 'name', 'transport_fee']),
         ]);
     }
@@ -27,7 +28,11 @@ class FeeSettingController extends Controller
             'bath_lunch_fee' => ['required', 'numeric', 'min:0'],
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
             'one_to_one_lessons' => ['required', 'integer', 'min:1', 'max:10'],
+            'handling_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
+        if ($data['handling_commission_percent'] === null) {
+            unset($data['handling_commission_percent']);
+        }
         $data['bill_by_attendance'] = $request->boolean('bill_by_attendance') ? 1 : 0;
 
         foreach ($data as $key => $value) {

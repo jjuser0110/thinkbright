@@ -119,6 +119,13 @@ class UserController extends Controller
             'employer_eis' => ['nullable', 'numeric', 'min:0'],
             'no_of_annual_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
             'no_of_sick_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'salary_type' => ['nullable', Rule::in(array_keys(User::SALARY_TYPES))],
+            'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id'), Rule::notIn([$user?->id])],
+            'join_date' => ['nullable', 'date'],
+            'probation_months' => ['nullable', 'integer', 'min:0', 'max:24'],
+            'company_al_per_month' => ['nullable', 'numeric', 'min:0', 'max:5'],
+            'al_carry_forward_limit' => ['nullable', 'numeric', 'min:0', 'max:60'],
+            'al_carry_forward_expiry_month' => ['nullable', 'integer', 'min:1', 'max:12'],
             'bank_id' => ['nullable', 'exists:banks,id'],
             'bank_account' => ['nullable', 'string', 'max:50'],
             'is_active' => ['required', 'boolean'],
@@ -134,6 +141,11 @@ class UserController extends Controller
             $rules['username'] = ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users')];
         }
 
-        return $request->validate($rules);
+        $data = $request->validate($rules);
+        if (array_key_exists('salary_type', $data) && ! $data['salary_type']) {
+            $data['salary_type'] = 'basic';
+        }
+
+        return $data;
     }
 }

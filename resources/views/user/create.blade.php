@@ -63,6 +63,25 @@
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-12">
+              <label class="form-label" for="salary_type">{{ __('Salary type') }}</label>
+              <select class="form-select" id="salary_type" name="salary_type">
+                @foreach (\App\Models\User::SALARY_TYPES as $key => $label)
+                  <option value="{{ $key }}" @selected(old('salary_type', $user->salary_type ?? 'basic') === $key)>{{ __($label) }}</option>
+                @endforeach
+              </select>
+              <div class="form-text">{{ __('Commission only: no basic salary; paid by completed 1-to-1 lessons. EPF / SOCSO / EIS below still apply if set.') }}</div>
+            </div>
+            <div class="col-md-12">
+              <label class="form-label" for="handling_teacher_id">{{ __('Handling teacher') }}</label>
+              <select class="form-select" id="handling_teacher_id" name="handling_teacher_id">
+                <option value="">{{ __('None') }}</option>
+                @foreach (\App\Models\User::allBranches()->whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->when(isset($user), fn ($q) => $q->whereKeyNot($user->id))->orderBy('name')->get(['id', 'name']) as $h)
+                  <option value="{{ $h->id }}" @selected((string) old('handling_teacher_id', $user->handling_teacher_id ?? '') === (string) $h->id)>{{ $h->name }}</option>
+                @endforeach
+              </select>
+              <div class="form-text">{{ __('Earns the handling % of this teacher\'s 1-to-1 commission.') }}</div>
+            </div>
+            <div class="col-md-12">
               <label class="form-label" for="basic_salary">{{ __('Basic salary (RM / month)') }}</label>
               <input type="number" step="0.01" min="0" class="form-control" id="basic_salary" name="basic_salary" value="{{ old('basic_salary', $user->basic_salary ?? '') }}">
             </div>
@@ -89,12 +108,38 @@
               <div class="form-text">{{ __('Adding a 1-to-1 class over this number shows a warning first.') }}</div>
             </div>
             <div class="col-md-6">
+              <label class="form-label" for="join_date">{{ __('Join date') }}</label>
+              <input type="date" class="form-control" id="join_date" name="join_date" value="{{ old('join_date', isset($user) ? $user->join_date?->toDateString() : '') }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="probation_months">{{ __('Probation (months)') }}</label>
+              <input type="number" min="0" max="24" class="form-control" id="probation_months" name="probation_months" value="{{ old('probation_months', $user->probation_months ?? '') }}">
+            </div>
+            <div class="col-md-6">
               <label class="form-label" for="no_of_annual_leave">{{ __('Annual leave (days / year)') }}</label>
               <input type="number" min="0" class="form-control" id="no_of_annual_leave" name="no_of_annual_leave" value="{{ old('no_of_annual_leave', $user->no_of_annual_leave ?? '') }}">
             </div>
             <div class="col-md-6">
               <label class="form-label" for="no_of_sick_leave">{{ __('Sick leave (days / year)') }}</label>
               <input type="number" min="0" class="form-control" id="no_of_sick_leave" name="no_of_sick_leave" value="{{ old('no_of_sick_leave', $user->no_of_sick_leave ?? '') }}">
+            </div>
+            <div class="col-12"><div class="form-text mt-0">{{ __('Annual leave above = statutory days, always given (also during probation). Company AL below is extra, earned each month after probation.') }}</div></div>
+            <div class="col-md-4">
+              <label class="form-label" for="company_al_per_month">{{ __('Company AL / month after probation') }}</label>
+              <input type="number" step="0.5" min="0" max="5" class="form-control" id="company_al_per_month" name="company_al_per_month" value="{{ old('company_al_per_month', $user->company_al_per_month ?? '') }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="al_carry_forward_limit">{{ __('AL carry forward (max days)') }}</label>
+              <input type="number" step="0.5" min="0" max="60" class="form-control" id="al_carry_forward_limit" name="al_carry_forward_limit" value="{{ old('al_carry_forward_limit', $user->al_carry_forward_limit ?? '') }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="al_carry_forward_expiry_month">{{ __('Carried AL expires end of') }}</label>
+              <select class="form-select" id="al_carry_forward_expiry_month" name="al_carry_forward_expiry_month">
+                <option value="">{{ __('Year end') }}</option>
+                @foreach (range(1, 12) as $m)
+                  <option value="{{ $m }}" @selected((string) old('al_carry_forward_expiry_month', $user->al_carry_forward_expiry_month ?? '') === (string) $m)>{{ __(\Carbon\Carbon::create(2000, $m, 1)->format('F')) }}</option>
+                @endforeach
+              </select>
             </div>
             <div class="col-md-6">
               <label class="form-label" for="bank_id">{{ __('Bank') }}</label>

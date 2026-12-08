@@ -97,6 +97,19 @@ class BillByDaysTest extends TestCase
         $this->assertEquals(['amount' => 350.0, 'daily' => 17.5, 'days' => null], FeeBreakdown::for($ali, 2026, 10)['daycare']);
     }
 
+    public function test_billing_by_days_is_capped_at_the_monthly_fee(): void
+    {
+        $ali = $this->student('Ali');
+        // December 2026 has 23 weekdays; Ali comes every one of them.
+        foreach (\Carbon\CarbonPeriod::create('2026-12-01', '2026-12-31') as $day) {
+            if (! $day->isWeekend()) $this->mark($ali, $day->toDateString(), 'present');
+        }
+        Setting::set('bill_by_attendance', 1);
+
+        $this->assertEquals(['amount' => 350.0, 'daily' => 17.5, 'days' => 23], FeeBreakdown::for($ali, 2026, 12)['daycare']);
+        $this->assertEquals(160.0, FeeBreakdown::for($ali, 2026, 12)['bath_lunch']['amount']);
+    }
+
     public function test_one_to_one_is_billed_by_lessons_and_cancelled_ones_are_free(): void
     {
         $ali = $this->student('Ali');

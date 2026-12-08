@@ -15,6 +15,7 @@ use Carbon\Carbon;
  *   - Daycare ("Tuition") and bath & lunch: price per day x days present.
  *     Price per day = monthly fee / Setting "days in a month" (20: RM350 -> RM17.50).
  *     If no daycare attendance was taken in the branch that month, the full monthly fee is used.
+ *     It is never more than the monthly fee (a month can have 21-23 school days).
  *   - 1-to-1: one line per class. Price per lesson = monthly fee / Setting "1-to-1 lessons"
  *     (4: RM220 -> RM55). Lessons = the class's lessons that month (at most 4) minus cancelled ones.
  */
@@ -42,7 +43,8 @@ class FeeBreakdown
 
             return $present === null
                 ? ['amount' => $monthly, 'daily' => $daily, 'days' => null]
-                : ['amount' => round($daily * $present, 2), 'daily' => $daily, 'days' => $present];
+                // Never more than the monthly fee, even in a month with more school days.
+                : ['amount' => min(round($daily * $present, 2), $monthly), 'daily' => $daily, 'days' => $present];
         };
 
         return [

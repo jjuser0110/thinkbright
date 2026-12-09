@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('Salary').' · '.\Carbon\Carbon::createFromFormat('Y-m-d', $ym.'-01')->format('M Y'))
+@section('title', __('Payroll').' · '.\Carbon\Carbon::createFromFormat('Y-m-d', $ym.'-01')->format('M Y'))
 
 @section('body')
 {{-- One month's salaries, like Monthly Account: every teacher is filled in; click an amount to change it; tick Paid when the money is sent. --}}
@@ -18,7 +18,7 @@
 @include('layouts.partials.sheet_css')
 <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
   <div>
-    <h4 class="font-weight-bolder mb-0">{{ __('Salary') }} {{ substr($ym, 5, 2) }}/{{ substr($ym, 0, 4) }}</h4>
+    <h4 class="font-weight-bolder mb-0">{{ __('Payroll') }} {{ substr($ym, 5, 2) }}/{{ substr($ym, 0, 4) }}</h4>
     <p class="text-sm text-secondary mb-0"><i class="fa-solid fa-code-branch me-1"></i>{{ \App\Support\BranchContext::current()?->name ?? __('All branches') }}</p>
   </div>
   <div class="d-flex flex-wrap gap-2 align-items-center">

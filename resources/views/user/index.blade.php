@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('Teachers'))
+@section('title', __('Staff & Teachers'))
 
 @section('body')
 <form method="POST" action="{{ route('user.handling_percent') }}" class="card mb-4">

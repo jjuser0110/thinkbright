@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('title', __('Payroll'))
 
 @section('body')
 {{-- Salary: one row per month, like Monthly Account. "Open" shows that month's sheet (every teacher, pay, payslips). --}}

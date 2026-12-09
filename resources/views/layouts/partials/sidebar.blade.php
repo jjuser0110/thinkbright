@@ -45,8 +45,8 @@
     ]],
 
     ['heading' => 'Staff', 'admin' => true],
-    ['label' => 'Teachers', 'icon' => 'fa-users', 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit'], 'admin' => true],
-    ['label' => 'Salary', 'icon' => 'fa-money-check-dollar', 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
+    ['label' => 'Staff & Teachers', 'icon' => 'fa-users', 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit'], 'admin' => true],
+    ['label' => 'Payroll', 'icon' => 'fa-money-check-dollar', 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
     ['label' => 'Leave Applications', 'icon' => 'fa-plane-departure', 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
 
     ['heading' => 'Finance', 'admin' => true],

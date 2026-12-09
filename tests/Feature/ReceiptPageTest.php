@@ -32,15 +32,24 @@ class ReceiptPageTest extends TestCase
             Account::create(['student_id' => $s->id, 'account_month_id' => $month->id, 'tuition' => $tuition, 'food' => $food, 'total' => $tuition + $food, 'paid' => $paid]);
         }
 
-        $this->actingAs($admin)->get(route('receipt.index', ['month_filter' => '2026-11']))->assertOk()
-            ->assertSee('830.00')      // total collected: Ali 510 + Bala 320
-            ->assertSee('Ali')->assertSee('Bala')
-            ->assertDontSee('Chong');
+        // The old Receipt page opens that month's account, where paid rows have a receipt to download.
+        $this->actingAs($admin)->get(route('receipt.index', ['month_filter' => '2026-11']))->assertRedirect(route('account_month.edit', $month));
+        $chong = Account::whereHas('student', fn ($q) => $q->where('name', 'Chong'))->firstOrFail();
+        $this->actingAs($admin)->get(route('account_month.edit', $month))->assertOk()->assertSee('data-receipt', false)->assertSee('function pdf_generate', false);
 
-        // Enrolling a student in a 1-to-1 class from the student's page: the form opens with that student chosen.
+        // Ticking Paid gives the receipt a number; the receipt has every item on the bill.
+        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $chong->id, 'field' => 'paid', 'value' => 'yes'])
+            ->assertOk()->assertJsonPath('receipt_no', now()->format('Ym').'0001');
+        $this->actingAs($admin)->postJson(route('receipt.pdfDetails'), ['account_id' => $chong->id, 'selected_field' => array_keys(\App\Http\Controllers\ReceiptController::ITEMS)])
+            ->assertOk()->assertJsonPath('receipt_no', now()->format('Ym').'0001')->assertJsonPath('total', 300);
+        // Un-ticking hides it; ticking again keeps the same number.
+        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $chong->id, 'field' => 'paid', 'value' => 'no'])->assertJsonPath('receipt_no', null);
+        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $chong->id, 'field' => 'paid', 'value' => 'yes'])->assertJsonPath('receipt_no', now()->format('Ym').'0001');
+
+        // The student's page sends 1-to-1 enrolment to the student form; the 1-to-1 form still preselects the student.
         $ali = Student::where('name', 'Ali')->first();
         $this->actingAs($admin)->get(route('student.show', $ali))->assertOk()
-            ->assertSee(route('one_to_one.create', ['student_id' => $ali->id]), false);
+            ->assertSee(route('student.edit', $ali).'#one-to-one', false);
         $this->actingAs($admin)->get(route('one_to_one.create', ['student_id' => $ali->id]))->assertOk()
             ->assertSee('value="'.$ali->id.'" selected', false);
     }

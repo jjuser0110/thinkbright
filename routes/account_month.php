@@ -12,10 +12,11 @@ Route::prefix('/account_month')->as('account_month.')->middleware(['auth', 'admi
     Route::get('/edit/{account_month}', 'AccountMonthController@edit')->name('edit');
     Route::get('/update/{table_name}/{table_value}', 'AccountMonthController@update')->name('update');
     Route::post('/cell/{account_month}', 'AccountMonthController@saveCell')->name('cell');
+    Route::post('/pay/{account_month}', 'AccountMonthController@pay')->name('pay');
     Route::get('/destroy/{account_month}', 'AccountMonthController@destroy')->name('destroy');
     Route::get('/destroy_specific_acc/{account}', 'AccountMonthController@destroy_specific_acc')->name('destroy_specific_acc');
 });
 
-// Read-only monthly account (view and copy; edit at the source).
-\Illuminate\Support\Facades\Route::get('/account_month/view/{account_month}', [\App\Http\Controllers\AccountMonthViewController::class, 'show'])
+// The old read-only page: the monthly account page itself is now the view (old links still work).
+\Illuminate\Support\Facades\Route::get('/account_month/view/{account_month}', fn (\App\Models\AccountMonth $account_month) => redirect()->route('account_month.edit', $account_month))
     ->middleware(['auth', 'admin'])->name('account_month.view');

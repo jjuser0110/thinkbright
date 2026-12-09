@@ -36,46 +36,13 @@
   // Brothers and sisters (same parent phone) get one message together.
   $families = $accounts->groupBy(fn ($a) => $waPhone($a->student?->parent_contact) ?: 'row'.$a->id);
   $monthName = \Carbon\Carbon::create((int) $account_month->year, (int) $account_month->month, 1)->format('F Y');
+  // Amounts that come from the student's enrolment are changed on the student's form; the rest are typed here.
+  $fromStudent = ['tuition' => 'services', 'food' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one'];
 @endphp
 
+@include('layouts.partials.sheet_css')
 @push('styles')
 <style>
-  .tb-bill-wrap { max-height: 70vh; overflow: auto; }
-  .tb-bill { border-collapse: separate; border-spacing: 0; font-size: .8rem; }
-  .tb-bill th, .tb-bill td { padding: .3rem .35rem !important; white-space: nowrap; vertical-align: middle; border-bottom: 1px solid var(--bs-border-color, #e9ecef); }
-  .tb-bill thead th { position: sticky; top: 0; z-index: 3; background: var(--bs-body-bg, #fff); font-size: .7rem; text-transform: uppercase; }
-  .tb-bill tfoot td { position: sticky; bottom: 0; z-index: 3; background: var(--bs-body-bg, #fff); font-weight: 700; border-top: 2px solid var(--bs-border-color, #dee2e6); }
-  .tb-bill .tb-stick { position: sticky; left: 0; z-index: 2; background: var(--bs-body-bg, #fff); }
-  .tb-bill .tb-stick-2 { left: 2.6rem; min-width: 11rem; box-shadow: 2px 0 0 var(--bs-border-color, #e9ecef); }
-  .tb-bill thead .tb-stick, .tb-bill tfoot .tb-stick { z-index: 4; }
-  .tb-bill input.tb-amt { width: 4.6rem; text-align: right; border: 1px solid var(--bs-border-color, #d2d6da); border-radius: .375rem; padding: .15rem .3rem; background: transparent; color: inherit; }
-  .tb-bill input.tb-amt::-webkit-outer-spin-button, .tb-bill input.tb-amt::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  .tb-bill input.tb-amt { -moz-appearance: textfield; }
-  .tb-bill input.tb-remarks { width: 6rem; transition: width .15s; border: 1px solid var(--bs-border-color, #d2d6da); border-radius: .375rem; padding: .15rem .3rem; background: transparent; color: inherit; }
-  .tb-bill input:focus { outline: 2px solid #3b6fd8; outline-offset: 0; }
-  .tb-bill input.is-saving { border-color: #f0ad4e; }
-  .tb-bill input.is-saved { border-color: #2f9e6e; box-shadow: 0 0 0 2px rgba(47,158,110,.25); }
-  .tb-bill input.is-error { border-color: #d9534f; box-shadow: 0 0 0 2px rgba(217,83,79,.3); }
-  .tb-bill .tb-total { font-weight: 700; text-align: right; min-width: 4.5rem; }
-  .tb-bill input.tb-remarks:focus { width: 14rem; } /* wider while typing */
-  /* Sent / Paid tick: a rounded box with a grey border, green with a white tick when checked. */
-  .tb-bill input.tb-tick {
-    -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 0; cursor: pointer;
-    border: 2px solid #b8c2cc; border-radius: 6px; background: #fff center / 12px no-repeat;
-    vertical-align: middle; transition: background-color .15s, border-color .15s, box-shadow .15s;
-  }
-  .tb-bill input.tb-tick:hover { border-color: #2dce89; }
-  .tb-bill input.tb-tick:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(45, 206, 137, .3); }
-  .tb-bill input.tb-tick:checked {
-    border-color: #2dce89; background-color: #2dce89;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M5 10.5l3.5 3.5L15 7'/%3e%3c/svg%3e");
-  }
-  .tb-bill input.tb-tick[data-field="sent"]:checked { border-color: #11cdef; background-color: #11cdef; }
-  [data-theme="dark"] .tb-bill input.tb-tick:not(:checked) { background-color: transparent; border-color: #6b7a8f; }
-  .tb-bill .tb-when { display: block; font-size: .65rem; color: #8392ab; }
-  .tb-bill tr.tb-paid > td.tb-stick { background-color: #c8f7c5 !important; }
-  [data-theme="dark"] .tb-bill tr.tb-paid > td.tb-stick { background-color: #14532d !important; }
-  .tb-bill .tb-act { background: none; border: none; padding: 0 .25rem; color: inherit; }
   .tb-optional.tb-hidden { display: none; }
   .tb-copied { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); z-index: 2000; }
 </style>
@@ -90,10 +57,12 @@
   <div class="d-flex flex-wrap gap-2">
     <button type="button" class="btn btn-sm btn-outline-secondary mb-0" id="toggle-cols"
       data-show="{{ __('Show all columns') }}" data-hide="{{ __('Hide empty columns') }}">{{ __('Hide empty columns') }}</button>
+    @if (\App\Support\BillRefresh::isPast($account_month))
     <form method="POST" action="{{ route('account_month.apply_fees', $account_month) }}" data-confirm="{{ __('Refresh all UNPAID rows from current enrolment (daycare, bath & lunch, transport, 1-to-1, classes)? Paid rows are not changed.') }}">
       @csrf
       <button type="submit" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>{{ __('Apply enrolment fees') }}</button>
     </form>
+    @endif
   </div>
 </div>
 
@@ -118,15 +87,14 @@
         <option value="notsent">{{ __('Not sent yet') }}</option>
         <option value="paid">{{ __('Paid') }}</option>
       </select>
-      <span class="text-xs text-secondary align-self-center">{{ __('Changes save by themselves. Press Enter to go to the next student.') }}</span>
-      <a href="{{ route('account_month.view', $account_month) }}" class="btn btn-sm btn-outline-secondary mb-0 ms-auto">{{ __('Read-only view & copy') }}</a>
+      <span class="text-xs text-secondary align-self-center">{{ __('Click an amount to change it. Daycare, bath & lunch, transport and 1-to-1 open the student\'s form; unpaid bills update by themselves.') }}</span>
     </div>
 
     <div class="tb-bill-wrap">
       <table class="table tb-bill mb-0" id="bill">
         <thead>
           <tr>
-            <th class="tb-stick text-center">#</th>
+            <th class="tb-stick tb-num text-center">#</th>
             <th class="tb-stick tb-stick-2">{{ __('Student') }}</th>
             @foreach ($cols as $field => [$short, $full])
               <th class="text-end {{ in_array($field, $always) || in_array($field, $used) ? '' : 'tb-optional' }}" data-col="{{ $field }}" title="{{ $full }}">{{ $short }}</th>
@@ -135,6 +103,7 @@
             <th class="text-center">{{ __('Sent') }}</th>
             <th class="text-center">{{ __('Paid') }}</th>
             <th>{{ __('Remarks') }}</th>
+            <th class="text-center">{{ __('Receipt') }}</th>
             <th class="text-center">{{ __('Copy') }}</th>
             <th></th>
           </tr>
@@ -146,7 +115,7 @@
                 data-name="{{ mb_strtolower(($s?->name ?? '').' '.($s?->c_name ?? '')) }}"
                 data-student="{{ $s?->name }}" data-phone="{{ $waPhone($s?->parent_contact) }}"
                 data-family="{{ $waPhone($s?->parent_contact) ?: 'row'.$a->id }}">
-              <td class="tb-stick text-center text-secondary">{{ $i + 1 }}</td>
+              <td class="tb-stick tb-num text-center text-secondary">{{ $i + 1 }}</td>
               <td class="tb-stick tb-stick-2">
                 @if ($s)<a href="{{ route('student.show', $s) }}" class="text-body font-weight-bold">{{ $s->name }}</a>@if ($s->c_name) <span class="text-secondary">{{ $s->c_name }}</span>@endif
                   @if (($families[$waPhone($s->parent_contact) ?: 'row'.$a->id] ?? collect())->count() > 1)
@@ -156,7 +125,12 @@
               </td>
               @foreach ($cols as $field => [$short, $full])
                 <td class="text-end {{ in_array($field, $always) || in_array($field, $used) ? '' : 'tb-optional' }}" data-col="{{ $field }}">
-                  <input type="number" step="0.01" min="0" inputmode="decimal" class="tb-amt" data-field="{{ $field }}" value="{{ $num($a->{$field}) }}" aria-label="{{ $full }} · {{ $s?->name }}">
+                  @php $v = $num($a->{$field}); @endphp
+                  @if (isset($fromStudent[$field]) && $s)
+                    <a href="{{ route('student.edit', $s) }}#{{ $fromStudent[$field] }}" class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="{{ $field }}" data-value="{{ $v }}" title="{{ __('Change in the student\'s form') }}: {{ $full }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</a>
+                  @else
+                    <button type="button" class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="{{ $field }}" data-value="{{ $v }}" data-edit title="{{ __('Click to change') }}: {{ $full }}" aria-label="{{ $full }} · {{ $s?->name }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</button>
+                  @endif
                 </td>
               @endforeach
               <td class="tb-total" data-total>{{ number_format((float) $a->total, 2) }}</td>
@@ -167,8 +141,13 @@
               <td class="text-center">
                 <input type="checkbox" class="tb-tick" data-field="paid" @checked($a->paid) aria-label="{{ __('Paid') }} · {{ $s?->name }}">
                 <span class="tb-when" data-when="paid">{{ $a->paid ? \Carbon\Carbon::parse($a->paid)->format('d M') : '' }}</span>
+                <span class="tb-when tb-into" data-paid-into title="{{ $a->paidIntoLabel() }}">{{ $a->paidIntoShort() }}</span>
               </td>
               <td><input type="text" class="tb-remarks" data-field="remarks" value="{{ $a->remarks }}" title="{{ $a->remarks }}" maxlength="255" aria-label="{{ __('Remarks') }} · {{ $s?->name }}"></td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="tb-act text-primary {{ $a->paid ? '' : 'd-none' }}" data-receipt title="{{ __('Download receipt') }}{{ $a->paid && $a->receipt_no ? ' '.$a->receipt_no : '' }}" aria-label="{{ __('Download receipt') }} · {{ $s?->name }}"><i class="fa-solid fa-file-arrow-down"></i></button>
+                <span class="d-none" data-receipt-no>{{ $a->paid ? $a->receipt_no : '' }}</span>
+              </td>
               <td class="text-center text-nowrap">
                 <button type="button" class="tb-act" data-copy title="{{ __('Copy message') }}"><i class="fa-regular fa-copy"></i></button>
               </td>
@@ -180,13 +159,13 @@
         </tbody>
         <tfoot>
           <tr>
-            <td class="tb-stick"></td>
+            <td class="tb-stick tb-num"></td>
             <td class="tb-stick tb-stick-2">{{ __('Total') }}</td>
             @foreach ($cols as $field => $x)
               <td class="text-end {{ in_array($field, $always) || in_array($field, $used) ? '' : 'tb-optional' }}" data-col="{{ $field }}" data-foot="{{ $field }}"></td>
             @endforeach
             <td class="text-end" data-foot="total"></td>
-            <td colspan="5"></td>
+            <td colspan="6"></td>
           </tr>
         </tfoot>
       </table>
@@ -194,6 +173,36 @@
     @if ($accounts->isEmpty())
       <p class="text-sm text-secondary mt-3 mb-0">{{ __('No students in this month yet.') }}</p>
     @endif
+  </div>
+</div>
+
+{{-- Ticking Paid asks where the money went. --}}
+<div class="modal fade" id="payModal" tabindex="-1" aria-labelledby="payTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <form class="modal-content" id="payForm">
+      <div class="modal-header py-2"><h6 class="modal-title" id="payTitle">{{ __('Payment received') }}</h6></div>
+      <div class="modal-body">
+        <p class="text-sm mb-2"><strong data-pay-student></strong> · RM <span data-pay-total></span></p>
+        <label class="form-label text-xs mb-1" for="pay-date">{{ __('Date paid') }}</label>
+        <input type="date" class="form-control form-control-sm mb-2" id="pay-date" required max="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}">
+        <label class="form-label text-xs mb-1" for="pay-into">{{ __('Paid into') }}</label>
+        <select class="form-select form-select-sm mb-2" id="pay-into">
+          @foreach ($bankAccounts as $b)<option value="{{ $b->id }}">{{ trim(($b->bank?->name ?? '').' '.$b->account_name) }}{{ $b->account_no ? ' ('.$b->account_no.')' : '' }}</option>@endforeach
+          <option value="">{{ __('Cash (kept, not in a bank account)') }}</option>
+        </select>
+        <label class="form-label text-xs mb-1" for="pay-method">{{ __('How') }}</label>
+        <select class="form-select form-select-sm mb-2" id="pay-method">
+          @foreach (\App\Models\Account::METHODS as $k => $l)<option value="{{ $k }}">{{ __($l) }}</option>@endforeach
+        </select>
+        <label class="form-label text-xs mb-1" for="pay-ref">{{ __('Reference (optional)') }}</label>
+        <input type="text" class="form-control form-control-sm" id="pay-ref" maxlength="100">
+        <p class="text-xs text-secondary mt-2 mb-0">{{ __('Saves the receipt and adds the money to that bank account.') }}</p>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary mb-0" data-bs-dismiss="modal">{{ __('Cancel') }}</button>
+        <button type="submit" class="btn btn-sm bg-gradient-success mb-0">{{ __('Mark as paid') }}</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -209,7 +218,7 @@
   var month = @json($monthName);
   var details = @json($details);
   // Names used in the parent message (the rest use the full column name).
-  var msgLabels = { tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'Holiday class' };
+  var msgLabels = { tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'Additional Tuition Fees' };
   var header = @json($header);
   var table = document.getElementById('bill');
   var rows = Array.prototype.slice.call(table.tBodies[0].rows);
@@ -222,7 +231,7 @@
     Object.keys(cols).forEach(function (c) { sums[c] = 0; });
     rows.forEach(function (tr) {
       var total = 0;
-      tr.querySelectorAll('input.tb-amt').forEach(function (i) { var v = parseFloat(i.value) || 0; sums[i.dataset.field] += v; total += v; });
+      tr.querySelectorAll('.tb-amt').forEach(function (i) { var v = parseFloat(i.dataset.value) || 0; sums[i.dataset.field] += v; total += v; });
       s.students++; s.billed += total;
       if (tr.querySelector('[data-field="paid"]').checked) { s.paid += total; s.paidCount++; }
       else if (total > 0) { s.unpaid += total; s.unpaidCount++; }
@@ -256,6 +265,10 @@
       tr.querySelector('[data-when="paid"]').textContent = d.paid ? d.paid.slice(0, 6) : '';
       tr.querySelector('[data-when="sent"]').textContent = d.sent ? d.sent.slice(0, 6) : '';
       tr.classList.toggle('tb-paid', !!d.paid);
+      // Paid: the receipt is ready to download.
+      tr.querySelector('[data-receipt]').classList.toggle('d-none', !d.paid);
+      tr.querySelector('[data-receipt-no]').textContent = d.receipt_no || ''; tr.querySelector('[data-receipt]').title = @json(__('Download receipt')) + ' ' + (d.receipt_no || '');
+      var into = tr.querySelector('[data-paid-into]'); into.textContent = d.paid_into_short || ''; into.title = d.paid_into || '';
       tr.dataset.paid = d.paid ? '1' : '';
       refreshTotals();
     }).catch(function () {
@@ -268,8 +281,67 @@
   table.addEventListener('change', function (e) {
     var i = e.target;
     if (!i.dataset.field) return;
+    if (i.dataset.field === 'paid' && i.checked) { i.checked = false; askPayment(i); return; }
     if (i.type === 'checkbox') save(i, i.checked ? 'yes' : 'no');
     else save(i, i.value.trim());
+  });
+
+  // ---------------------------------------------------------------- paid: where did the money go?
+  var payModalEl = document.getElementById('payModal'), payTick = null;
+  var payModal = window.bootstrap ? new bootstrap.Modal(payModalEl) : null;
+  var lastInto = localStorage.getItem('tb-paid-into'), lastHow = localStorage.getItem('tb-paid-method');
+  function askPayment(tick) {
+    payTick = tick;
+    var tr = tick.closest('tr');
+    payModalEl.querySelector('[data-pay-student]').textContent = tr.dataset.student;
+    payModalEl.querySelector('[data-pay-total]').textContent = tr.querySelector('[data-total]').textContent;
+    var into = document.getElementById('pay-into');
+    if (lastInto !== null && into.querySelector('option[value="' + lastInto + '"]')) into.value = lastInto;
+    if (lastHow) document.getElementById('pay-method').value = lastHow;
+    document.getElementById('pay-ref').value = '';
+    if (payModal) payModal.show(); else payModalEl.style.display = 'block';
+  }
+  document.getElementById('payForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var tick = payTick, tr = tick.closest('tr');
+    var body = { account_id: tr.dataset.id, paid_date: document.getElementById('pay-date').value,
+      bank_account_id: document.getElementById('pay-into').value, paid_method: document.getElementById('pay-method').value,
+      paid_ref: document.getElementById('pay-ref').value };
+    localStorage.setItem('tb-paid-into', body.bank_account_id);
+    localStorage.setItem('tb-paid-method', body.paid_method);
+    lastInto = body.bank_account_id; lastHow = body.paid_method;
+    fetch(@json(route('account_month.pay', $account_month)), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (d) {
+      tick.checked = true;
+      tr.querySelector('[data-when="paid"]').textContent = d.paid ? d.paid.slice(0, 6) : '';
+      var into = tr.querySelector('[data-paid-into]'); into.textContent = d.paid_into_short || ''; into.title = d.paid_into || '';
+      tr.querySelector('[data-receipt]').classList.remove('d-none');
+      tr.querySelector('[data-receipt-no]').textContent = d.receipt_no || ''; tr.querySelector('[data-receipt]').title = @json(__('Download receipt')) + ' ' + (d.receipt_no || '');
+      tr.classList.add('tb-paid');
+      if (payModal) payModal.hide(); else payModalEl.style.display = 'none';
+      refreshTotals();
+    }).catch(function () { alert(@json(__('Could not save. Please check the number and try again.'))); });
+  });
+
+  // Extra amounts (deposit, material, ...): click, type the new amount, saved.
+  table.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-edit]');
+    if (!b) return;
+    var name = b.closest('tr').dataset.student;
+    var v = window.prompt(cols[b.dataset.field] + ' · ' + name + '\n' + @json(__('New amount (empty = none):')), b.dataset.value);
+    if (v === null) return;
+    v = v.trim();
+    if (v !== '' && isNaN(parseFloat(v))) { alert(@json(__('Please enter a number.'))); return; }
+    save(b, v).then(function () {
+      if (b.classList.contains('is-error')) return;
+      b.dataset.value = v === '' ? '' : String(parseFloat(v));
+      b.textContent = v === '' ? '·' : money(v);
+      b.classList.toggle('is-empty', v === '');
+      refreshTotals();
+    });
   });
 
   // Enter = same column, next student shown (Shift+Enter = previous).
@@ -326,12 +398,12 @@
     var lines = [tr.dataset.student], total = 0;
     // Same order as the centre's own bills: Tuition, Bath & Lunch, 1 to 1, then the rest.
     var first = ['tuition', 'food', 'one_to_one'];
-    var inputs = Array.prototype.slice.call(tr.querySelectorAll('input.tb-amt')).sort(function (a, b) {
+    var inputs = Array.prototype.slice.call(tr.querySelectorAll('.tb-amt')).sort(function (a, b) {
       var x = first.indexOf(a.dataset.field), y = first.indexOf(b.dataset.field);
       return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
     });
     inputs.forEach(function (i) {
-      var v = parseFloat(i.value) || 0, f = i.dataset.field, label = msgLabels[f] || cols[f];
+      var v = parseFloat(i.dataset.value) || 0, f = i.dataset.field, label = msgLabels[f] || cols[f];
       if (!v) return;
       total += v;
       var perDay = f === 'tuition' ? d.daycare : (f === 'food' ? d.bath_lunch : null);
@@ -380,6 +452,19 @@
   }
 
   var note = document.getElementById('copied'), noteTimer;
+
+  // Receipt PDF with every item on the bill.
+  table.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-receipt]');
+    if (!btn) return;
+    fetch(@json(route('receipt.pdfDetails')), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+      body: JSON.stringify({ account_id: btn.closest('tr').dataset.id, selected_field: Object.keys(cols) })
+    }).then(function (r) { if (!r.ok) throw r; return r.json(); })
+      .then(function (data) { pdf_generate(data); })
+      .catch(function () { alert(@json(__('Could not make the receipt. Please try again.'))); });
+  });
   table.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy], [data-wa]');
     if (!btn) return;
@@ -387,6 +472,7 @@
     var text = message(tr);
     if (btn.hasAttribute('data-copy')) {
       copyText(text).then(function () {
+        note.textContent = @json(__('Message copied. Paste it in WhatsApp.'));
         note.classList.remove('d-none');
         clearTimeout(noteTimer);
         noteTimer = setTimeout(function () { note.classList.add('d-none'); }, 2000);
@@ -403,5 +489,6 @@
 
   refreshTotals();
 })();
+@include('receipt._pdf_script')
 </script>
 @endpush

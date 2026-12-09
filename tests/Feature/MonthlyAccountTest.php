@@ -38,7 +38,7 @@ class MonthlyAccountTest extends TestCase
         $month = new AccountMonth(['month' => '12', 'year' => '2026', 'is_active' => 1]);
         $month->branch_id = $branch->id;
         $month->save();
-        $zara = $this->bill($month, 'Zara Lim', ['tuition' => 300, 'total' => 300]);
+        $zara = $this->bill($month, 'Zara Lim', ['deposit' => 300, 'total' => 300]);   // typed on the bill, not from enrolment
         $this->bill($month, 'Ali Tan');
         $admin = $this->admin($branch);
 
@@ -46,18 +46,18 @@ class MonthlyAccountTest extends TestCase
             ->assertSeeInOrder(['Ali Tan', 'Zara Lim'])
             ->assertSee('data-phone="60123456789"', false);
 
-        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'food', 'value' => '160'])
+        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'material', 'value' => '160'])
             ->assertOk()->assertJson(['total' => 460]);
         $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'remarks', 'value' => 'Pays 15th / cash'])->assertOk();
         $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'paid', 'value' => 'yes'])
             ->assertOk()->assertJsonPath('paid', now()->format('d M Y'));
-        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'tuition', 'value' => ''])
+        $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'deposit', 'value' => ''])
             ->assertOk()->assertJson(['total' => 160]);
 
         $zara->refresh();
         $this->assertSame('Pays 15th / cash', $zara->remarks);
         $this->assertNotNull($zara->paid);
-        $this->assertNull($zara->tuition);
+        $this->assertNull($zara->deposit);
 
         $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'total', 'value' => '1'])->assertStatus(422);
         $this->actingAs($admin)->postJson(route('account_month.cell', $month), ['account_id' => $zara->id, 'field' => 'food', 'value' => 'abc'])->assertStatus(422);

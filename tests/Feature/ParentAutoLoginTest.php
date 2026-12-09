@@ -56,14 +56,14 @@ class ParentAutoLoginTest extends TestCase
         $this->assertSame(2, User::where('role', 'parent')->count());
         $this->assertSame(['Abu', 'Ali'], $father->children()->pluck('name')->all());
 
-        // Saving again with nothing new goes back to the list as before.
+        // Saving again with nothing new shows no logins.
         $this->post(route('student.update', $ali), $this->form(['name' => 'Ali', 'parent_contact' => '012-345 6789', 'parent_contact_2' => '0198765432']))
-            ->assertRedirect(route('student.index'))->assertSessionMissing('parent_logins');
+            ->assertRedirect(route('student.show', $ali))->assertSessionMissing('parent_logins');
     }
 
     public function test_phone_added_later_and_staff_phone_does_not_block_saving(): void
     {
-        $this->post(route('student.store'), $this->form(['name' => 'Siti']))->assertRedirect(route('student.index'));
+        $this->post(route('student.store'), $this->form(['name' => 'Siti']))->assertSessionHasNoErrors();
         $siti = Student::where('name', 'Siti')->firstOrFail();
         $this->assertSame(0, User::where('role', 'parent')->count());
 

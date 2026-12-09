@@ -58,7 +58,8 @@ class BillByDaysTest extends TestCase
         $bala = $this->student('Bala');
         $teacher = $this->user('teacher');
 
-        $this->actingAs($teacher)->get(route('daycare_attendance.index', ['date' => '2026-12-01']))->assertOk()->assertSee('Ali')->assertSee('Bala');
+        $this->actingAs($teacher)->get(route('daycare_attendance.index', ['date' => '2026-12-01']))->assertOk()->assertSee('Ali')->assertSee('Bala')
+            ->assertSee('Attended')->assertSee('Everyone else attended')->assertDontSee('>Present<', false);
         $this->actingAs($teacher)->post(route('daycare_attendance.save', '2026-12-01'), [
             'status' => [$ali->id => 'present', $bala->id => 'absent'],
             'note' => [$bala->id => 'Sick'],

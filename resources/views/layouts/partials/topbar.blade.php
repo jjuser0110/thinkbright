@@ -9,7 +9,7 @@
 <nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl tb-topbar" id="navbarBlur" navbar-scroll="true">
   <div class="container-fluid py-1 px-3">
     <div>
-      <h6 class="font-weight-bolder mb-0">@yield('title', $appName ?? __('Pusat Tuisyen Think Bright'))</h6>
+      <h6 class="font-weight-bolder mb-0">@yield('title', $appName ?? __('Tuition Management System'))</h6>
     </div>
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">

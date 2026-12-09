@@ -87,10 +87,11 @@
 @endphp
 
 <aside class="sidenav navbar navbar-vertical navbar-expand-xs border-0 border-radius-xl my-3 fixed-start ms-3" id="sidenav-main">
-  <div class="sidenav-header">
+  <div class="sidenav-header" style="height:auto">
     <i class="fas fa-times p-3 cursor-pointer text-secondary opacity-5 position-absolute end-0 top-0 d-none d-xl-none" aria-hidden="true" id="iconSidenav"></i>
-    <a class="navbar-brand m-0 text-center d-block" href="{{ route('dashboard') }}">
-      <img src="{{ asset('logo.png') }}" class="navbar-brand-img h-100 full_height" alt="Think Bright">
+    <a class="navbar-brand m-0 text-center d-block py-3" href="{{ route('dashboard') }}">
+      <img src="{{ asset('tms-icon.png') }}" alt="" style="width:72px;height:72px;max-height:none;border-radius:16px;object-fit:cover">
+      <span class="d-block font-weight-bolder text-sm mt-2 lh-sm">{{ __('Tuition Management System') }}</span>
     </a>
   </div>
   <hr class="horizontal dark mt-0">

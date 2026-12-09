@@ -9,8 +9,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" type="image/png" href="{{ asset('logo.jpg') }}">
-  <title>@hasSection('title')@yield('title') · @endif{{ $appName }}</title>
+  <link rel="icon" type="image/png" href="{{ asset('tms-icon.png') }}">
+  <title>@hasSection('title')@yield('title') · @endif{{ __('Tuition Management System') }}</title>
   {{-- Apply the saved theme before paint so dark mode does not flash white. --}}
   <script>
     (function () {

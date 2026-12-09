@@ -10,7 +10,8 @@
         <!-- Validation Errors -->
         <x-auth-validation-errors class="mb-4" :errors="$errors" />
          <center>
-         <img src="{{asset('logo.jpg')}}" class="navbar-brand-img h-100 full_height" alt="main_logo" style="margin-bottom:40px"> 
+         <img src="{{ asset('tms-logo.png') }}" alt="" style="width:100%;max-width:320px;border-radius:16px">
+         <h1 style="font-size:1.35rem;font-weight:700;margin:16px 0 32px">{{ __('Tuition Management System') }}</h1>
          </center>
         <form method="POST" action="{{ route('login') }}">
             @csrf

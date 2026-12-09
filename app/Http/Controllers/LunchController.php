@@ -14,6 +14,7 @@ class LunchController extends Controller
 {
     public function index(Request $request)
     {
+        LunchList::autoFill();
         $date = Carbon::parse($request->query('date') ?: today())->startOfDay();
         $day = LunchList::forDate($date);
         $suggested = LunchList::suggested($date);
@@ -27,7 +28,40 @@ class LunchController extends Controller
             'pickedTeachers' => $day ? collect($day->teacher_ids) : $suggested['teachers']->pluck('id'),
             'price' => $day?->price_per_set ?? LunchDay::pricePerSet(),
             'recent' => LunchDay::orderByDesc('date')->take(10)->get(),
+            // Lines to show: this day's, else last time's items (sets left empty), else one empty line.
+            'lines' => $day ? $day->lines() : $this->lastItems(),
+            'itemNames' => LunchDay::whereNotNull('items')->orderByDesc('date')->take(60)->get()->flatMap(fn ($d) => array_column($d->items, 'name'))->unique()->values(),
+            'bankAccounts' => \App\Models\BankAccount::with('bank')->orderBy('account_name')->get(),
+            'paidFrom' => $this->paidFrom($day),
         ]);
+    }
+
+    private function lastItems(): array
+    {
+        $last = LunchDay::whereNotNull('items')->orderByDesc('date')->first();
+
+        return $last ? array_map(fn ($l) => ['name' => $l['name'], 'sets' => null, 'price' => $l['price']], $last->items) : [['name' => '', 'sets' => null, 'price' => null]];
+    }
+
+    /** Bank account of this day's lunch expense, else the one used last time ('' = cash). */
+    private function paidFrom(?LunchDay $day): string
+    {
+        $expense = $day ? \App\Models\Payment::where('source_type', $day->getMorphClass())->where('source_id', $day->id)->first() : null;
+        if ($expense) {
+            return (string) (\App\Support\BankLedger::for($expense)?->bank_account_id ?? '');
+        }
+        $lunchExpenses = \App\Models\Payment::where('source_type', (new LunchDay)->getMorphClass())->pluck('id');
+
+        return (string) (\App\Models\Transaction::where('source_type', (new \App\Models\Payment)->getMorphClass())
+            ->whereIn('source_id', $lunchExpenses)->latest('id')->value('bank_account_id') ?? '');
+    }
+
+    /** Switch the automatic school-day lunch on or off. */
+    public function auto(Request $request)
+    {
+        \App\Models\Setting::set('lunch_auto', $request->boolean('lunch_auto') ? 1 : 0);
+
+        return back()->with('success', __('Saved.'));
     }
 
     public function store(Request $request)
@@ -37,15 +71,31 @@ class LunchController extends Controller
             'student_ids' => ['array'], 'student_ids.*' => ['integer'],
             'teacher_ids' => ['array'], 'teacher_ids.*' => ['integer'],
             'extra_sets' => ['nullable', 'integer', 'min:0', 'max:200'],
-            'price_per_set' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'price_per_set' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'items' => ['array'],
+            'items.*.name' => ['nullable', 'string', 'max:60'],
+            'items.*.sets' => ['nullable', 'integer', 'min:0', 'max:500'],
+            'items.*.price' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'note' => ['nullable', 'string', 'max:255'],
+            'bank_account_id' => ['nullable', 'integer'],
         ]);
         $date = Carbon::parse($data['date'])->startOfDay();
         $students = Student::whereIn('id', $data['student_ids'] ?? [])->pluck('id')->all();
         $teachers = User::teachers()->whereIn('id', $data['teacher_ids'] ?? [])->pluck('id')->all();
-        $day = LunchList::save($date, $students, $teachers, (int) ($data['extra_sets'] ?? 0), (float) $data['price_per_set'], $data['note'] ?? null);
+        $items = collect($data['items'] ?? [])->filter(fn ($l) => trim((string) ($l['name'] ?? '')) !== '' && (int) ($l['sets'] ?? 0) > 0)
+            ->map(fn ($l) => ['name' => trim($l['name']), 'sets' => (int) $l['sets'], 'price' => round((float) ($l['price'] ?? 0), 2)])->values()->all();
+        $day = LunchList::save($date, $students, $teachers, (int) ($data['extra_sets'] ?? 0), (float) ($data['price_per_set'] ?? LunchDay::pricePerSet()), $data['note'] ?? null, $items);
+
+        // Paid from a bank account: one debit linked to the day's lunch expense (cash: none).
+        $expense = \App\Models\Payment::where('source_type', $day->getMorphClass())->where('source_id', $day->id)->first();
+        $account = ($data['bank_account_id'] ?? null) ? \App\Models\BankAccount::find($data['bank_account_id']) : null;
+        if ($expense && $account && $day->total > 0) {
+            \App\Support\BankLedger::debit($expense, $account->id, (float) $day->total, $date->toDateString(), $expense->title);
+        } elseif ($expense) {
+            \App\Support\BankLedger::remove($expense);
+        }
 
         return redirect()->route('lunch.index', ['date' => $date->toDateString()])
-            ->with('success', __('Lunch saved: :sets sets, RM:total.', ['sets' => $day->sets(), 'total' => number_format($day->total, 2)]));
+            ->with('success', __('Lunch saved: :sets sets, RM:total.', ['sets' => $day->boughtSets(), 'total' => number_format($day->total, 2)]));
     }
 }

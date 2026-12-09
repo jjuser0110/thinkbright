@@ -7,6 +7,7 @@
   $a = $assignment;
   $selected = old('person', $a->driver_id ? 'd'.$a->driver_id : ($a->teacher_id ? 't'.$a->teacher_id : null));
   $days = array_map('intval', old('days', $a->days ?? []));
+  $picked = array_map('intval', old('student_ids', $a->student_id ? [$a->student_id] : []));
 @endphp
 <div class="card">
   <div class="card-header pb-0"><h6 class="mb-0">{{ $a->exists ? __('Edit transport assignment') : __('Add transport assignment') }}</h6></div>
@@ -14,15 +15,29 @@
     <form method="POST" action="{{ $a->exists ? route('transport.update', $a) : route('transport.store') }}" class="row g-3">
       @csrf
       @if ($a->exists) @method('PUT') @endif
-      <div class="col-md-4">
-        <label class="form-label" for="student_id">{{ __('Student') }} *</label>
-        <select class="form-select" id="student_id" name="student_id" required>
-          <option value="">{{ __('-- Select --') }}</option>
-          @foreach ($students as $s)
-            <option value="{{ $s->id }}" @selected((string) old('student_id', $a->student_id) === (string) $s->id)>{{ $s->name }}@unless ($s->transport) ({{ __('no transport') }})@endunless</option>
-          @endforeach
-        </select>
-      </div>
+      @if ($a->exists)
+        <div class="col-md-4">
+          <label class="form-label" for="student_id">{{ __('Student') }} *</label>
+          <select class="form-select" id="student_id" name="student_id" required>
+            @foreach ($students as $s)
+              <option value="{{ $s->id }}" @selected((string) old('student_id', $a->student_id) === (string) $s->id)>{{ $s->name }}@unless ($s->transport) ({{ __('no transport') }})@endunless</option>
+            @endforeach
+          </select>
+        </div>
+      @else
+        <div class="col-12">
+          <label class="form-label">{{ __('Students') }} * <span class="text-xs text-secondary font-weight-normal">{{ __('Tick every student this driver takes. No limit.') }}</span></label>
+          <input type="search" class="form-control form-control-sm mb-2" placeholder="{{ __('Search...') }}" data-student-filter style="max-width:18rem">
+          <div class="border rounded-3 p-2" style="max-height:220px;overflow-y:auto">
+            @foreach ($students->sortByDesc('transport') as $s)
+              <label class="d-inline-block text-sm me-3 mb-1" style="min-width:12rem" data-student-name="{{ strtolower($s->name) }}">
+                <input type="checkbox" name="student_ids[]" value="{{ $s->id }}" @checked(in_array($s->id, $picked, true))> {{ $s->name }}@unless ($s->transport) <span class="text-xs text-secondary">({{ __('no transport') }})</span>@endunless
+              </label>
+            @endforeach
+          </div>
+          @error('student_ids')<div class="text-danger text-sm mt-1">@foreach ($errors->get('student_ids') as $m)<div>{{ $m }}</div>@endforeach</div>@enderror
+        </div>
+      @endif
       <div class="col-md-4">
         <label class="form-label" for="school_id">{{ __('School (pickup place)') }}</label>
         <select class="form-select" id="school_id" name="school_id">
@@ -37,14 +52,6 @@
         <select class="form-select" id="person" name="person" required>
           <option value="">{{ __('-- Select --') }}</option>
           @include('transport._person_options')
-        </select>
-      </div>
-      <div class="col-md-3">
-        <label class="form-label" for="period">{{ __('Morning / afternoon') }}</label>
-        <select class="form-select" id="period" name="period">
-          @foreach (\App\Models\TransportAssignment::PERIODS as $key => $label)
-            <option value="{{ $key }}" @selected(old('period', $a->period) === $key)>{{ __($label) }}</option>
-          @endforeach
         </select>
       </div>
       <div class="col-md-3">
@@ -74,4 +81,15 @@
     </form>
   </div>
 </div>
+@push('scripts')
+<script>
+  (function () {
+    var box = document.querySelector('[data-student-filter]');
+    if (box) box.addEventListener('input', function () {
+      var q = box.value.toLowerCase();
+      document.querySelectorAll('[data-student-name]').forEach(function (l) { l.style.display = l.dataset.studentName.indexOf(q) === -1 ? 'none' : ''; });
+    });
+  })();
+</script>
+@endpush
 @endsection

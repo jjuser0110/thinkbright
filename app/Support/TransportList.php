@@ -11,9 +11,9 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * The pickup list for one day: every assignment that applies, with that day's adjustment,
- * minus students on leave. Each row: assignment, student, school, area, period, time,
- * person (driver / teacher name), person_key, cancelled, on_leave, note.
+ * The pickup list for one day: one pickup per student (a one-week-only assignment wins over the
+ * every-week one), with that day's change. Each row: assignment, adjustment, student, school, area,
+ * time, usual_time, person, usual_person, person_key, is_teacher, cancelled, on_leave, note, reason.
  */
 class TransportList
 {
@@ -21,7 +21,9 @@ class TransportList
     {
         $d = $date->toDateString();
         $assignments = TransportAssignment::with(['student', 'school', 'driver', 'teacher'])->get()
-            ->filter(fn ($a) => $a->student && $a->student->is_active && $a->appliesOn($date));
+            ->filter(fn ($a) => $a->student && $a->student->is_active && $a->appliesOn($date))
+            ->sortBy(fn ($a) => [$a->week_start ? 0 : 1, $a->period === 'pm' ? 0 : 1, -$a->id])
+            ->unique('student_id');
         $adjust = TransportAdjustment::whereIn('transport_assignment_id', $assignments->pluck('id'))->whereDate('date', $d)->get()->keyBy('transport_assignment_id');
         $onLeave = StudentLeave::whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
         $drivers = Driver::pluck('name', 'id');
@@ -39,16 +41,24 @@ class TransportList
                 'student' => $a->student->name,
                 'school' => $a->school?->name,
                 'area' => $a->school?->address,
-                'period' => $a->period,
                 'time' => $adj?->pickup_time ? substr($adj->pickup_time, 0, 5) : $a->time(),
+                'usual_time' => $a->time(),
                 'person' => $person ?? __('Not assigned'),
+                'usual_person' => $a->personName() ?? __('Not assigned'),
                 'person_key' => $driverId ? 'd'.$driverId : ($teacherId ? 't'.$teacherId : 'none'),
                 'is_teacher' => ! $driverId && (bool) $teacherId,
                 'cancelled' => (bool) $adj?->cancelled,
                 'on_leave' => $onLeave->contains($a->student_id),
-                'note' => $adj?->note ?? $a->note,
+                'note' => $a->note,
+                'reason' => $adj?->note,
             ];
-        })->sortBy(fn ($r) => $r['period'].' '.$r['time'].' '.$r['student'])->values();
+        })->sortBy(fn ($r) => $r['time'].' '.$r['school'].' '.$r['student'])->values();
+    }
+
+    /** Rows of one day grouped by who drives, then trips (same time and school). */
+    public static function trips(Collection $rows): Collection
+    {
+        return $rows->groupBy('person')->map(fn ($list) => $list->groupBy(fn ($r) => ($r['time'] ?? '—').'|'.($r['school'] ?? '—')));
     }
 
     /** Rows that really need a pickup (not cancelled, student not on leave). */

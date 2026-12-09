@@ -29,7 +29,21 @@ class TransportController extends Controller
         ]);
     }
 
+    /** Today-only change for one student's pickup (or "clear" to undo it). */
     public function adjust(Request $request, TransportAssignment $assignment)
+    {
+        return $this->applyChange($request, collect([$assignment]));
+    }
+
+    /** The same today-only change for every student of a trip (e.g. the school finishes late). */
+    public function adjustTrip(Request $request)
+    {
+        $request->validate(['assignments' => ['required', 'array'], 'assignments.*' => ['integer']]);
+
+        return $this->applyChange($request, TransportAssignment::whereIn('id', $request->input('assignments'))->get());
+    }
+
+    private function applyChange(Request $request, $assignments)
     {
         $data = $request->validate([
             'date' => ['required', 'date'],
@@ -40,24 +54,29 @@ class TransportController extends Controller
             'clear' => ['nullable', 'boolean'],
         ]);
         $date = Carbon::parse($data['date'])->toDateString();
-        if ($request->boolean('clear')) {
-            TransportAdjustment::where('transport_assignment_id', $assignment->id)->whereDate('date', $date)->delete();
-        } else {
-            [$driverId, $teacherId] = $this->person($data['person'] ?? null);
+        [$driverId, $teacherId] = $this->person($data['person'] ?? null);
+        foreach ($assignments as $assignment) {
+            if ($request->boolean('clear')) {
+                TransportAdjustment::where('transport_assignment_id', $assignment->id)->whereDate('date', $date)->delete();
+                continue;
+            }
             TransportAdjustment::updateOrCreate(['transport_assignment_id' => $assignment->id, 'date' => $date], [
                 'pickup_time' => $data['pickup_time'] ?? null, 'driver_id' => $driverId, 'teacher_id' => $teacherId,
                 'cancelled' => $request->boolean('cancelled'), 'note' => $data['note'] ?? null,
             ]);
         }
+        $message = $request->boolean('clear')
+            ? __('Back to the usual pickup on :date.', ['date' => Carbon::parse($date)->format('d/m/Y')])
+            : __('Pickup changed for :date only.', ['date' => Carbon::parse($date)->format('d/m/Y')]);
 
-        return redirect()->route('transport.daily', ['date' => $date])->with('success', __('Pickup changed for :date.', ['date' => Carbon::parse($date)->format('d/m/Y')]));
+        return redirect()->route('transport.daily', ['date' => $date])->with('success', $message);
     }
 
     public function index()
     {
         return view('transport.index', [
             'assignments' => TransportAssignment::with(['student', 'school', 'driver', 'teacher'])->get()
-                ->sortBy(fn ($a) => ($a->student?->name ?? '').' '.$a->period)->values(),
+                ->sortBy(fn ($a) => [$a->personName() ?? '~', $a->time() ?? '', $a->school?->name ?? '', $a->student?->name ?? ''])->values(),
             'drivers' => Driver::orderBy('name')->get(),
         ]);
     }
@@ -67,15 +86,22 @@ class TransportController extends Controller
         $student = $request->integer('student_id') ? Student::find($request->integer('student_id')) : null;
 
         return view('transport.form', $this->formData(new TransportAssignment([
-            'student_id' => $student?->id, 'school_id' => $student?->school_id, 'period' => 'pm', 'days' => [1, 2, 3, 4, 5],
+            'student_id' => $student?->id, 'days' => [1, 2, 3, 4, 5],
         ])));
     }
 
+    /** One driver / teacher for one or many students at once. */
     public function store(Request $request)
     {
-        TransportAssignment::create($this->validated($request));
+        $request->validate(['student_ids' => ['required', 'array', 'min:1'], 'student_ids.*' => ['integer', Rule::exists('students', 'id')]],
+            [], ['student_ids' => __('Students')]);
+        $data = $this->validated($request);
+        $made = collect(array_unique(array_map('intval', $request->input('student_ids'))))->map(fn ($id) => new TransportAssignment(
+            ['student_id' => $id, 'school_id' => $data['school_id'] ?? Student::find($id)?->school_id] + $data));
+        $this->stopOverlaps($made);
+        $made->each->save();
 
-        return redirect()->route('transport.index')->with('success', __('Transport assignment saved.'));
+        return redirect()->route('transport.index')->with('success', __('Transport saved for :count student(s).', ['count' => $made->count()]));
     }
 
     public function edit(TransportAssignment $assignment)
@@ -85,7 +111,12 @@ class TransportController extends Controller
 
     public function update(Request $request, TransportAssignment $assignment)
     {
-        $assignment->update($this->validated($request));
+        $request->validate(['student_id' => ['required', Rule::exists('students', 'id')]]);
+        $data = $this->validated($request);
+        $assignment->fill(['student_id' => (int) $request->input('student_id'),
+            'school_id' => $data['school_id'] ?? Student::find($request->input('student_id'))?->school_id] + $data);
+        $this->stopOverlaps(collect([$assignment]));
+        $assignment->save();
 
         return redirect()->route('transport.index')->with('success', __('Transport assignment saved.'));
     }
@@ -134,12 +165,25 @@ class TransportController extends Controller
         ];
     }
 
+    /** A student is picked up once a day: refuse a second every-week pickup on the same day. */
+    private function stopOverlaps($assignments): void
+    {
+        $errors = [];
+        foreach ($assignments as $a) {
+            if (($other = $a->overlapping()->first())) {
+                $errors[] = __(':student already has transport on :days (:person). Edit that one instead, or use "Only the week of" for a one-week change.', [
+                    'student' => Student::find($a->student_id)?->name, 'days' => $other->daysLabel(), 'person' => $other->personName() ?? '—']);
+            }
+        }
+        if ($errors) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['student_ids' => $errors]);
+        }
+    }
+
     private function validated(Request $request): array
     {
         $data = $request->validate([
-            'student_id' => ['required', Rule::exists('students', 'id')],
             'school_id' => ['nullable', Rule::exists('schools', 'id')],
-            'period' => ['required', Rule::in(array_keys(TransportAssignment::PERIODS))],
             'person' => ['required', 'regex:/^(d|t)\d+$/'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
             'days' => ['required', 'array', 'min:1'], 'days.*' => ['integer', 'between:1,7'],
@@ -148,7 +192,7 @@ class TransportController extends Controller
         ]);
         [$data['driver_id'], $data['teacher_id']] = $this->person($data['person']);
         unset($data['person']);
-        $data['school_id'] ??= Student::find($data['student_id'])?->school_id;
+        $data['period'] = 'pm';
         $data['days'] = array_values(array_unique(array_map('intval', $data['days'])));
         if (! empty($data['week_start'])) {
             $data['week_start'] = Carbon::parse($data['week_start'])->startOfWeek()->toDateString();

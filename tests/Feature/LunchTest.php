@@ -44,8 +44,9 @@ class LunchTest extends TestCase
         $ben = $this->user('teacher', 'Ben');
         LeaveApplication::create(['user_id' => $ben->id, 'type' => 'annual', 'start_date' => today(), 'end_date' => today(), 'days' => 1, 'status' => 'approved']);
 
-        // Suggested: Ali (Abu absent) and Amy (Ben on leave) = 2 sets.
+        // Suggested: Ali and Abu (absent on the day still counts: lunch is ordered first) and Amy (Ben on leave) = 3 sets.
         $this->get(route('lunch.index'))->assertOk()->assertSee('Not saved yet');
+        $this->assertSame(3, \App\Support\LunchList::count(today()));
         $this->get(route('dashboard'))->assertSee('Lunch sets');
 
         $this->post(route('lunch.store'), ['date' => today()->toDateString(), 'student_ids' => [$ali->id], 'teacher_ids' => [$amy->id],

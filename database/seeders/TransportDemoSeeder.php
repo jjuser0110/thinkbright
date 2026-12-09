@@ -49,13 +49,12 @@ class TransportDemoSeeder extends Seeder
         });
     }
 
-    /** Address and preset pickup times for schools that have none yet. */
+    /** Address and preset pickup time for schools that have none yet. */
     private function schools(): void
     {
         foreach (School::orderBy('id')->get() as $i => $school) {
             $school->fill([
                 'address' => $school->address ?: (10 + $i * 7).', '.self::AREAS[$i % count(self::AREAS)].', Kuala Lumpur',
-                'am_pickup_time' => $school->am_pickup_time ?: ['07:00', '07:10', '07:15'][$i % 3],
                 'pm_pickup_time' => $school->pm_pickup_time ?: ['12:30', '12:45', '13:00', '13:15'][$i % 4],
             ])->save();
         }
@@ -82,24 +81,20 @@ class TransportDemoSeeder extends Seeder
             if (TransportAssignment::ofBranch($branch->id)->where('student_id', $student->id)->exists()) {
                 continue;
             }
-            $pmDriver = $drivers[$i % 2];
-            // Every third student is dropped at school by a different driver (or a teacher) in the morning.
-            $amPerson = $i % 3 === 0
-                ? ($teachers->isNotEmpty() && $i % 6 === 0 ? ['teacher_id' => $teachers[$i % $teachers->count()]->id] : ['driver_id' => $drivers[2 + $i % 2]->id])
-                : ['driver_id' => $pmDriver->id];
+            // One pickup a day (school to centre). Drivers carry many students; a few go with a teacher.
+            $person = $teachers->isNotEmpty() && $i % 6 === 0 ? ['teacher_id' => $teachers[$i % $teachers->count()]->id] : ['driver_id' => $drivers[$i % 3]->id];
             $days = match ($i % 4) {
                 0, 1 => [1, 2, 3, 4, 5],
                 2 => [1, 3, 5],
                 default => [2, 4],
             };
 
-            $this->assign($student, 'pm', ['driver_id' => $pmDriver->id], $days, $i % 5 === 4 ? '14:00' : null);
-            $this->assign($student, 'am', $amPerson, $days, $i % 7 === 3 ? '06:45' : null);
-            $made += 2;
+            $this->assign($student, $person, $days, $i % 5 === 4 ? '14:00' : null);
+            $made++;
 
             // One week only: an extra Friday pickup this week for a few students.
             if ($i % 8 === 3 && ! in_array(5, $days, true)) {
-                $this->assign($student, 'pm', ['driver_id' => $drivers[3]->id], [5], null, today()->startOfWeek()->toDateString(), 'Extra class this week');
+                $this->assign($student, ['driver_id' => $drivers[3]->id], [5], null, today()->startOfWeek()->toDateString(), 'Extra class this week');
             }
         }
 
@@ -109,10 +104,10 @@ class TransportDemoSeeder extends Seeder
         return $made;
     }
 
-    private function assign(Student $student, string $period, array $person, array $days, ?string $time, ?string $weekStart = null, ?string $note = null): void
+    private function assign(Student $student, array $person, array $days, ?string $time, ?string $weekStart = null, ?string $note = null): void
     {
         TransportAssignment::create([
-            'student_id' => $student->id, 'school_id' => $student->school_id, 'period' => $period,
+            'student_id' => $student->id, 'school_id' => $student->school_id, 'period' => 'pm',
             'driver_id' => $person['driver_id'] ?? null, 'teacher_id' => $person['teacher_id'] ?? null,
             'pickup_time' => $time, 'days' => $days, 'week_start' => $weekStart, 'note' => $note,
         ]);
@@ -128,7 +123,7 @@ class TransportDemoSeeder extends Seeder
             [today(), ['cancelled' => true, 'note' => 'Parent picks up']],
             [$week->copy()->addDays(3), $teachers->isNotEmpty() ? ['teacher_id' => $teachers[0]->id, 'note' => 'Van at workshop'] : ['pickup_time' => '13:30']],
         ];
-        $assignments = TransportAssignment::ofBranch($branch->id)->where('period', 'pm')->whereNull('week_start')->orderBy('id')->get();
+        $assignments = TransportAssignment::ofBranch($branch->id)->whereNull('week_start')->orderBy('id')->get();
 
         foreach ($changes as $n => [$date, $change]) {
             $assignment = $assignments->filter(fn ($a) => $a->appliesOn($date))->values()->get($n);
@@ -149,7 +144,7 @@ class TransportDemoSeeder extends Seeder
                 continue;
             }
             $payment = new Payment(['month' => $month->format('m'), 'year' => $month->format('Y'), 'title' => $title,
-                'description' => 'Monthly transport', 'amount' => [1500, 1400, 1200, 1300][$drivers->search($driver)], 'category' => 'driver']);
+                'description' => 'Monthly transport', 'amount' => [1500, 1400, 1200, 1300][$drivers->search($driver)], 'category' => 'transport']);
             $payment->branch_id = $branch->id;
             $payment->save();
         }

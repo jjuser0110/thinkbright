@@ -3,6 +3,7 @@
 @section('title', __('Transport assignments'))
 
 @section('body')
+@include('enrolment._tabs')
 <div class="card mb-4">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="mb-0">{{ __('Assignments') }}</h6>
@@ -14,14 +15,14 @@
   <div class="card-body">
     <div class="table-responsive">
       <table class="table table-sm align-middle mb-0">
-        <thead><tr><th>{{ __('Student') }}</th><th>{{ __('School') }}</th><th>{{ __('Pickup') }}</th><th>{{ __('Driver / teacher') }}</th><th>{{ __('Days') }}</th><th>{{ __('Week') }}</th><th></th></tr></thead>
+        <thead><tr><th>{{ __('Driver / teacher') }}</th><th>{{ __('Pickup time') }}</th><th>{{ __('School') }}</th><th>{{ __('Student') }}</th><th>{{ __('Days') }}</th><th>{{ __('Week') }}</th><th></th></tr></thead>
         <tbody>
           @forelse ($assignments as $a)
             <tr>
-              <td class="text-sm">{{ $a->student?->name }}</td>
-              <td class="text-sm">{{ $a->school?->name ?? '—' }}</td>
-              <td class="text-sm text-nowrap">{{ __(\App\Models\TransportAssignment::PERIODS[$a->period] ?? $a->period) }} {{ $a->time() ?? '—' }}@unless ($a->pickup_time) <span class="text-xs text-secondary">({{ __('school time') }})</span>@endunless</td>
               <td class="text-sm">{{ $a->personName() ?? '—' }}@if ($a->teacher_id) <span class="badge bg-gradient-info">{{ __('Teacher') }}</span>@endif</td>
+              <td class="text-sm text-nowrap">{{ $a->time() ?? '—' }}@unless ($a->pickup_time) <span class="text-xs text-secondary">({{ __('school time') }})</span>@endunless</td>
+              <td class="text-sm">{{ $a->school?->name ?? '—' }}</td>
+              <td class="text-sm">{{ $a->student?->name }}</td>
               <td class="text-sm">{{ $a->daysLabel() }}</td>
               <td class="text-sm">{{ $a->week_start ? $a->week_start->format('d M Y') : __('Every week') }}</td>
               <td class="text-end text-nowrap">

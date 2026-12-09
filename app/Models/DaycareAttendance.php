@@ -10,7 +10,7 @@ class DaycareAttendance extends Model
 {
     use Concerns\BelongsToBranch;
 
-    public const STATUSES = ['present' => 'Present', 'absent' => 'Absent', 'leave' => 'On leave'];
+    public const STATUSES = ['present' => 'Attended', 'absent' => 'Absent', 'leave' => 'On leave'];
 
     protected $fillable = ['student_id', 'date', 'status', 'note', 'marked_by'];
 

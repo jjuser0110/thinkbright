@@ -14,8 +14,9 @@ class DaycareEnrolmentController extends Controller
         $schoolId = $request->integer('school_id') ?: null;
 
         $students = Student::active()
-            ->with('school')
-            ->where(fn ($q) => $q->where('daycare', true)->orWhere('bath_lunch', true)->orWhere('transport', true))
+            ->with(['school', 'oneToOneClasses' => fn ($q) => $q->currentlyActive()->with('teacher')->orderBy('day')])
+            ->where(fn ($q) => $q->where('daycare', true)->orWhere('bath_lunch', true)->orWhere('transport', true)
+                ->orWhereHas('oneToOneClasses', fn ($c) => $c->currentlyActive()))
             ->when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
             ->orderBy('name')
             ->get()
@@ -25,6 +26,7 @@ class DaycareEnrolmentController extends Controller
             'daycare' => $students->where('daycare', true)->count(),
             'bath_lunch' => $students->where('bath_lunch', true)->count(),
             'transport' => $students->where('transport', true)->count(),
+            'one_to_one' => $students->filter(fn ($s) => $s->oneToOneClasses->isNotEmpty())->count(),
             'amount' => $students->sum(fn ($s) => $s->charges['total']),
         ];
 

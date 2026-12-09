@@ -9,8 +9,10 @@ class TransportAssignment extends Model
 {
     use Concerns\BelongsToBranch;
 
-    public const PERIODS = ['am' => 'Morning', 'pm' => 'Afternoon'];
-
+    /**
+     * One pickup a day per student (school to centre). The old "period" column stays only for
+     * old rows; new rows are always 'pm'.
+     */
     protected $fillable = ['student_id', 'school_id', 'period', 'driver_id', 'teacher_id', 'pickup_time', 'days', 'week_start', 'note'];
 
     protected $casts = ['days' => 'array', 'week_start' => 'date'];
@@ -55,10 +57,10 @@ class TransportAssignment extends Model
         return ! $this->week_start || $this->week_start->toDateString() === $date->copy()->startOfWeek()->toDateString();
     }
 
-    /** Pickup time: its own, else the school's preset time for the period. */
+    /** Pickup time: its own, else the school's preset pickup time. */
     public function time(): ?string
     {
-        $time = $this->pickup_time ?: ($this->period === 'am' ? $this->school?->am_pickup_time : $this->school?->pm_pickup_time);
+        $time = $this->pickup_time ?: ($this->school?->pm_pickup_time ?: $this->school?->am_pickup_time);
 
         return $time ? substr($time, 0, 5) : null;
     }
@@ -66,6 +68,21 @@ class TransportAssignment extends Model
     public function personName(): ?string
     {
         return $this->driver?->name ?? $this->teacher?->name;
+    }
+
+    /**
+     * Every-week assignments of the same student that share a day with this one (a student is
+     * picked up once a day). One-week-only assignments may sit on top of an every-week one.
+     */
+    public function overlapping()
+    {
+        if ($this->week_start) {
+            return collect();
+        }
+
+        return static::where('student_id', $this->student_id)->whereNull('week_start')
+            ->when($this->exists, fn ($q) => $q->whereKeyNot($this->id))->get()
+            ->filter(fn ($o) => array_intersect(array_map('intval', $o->days ?? []), array_map('intval', $this->days ?? [])));
     }
 
     public function daysLabel(): string

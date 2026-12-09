@@ -3,14 +3,16 @@
 @section('title', __('Daycare Enrolments'))
 
 @section('body')
-<div class="row g-3 mb-4">
+@include('enrolment._tabs')
+<div class="d-flex flex-wrap gap-3 mb-4">
   @foreach ([
-    ['fa-child-reaching', __('Daycare'), $totals['daycare']],
-    ['fa-utensils', __('Bath & lunch'), $totals['bath_lunch']],
-    ['fa-van-shuttle', __('Transport'), $totals['transport']],
-    ['fa-sack-dollar', __('Monthly total'), 'RM '.number_format($totals['amount'], 2)],
-  ] as [$icon, $label, $value])
-    <div class="col-6 col-xl-3">
+    ['fa-child-reaching', __('Daycare students'), $totals['daycare'], null],
+    ['fa-utensils', __('Bath & lunch students'), $totals['bath_lunch'], route('lunch.index')],
+    ['fa-van-shuttle', __('Transport students'), $totals['transport'], route('transport.daily')],
+    ['fa-user', __('1-to-1 students'), $totals['one_to_one'], null],
+    ['fa-sack-dollar', __('Monthly total'), 'RM '.number_format($totals['amount'], 2), null],
+  ] as [$icon, $label, $value, $link])
+    <div style="flex:1 1 180px">
       <div class="card">
         <div class="card-body p-3 d-flex align-items-center">
           <div class="icon icon-shape bg-gradient-primary shadow text-center border-radius-md me-3 d-flex align-items-center justify-content-center">
@@ -39,7 +41,7 @@
     </form>
   </div>
   <div class="card-body">
-    <p class="text-sm text-secondary">{{ __('To enrol a student, edit the student and tick the services under "Daycare services".') }}</p>
+    <p class="text-sm text-secondary">{{ __('To enrol a student, edit the student: tick the daycare services and add 1-to-1 classes on the same form.') }}</p>
     <table id="enrolment-table" class="table table-striped align-middle">
       <thead>
         <tr>
@@ -56,7 +58,7 @@
       <tbody>
         @forelse ($students as $s)
           <tr>
-            <td>{{ $s->displayName() }}</td>
+            <td><a href="{{ route('student.show', $s) }}">{{ $s->displayName() }}</a></td>
             <td>{{ $s->school->name ?? '' }}</td>
             @foreach (['daycare', 'bath_lunch', 'transport'] as $svc)
               <td class="text-end">
@@ -69,7 +71,12 @@
                 @endif
               </td>
             @endforeach
-            <td class="text-end">{{ $s->charges['one_to_one'] ? number_format($s->charges['one_to_one'], 2) : '' }}</td>
+            <td class="text-end">
+              @if ($s->charges['one_to_one'])
+                {{ number_format($s->charges['one_to_one'], 2) }}
+                @foreach ($s->oneToOneClasses as $c)<br><span class="text-xs text-secondary">{{ $c->subject }} · {{ $c->teacher?->name }} · {{ __(substr($c->dayName(), 0, 3)) }}</span>@endforeach
+              @endif
+            </td>
             <td class="text-end font-weight-bold">{{ number_format($s->charges['total'], 2) }}</td>
             <td class="text-end"><a href="{{ route('student.edit', $s) }}" class="text-body" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a></td>
           </tr>

@@ -12,10 +12,11 @@
     @endforeach
     @if (isset($pickups) && $pickups->isNotEmpty())
       <p class="text-xs text-uppercase text-secondary font-weight-bold mt-3 mb-1">{{ __('Pickups today') }}</p>
-      @foreach ($pickups->groupBy('person') as $person => $list)
+      @foreach (\App\Support\TransportList::trips($pickups) as $person => $trips)
         <div class="text-sm mb-1"><strong>{{ $person }}</strong>
-          @foreach ($list as $r)
-            <span class="d-block text-xs text-secondary">{{ $r['time'] ?? '—' }} · {{ $r['student'] }} · {{ $r['school'] ?? '—' }}@if ($r['area']) ({{ \Illuminate\Support\Str::limit($r['area'], 40) }})@endif</span>
+          @foreach ($trips as $list)
+            @php $first = $list->first(); @endphp
+            <span class="d-block text-xs text-secondary">{{ $first['time'] ?? '—' }} · {{ $first['school'] ?? '—' }} · {{ $list->pluck('student')->implode(', ') }} ({{ $list->count() }})</span>
           @endforeach
         </div>
       @endforeach

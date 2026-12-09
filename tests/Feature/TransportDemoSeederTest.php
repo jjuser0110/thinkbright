@@ -43,10 +43,12 @@ class TransportDemoSeederTest extends TestCase
         $this->seed(TransportDemoSeeder::class);
         $counts = [Driver::allBranches()->count(), TransportAssignment::allBranches()->count(), TransportAdjustment::count(), Payment::allBranches()->count()];
         $this->assertSame(4, $counts[0]);
-        $this->assertGreaterThanOrEqual(24, $counts[1]);
+        $this->assertGreaterThanOrEqual(12, $counts[1]);
         $this->assertGreaterThan(0, $counts[2]);
         $this->assertNotNull($school->fresh()->address);
-        $this->assertSame('07:00', substr($school->fresh()->am_pickup_time, 0, 5));
+        $this->assertSame('12:30', substr($school->fresh()->pm_pickup_time, 0, 5));
+        // One pickup a day per student.
+        $this->assertSame(TransportList::forDate(today())->count(), TransportList::forDate(today())->pluck('student')->unique()->count());
         $this->assertTrue(TransportAssignment::allBranches()->whereNotNull('teacher_id')->exists());
         $this->assertTrue(TransportAssignment::allBranches()->whereNotNull('week_start')->exists());
 

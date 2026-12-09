@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('/transport')->as('transport.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', 'TransportController@daily')->name('daily');
     Route::post('/adjust/{assignment}', 'TransportController@adjust')->name('adjust');
+    Route::post('/adjust-trip', 'TransportController@adjustTrip')->name('adjust_trip');
     Route::get('/assignments', 'TransportController@index')->name('index');
     Route::get('/assignments/create', 'TransportController@create')->name('create');
     Route::post('/assignments', 'TransportController@store')->name('store');

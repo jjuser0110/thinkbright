@@ -8,4 +8,5 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('/lunch')->as('lunch.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', 'LunchController@index')->name('index');
     Route::post('/', 'LunchController@store')->name('store');
+    Route::post('/auto', 'LunchController@auto')->name('auto');
 });

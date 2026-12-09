@@ -44,38 +44,66 @@ class TransportTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_assignments_daily_list_with_teacher_custom_time_and_one_day_change(): void
+    public function test_one_pickup_a_day_many_students_per_driver_and_today_only_changes(): void
     {
         $this->post(route('transport.driver.store'), ['name' => 'Uncle Lim', 'phone' => '0123'])->assertRedirect();
         $lim = Driver::firstOrFail();
+        $bala = Student::create(['name' => 'Bala', 'is_active' => 1, 'transport' => 1, 'school_id' => $this->school->id]);
+        $chong = Student::create(['name' => 'Chong', 'is_active' => 1, 'transport' => 1, 'school_id' => $this->school->id]);
 
-        // Afternoon (school time 12:30) by Uncle Lim on weekdays; morning by teacher Amy at 06:45 on Mondays.
-        $this->post(route('transport.store'), ['student_id' => $this->ali->id, 'period' => 'pm', 'person' => 'd'.$lim->id, 'days' => [1, 2, 3, 4, 5]])->assertRedirect();
-        $this->post(route('transport.store'), ['student_id' => $this->ali->id, 'period' => 'am', 'person' => 't'.$this->amy->id, 'pickup_time' => '06:45', 'days' => [1]])->assertRedirect();
-        $pm = TransportAssignment::where('period', 'pm')->firstOrFail();
-        $this->assertSame($this->school->id, $pm->school_id);   // the student's school by default
-        $this->get(route('transport.index'))->assertOk()->assertSee('Every week')->assertSee('Uncle Lim');
-        $this->get(route('transport.create', ['student_id' => $this->ali->id]))->assertOk();
-        $this->get(route('transport.edit', $pm))->assertOk()->assertSee('Uncle Lim');
-        $this->get(route('school.edit', $this->school))->assertOk()->assertSee('Afternoon pickup time');
+        // Uncle Lim takes three students from SK Taman at the school time (12:30) on weekdays, saved in one go.
+        $this->get(route('transport.create'))->assertOk()->assertSee('name="student_ids[]"', false)->assertDontSee('Morning / afternoon');
+        $this->post(route('transport.store'), ['student_ids' => [$this->ali->id, $bala->id, $chong->id], 'person' => 'd'.$lim->id, 'days' => [1, 2, 3, 4, 5]])
+            ->assertRedirect(route('transport.index'));
+        $this->assertSame(3, TransportAssignment::where('driver_id', $lim->id)->count());
+        $ali = TransportAssignment::where('student_id', $this->ali->id)->firstOrFail();
+        $this->assertSame($this->school->id, $ali->school_id);   // the student's school by default
+
+        // A second every-week pickup for Ali on Monday is refused: once a day only.
+        $this->post(route('transport.store'), ['student_ids' => [$this->ali->id], 'person' => 't'.$this->amy->id, 'days' => [1]])
+            ->assertSessionHasErrors('student_ids');
+        $this->assertSame(3, TransportAssignment::count());
+        $this->get(route('transport.edit', $ali))->assertOk()->assertSee('Uncle Lim');
+        $this->get(route('school.edit', $this->school))->assertOk()->assertSee('Pickup time')->assertDontSee('Morning pickup time');
 
         $rows = TransportList::forDate(today());
-        $this->assertSame([['am', '06:45', 'Amy'], ['pm', '12:30', 'Uncle Lim']], $rows->map(fn ($r) => [$r['period'], $r['time'], $r['person']])->all());
-        $this->assertSame('Jalan Taman, Kuching', $rows[1]['area']);
-        $this->assertSame(1, TransportList::forDate(Carbon::parse('2027-03-09'))->count());   // Tuesday: afternoon only
+        $this->assertSame(['12:30'], $rows->pluck('time')->unique()->values()->all());
+        $this->assertSame('Jalan Taman, Kuching', $rows[0]['area']);
+        $trips = TransportList::trips($rows);
+        $this->assertSame(['Uncle Lim'], $trips->keys()->all());
+        $this->assertSame(3, $trips['Uncle Lim']->first()->count());   // one trip, three students
 
-        $this->get(route('transport.daily'))->assertOk()->assertSee('Uncle Lim')->assertSee('SK Taman')->assertSee('12:30');
-        $this->get(route('dashboard'))->assertOk()->assertSee('Pickups today')->assertSee('Uncle Lim');
+        $this->get(route('transport.daily'))->assertOk()->assertSee('Uncle Lim')->assertSee('SK Taman')->assertSee('12:30')
+            ->assertSee('3 student(s)')->assertSee('Change whole trip');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Pickups today')->assertSee('Ali, Bala, Chong (3)');
 
-        // School activity: today the pickup is at 14:00 by Amy instead.
-        $this->post(route('transport.adjust', $pm), ['date' => '2027-03-08', 'pickup_time' => '14:00', 'person' => 't'.$this->amy->id])->assertRedirect();
-        $pmRow = TransportList::forDate(today())->firstWhere('period', 'pm');
-        $this->assertSame(['14:00', 'Amy'], [$pmRow['time'], $pmRow['person']]);
+        // School sports day: the whole trip moves to 14:00 today only.
+        $ids = TransportAssignment::pluck('id')->all();
+        $this->post(route('transport.adjust_trip'), ['date' => '2027-03-08', 'assignments' => $ids, 'pickup_time' => '14:00', 'note' => 'Sports day'])->assertRedirect();
+        $this->assertSame(['14:00'], TransportList::forDate(today())->pluck('time')->unique()->values()->all());
         $this->assertSame('12:30', TransportList::forDate(Carbon::parse('2027-03-09'))->first()['time']);
+        $this->get(route('transport.daily'))->assertSee('Today only')->assertSee('usually 12:30')->assertSee('Sports day')->assertSee('Undo');
+
+        // Ali goes with Amy today; then undo.
+        $this->post(route('transport.adjust', $ali), ['date' => '2027-03-08', 'person' => 't'.$this->amy->id])->assertRedirect();
+        $this->assertSame('Amy', TransportList::forDate(today())->firstWhere('student', 'Ali')['person']);
+        $this->post(route('transport.adjust', $ali), ['date' => '2027-03-08', 'clear' => 1]);
+        $this->assertSame(['12:30', 'Uncle Lim'], [TransportList::forDate(today())->firstWhere('student', 'Ali')['time'], TransportList::forDate(today())->firstWhere('student', 'Ali')['person']]);
 
         // Student on leave: listed but not counted as a pickup.
         StudentLeave::create(['student_id' => $this->ali->id, 'start_date' => '2027-03-08', 'end_date' => '2027-03-08', 'reason' => 'Sick']);
-        $this->assertSame(0, TransportList::active(today())->count());
+        $this->assertSame(2, TransportList::active(today())->count());
+    }
+
+    public function test_old_morning_rows_do_not_double_the_pickup(): void
+    {
+        $lim = Driver::create(['name' => 'Uncle Lim']);
+        foreach (['am', 'pm'] as $period) {
+            TransportAssignment::create(['student_id' => $this->ali->id, 'school_id' => $this->school->id, 'period' => $period, 'driver_id' => $lim->id, 'days' => [1]]);
+        }
+        $rows = TransportList::forDate(today());
+        $this->assertSame(1, $rows->count());
+        $this->assertSame('12:30', $rows[0]['time']);
     }
 
     public function test_one_week_only_assignment_and_no_pickup_day(): void

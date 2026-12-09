@@ -9,16 +9,15 @@ use Illuminate\Http\Request;
 /** Food purchases: date, what was bought and how much it cost. */
 class FoodController extends Controller
 {
+    /** Food was the lunch spending: it is now recorded on the Lunch page (and as Lunch expenses). */
     public function index(Request $request)
     {
-        $food = Food::with(['branch', 'food_type'])->orderByDesc('date_of_food')->get();
-
-        return view('food.index')->with('food', $food);
+        return redirect()->route('lunch.index')->with('success', __('Food is now recorded under Lunch.'));
     }
 
     public function create()
     {
-        return view('food.create');
+        return redirect()->route('lunch.index');
     }
 
     public function store(Request $request)

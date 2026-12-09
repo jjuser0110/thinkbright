@@ -149,10 +149,42 @@ class BranchTest extends TestCase
         $this->puchong->update(['display_name' => 'Think Bright Puchong', 'address' => implode(PHP_EOL, ['8, Jalan Kenari 5,', '47100 Puchong']), 'phone' => '03-8070 2266']);
         $teacher = $this->user('teacher', $this->puchong);
         $salary = \App\Models\Salary::create(['user_id' => $teacher->id, 'month' => '01', 'year' => '2026', 'year_month' => '2026-01']);
+        $salary->forceFill(['paid_at' => now()])->save();   // payslips are for paid salaries
 
         $this->actingAs($this->user('admin', $this->puchong))->post(route('salary.pdfDetails'), ['salary_id' => $salary->id])
             ->assertOk()
             ->assertJsonPath('header.name', 'THINK BRIGHT PUCHONG')
             ->assertJsonPath('header.lines', ['8, Jalan Kenari 5,', '47100 Puchong', 'Contact : 03-8070 2266']);
+    }
+
+    public function test_salary_month_opens_in_the_branch_of_the_row(): void
+    {
+        $amy = $this->user('teacher', $this->kepong);
+        $bob = $this->user('teacher', $this->puchong);
+        foreach ([[$amy, $this->kepong], [$bob, $this->puchong]] as [$t, $b]) {
+            $s = new \App\Models\Salary(['user_id' => $t->id, 'month' => '02', 'year' => '2027', 'year_month' => '2027-02', 'net_pay' => 100]);
+            $s->branch_id = $b->id;
+            $s->save();
+        }
+        $boss = $this->user('superadmin', null);
+
+        // All branches: one row per month for the whole company; opening it lists both branches, nothing new is made.
+        $this->actingAs($boss)->get(route('salary.index'))->assertOk()->assertSee(collect([$this->kepong->name, 'Puchong'])->sort()->join(', '))->assertSee(route('salary.run', ['month' => '2027-02']));
+        $this->get(route('salary.run', ['month' => '2027-02']))->assertOk()->assertSee('All branches')
+            ->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $amy->id)->value('id')))->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $bob->id)->value('id')));
+        $this->assertSame(2, \App\Models\Salary::allBranches()->where('year_month', '2027-02')->count());
+
+        // New month from All branches: each teacher's salary goes to their own branch.
+        $this->get(route('salary.run', ['month' => '2027-03']))->assertOk();
+        $this->assertSame($this->kepong->id, \App\Models\Salary::allBranches()->where('year_month', '2027-03')->where('user_id', $amy->id)->value('branch_id'));
+        $this->assertSame($this->puchong->id, \App\Models\Salary::allBranches()->where('year_month', '2027-03')->where('user_id', $bob->id)->value('branch_id'));
+
+        // A branch link (or the branch picked at the top) shows that branch only.
+        $this->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))->assertOk()->assertSee('Puchong')
+            ->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $bob->id)->value('id')))->assertDontSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $amy->id)->value('id')));
+
+        // A branch admin stays in their own branch whatever the link says.
+        $this->actingAs($this->user('admin', $this->kepong))->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))
+            ->assertOk()->assertDontSee('Puchong');
     }
 }

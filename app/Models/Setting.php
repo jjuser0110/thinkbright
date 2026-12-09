@@ -17,6 +17,8 @@ class Setting extends Model
         'days_per_month' => 20,
         // 1-to-1: most lessons charged in one month; one lesson = monthly fee / this.
         'one_to_one_lessons' => 4,
+        // Monthly fee filled in for a new 1-to-1 class (4 lessons x RM55).
+        'one_to_one_fee' => 220,
         // Off (default): bills use the full monthly fees. On: daycare / bath & lunch by days present,
         // 1-to-1 by lessons (cancelled ones not charged).
         'bill_by_attendance' => 0,
@@ -53,6 +55,11 @@ class Setting extends Model
     public static function billByAttendance(): bool
     {
         return (bool) (int) static::get('bill_by_attendance');
+    }
+
+    public static function oneToOneFee(): float
+    {
+        return (float) static::get('one_to_one_fee');
     }
 
     public static function oneToOneLessons(): int

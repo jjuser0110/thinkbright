@@ -28,13 +28,13 @@
     // Parent menu
     ['label' => 'My children', 'icon' => 'fa-children', 'route' => 'parent.home', 'pattern' => ['parent.*'], 'parent' => true],
 
-    // Admin menu, in four sections
+    // Admin menu, in four sections: Students, Staff, Finance, Settings.
     ['heading' => 'Students', 'admin' => true],
     ['label' => 'Students', 'icon' => 'fa-user-graduate', 'route' => 'student.index', 'pattern' => ['student.*'], 'admin' => true],
     ['label' => 'Daycare', 'icon' => 'fa-child-reaching', 'admin' => true, 'children' => [
+      ['label' => 'Enrolments', 'route' => 'enrolment.index', 'pattern' => ['enrolment.*', 'lunch.*', 'transport.*']],
       ['label' => 'Attendance', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*']],
       ['label' => 'Timetable', 'route' => 'timetable.index', 'pattern' => ['timetable.*']],
-      ['label' => 'Enrolments', 'route' => 'enrolment.index', 'pattern' => ['enrolment.*']],
     ]],
     ['label' => '1-to-1 Classes', 'icon' => 'fa-chalkboard-user', 'admin' => true, 'children' => [
       ['label' => 'Classes', 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*']],
@@ -43,40 +43,32 @@
       ['label' => 'Make-up Classes', 'route' => 'makeup.index', 'pattern' => ['makeup.*']],
       ['label' => 'Publish Timetable', 'route' => 'timetable_publish.index', 'pattern' => ['timetable_publish.*']],
     ]],
-    ['label' => 'Lunch', 'icon' => 'fa-utensils', 'route' => 'lunch.index', 'pattern' => ['lunch.*'], 'admin' => true],
-    ['label' => 'Transport', 'icon' => 'fa-van-shuttle', 'admin' => true, 'children' => [
-      ['label' => 'Daily List', 'route' => 'transport.daily', 'pattern' => ['transport.daily']],
-      ['label' => 'Assignments & Drivers', 'route' => 'transport.index', 'pattern' => ['transport.index', 'transport.create', 'transport.edit']],
-    ]],
-
-    ['heading' => 'Finance', 'admin' => true],
-    ['label' => 'Reports', 'icon' => 'fa-chart-pie', 'route' => 'report.index', 'pattern' => ['report.*'], 'admin' => true],
-    ['label' => 'Billing', 'icon' => 'fa-money-bill', 'admin' => true, 'children' => [
-      ['label' => 'Monthly Account', 'route' => 'account_month.index', 'pattern' => ['account_month.*']],
-      ['label' => 'Receipt', 'route' => 'receipt.index', 'pattern' => ['receipt.*']],
-      ['label' => 'Fee Setting', 'route' => 'fee_setting.edit', 'pattern' => ['fee_setting.*']],
-    ]],
-    ['label' => 'Expenses', 'icon' => 'fa-receipt', 'admin' => true, 'children' => [
-      ['label' => 'Payments', 'route' => 'payment.index', 'pattern' => ['payment.*']],
-      ['label' => 'Food', 'route' => 'food.index', 'pattern' => ['food.*']],
-      ['label' => 'Salary', 'route' => 'salary.index', 'pattern' => ['salary.*']],
-    ]],
-    ['label' => 'Bank Account', 'icon' => 'fa-building-columns', 'route' => 'bank_account.index', 'pattern' => ['bank_account.*'], 'admin' => true],
-    ['label' => 'Branch Performance', 'icon' => 'fa-chart-column', 'route' => 'branch.performance', 'pattern' => ['branch.performance'], 'admin' => true, 'superadmin' => false],
 
     ['heading' => 'Staff', 'admin' => true],
     ['label' => 'Teachers', 'icon' => 'fa-users', 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit'], 'admin' => true],
+    ['label' => 'Salary', 'icon' => 'fa-money-check-dollar', 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
     ['label' => 'Leave Applications', 'icon' => 'fa-plane-departure', 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
 
+    ['heading' => 'Finance', 'admin' => true],
+    ['label' => 'Billing', 'icon' => 'fa-money-bill', 'admin' => true, 'children' => [
+      ['label' => 'Monthly Account', 'route' => 'account_month.index', 'pattern' => ['account_month.*', 'receipt.*']],
+      ['label' => 'Other Income', 'route' => 'extra_received.index', 'pattern' => ['extra_received.*']],
+    ]],
+    ['label' => 'Expenses', 'icon' => 'fa-receipt', 'route' => 'payment.index', 'pattern' => ['payment.*'], 'admin' => true],
+    ['label' => 'Bank Accounts', 'icon' => 'fa-building-columns', 'route' => 'bank_account.index', 'pattern' => ['bank_account.*'], 'admin' => true],
+    ['label' => 'Reports', 'icon' => 'fa-chart-pie', 'route' => 'report.index', 'pattern' => ['report.*'], 'admin' => true],
+    ['label' => 'Branch Performance', 'icon' => 'fa-chart-column', 'route' => 'branch.performance', 'pattern' => ['branch.performance'], 'admin' => true, 'superadmin' => false],
+
     ['heading' => 'Settings', 'admin' => true],
+    ['label' => 'Master Setting', 'icon' => 'fa-gear', 'admin' => true, 'children' => [
+      ['label' => 'Fee Setting', 'route' => 'fee_setting.edit', 'pattern' => ['fee_setting.*']],
+      ['label' => 'Schools', 'route' => 'school.index', 'pattern' => ['school.*']],
+      ['label' => 'Banks', 'route' => 'bank.index', 'pattern' => ['bank.*']],
+    ]],
     ['label' => 'Branches', 'icon' => 'fa-code-branch', 'superadmin' => true, 'children' => [
       ['label' => 'All Branches', 'route' => 'branch.index', 'pattern' => ['branch.index', 'branch.create', 'branch.show', 'branch.edit']],
       ['label' => 'Transfer', 'route' => 'branch.transfer', 'pattern' => ['branch.transfer']],
       ['label' => 'Performance', 'route' => 'branch.performance', 'pattern' => ['branch.performance']],
-    ]],
-    ['label' => 'Master Setting', 'icon' => 'fa-gear', 'admin' => true, 'children' => [
-      ['label' => 'School Setting', 'route' => 'school.index', 'pattern' => ['school.*']],
-      ['label' => 'Bank Setting', 'route' => 'bank.index', 'pattern' => ['bank.*']],
     ]],
     ['label' => 'Activity Log', 'icon' => 'fa-clock-rotate-left', 'route' => 'activity_log.index', 'pattern' => ['activity_log.*'], 'superadmin' => true],
   ];

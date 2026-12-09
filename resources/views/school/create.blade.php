@@ -24,14 +24,10 @@
           </div>
           <div class="row mb-3">
             <div class="col-6">
-              <label class="form-label" for="am_pickup_time">{{ __('Morning pickup time') }}</label>
-              <input type="time" class="form-control" id="am_pickup_time" name="am_pickup_time" value="{{ old('am_pickup_time', isset($school) && $school->am_pickup_time ? substr($school->am_pickup_time, 0, 5) : '') }}">
+              <label class="form-label" for="pm_pickup_time">{{ __('Pickup time') }}</label>
+              <input type="time" class="form-control" id="pm_pickup_time" name="pm_pickup_time" value="{{ old('pm_pickup_time', isset($school) && ($school->pm_pickup_time ?: $school->am_pickup_time) ? substr($school->pm_pickup_time ?: $school->am_pickup_time, 0, 5) : '') }}">
             </div>
-            <div class="col-6">
-              <label class="form-label" for="pm_pickup_time">{{ __('Afternoon pickup time') }}</label>
-              <input type="time" class="form-control" id="pm_pickup_time" name="pm_pickup_time" value="{{ old('pm_pickup_time', isset($school) && $school->pm_pickup_time ? substr($school->pm_pickup_time, 0, 5) : '') }}">
-            </div>
-            <div class="col-12 form-text">{{ __('Preset times used by transport assignments without their own time.') }}</div>
+            <div class="col-12 form-text">{{ __('When school ends. Used by transport assignments without their own time.') }}</div>
           </div>
           <div class="d-flex gap-2">
             <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>

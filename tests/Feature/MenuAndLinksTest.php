@@ -47,21 +47,21 @@ class MenuAndLinksTest extends TestCase
     {
         $account = BankAccount::create(['bank_id' => 1, 'account_name' => 'Centre', 'capital' => 0, 'amount' => 0]);
         $salary = Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'payment_date' => '2026-12-31', 'employer_total_paid' => 900]);
-        $this->get(route('salary.index'))->assertOk()->assertSee(route('salary.pay', $salary))->assertSee('Pay');
+        $this->get(route('salary.run', ['month' => '2026-12']))->assertOk()->assertSee(route('salary.pay', $salary))->assertSee('Pay')->assertSee('openPDF', false);
 
         Payroll::markPaid($salary, $account->id, '2026-12-31');
         $this->get(route('bank_account.transaction', $account))->assertOk()->assertSee('Salary payment')->assertSee(route('salary.pay', $salary))->assertSee('Linked');
 
         $this->get(route('payment.create'))->assertOk()->assertSee('name="category"', false)->assertSee('name="bank_account_id"', false)->assertSee('Centre');
-        $this->post(route('payment.store'), ['month_year' => '2026-12', 'title' => 'Diesel', 'amount' => 50, 'category' => 'driver', 'bank_account_id' => $account->id, 'paid_date' => '2026-12-10']);
+        $this->post(route('payment.store'), ['month_year' => '2026-12', 'title' => 'Diesel', 'amount' => 50, 'category' => 'transport', 'bank_account_id' => $account->id, 'paid_date' => '2026-12-10']);
         $diesel = Payment::where('title', 'Diesel')->firstOrFail();
         $this->get(route('payment.edit', $diesel))->assertOk()->assertSee('value="'.$account->id.'" selected', false);
-        $this->get(route('payment.index'))->assertOk()->assertSee('Driver');
+        $this->get(route('payment.index'))->assertOk()->assertSee('Diesel');
 
         // The salary's own expense row cannot get a second bank record from the expense form.
         $salaryExpense = Payroll::expense($salary);
-        $this->get(route('payment.edit', $salaryExpense))->assertOk()->assertSee('Created automatically');
-        $this->post(route('payment.update', $salaryExpense), ['month_year' => '2026-12', 'title' => $salaryExpense->title, 'amount' => 900, 'bank_account_id' => $account->id]);
+        $this->get(route('payment.edit', $salaryExpense))->assertRedirect(route('salary.pay', $salary));   // changed on the salary itself
+        $this->post(route('payment.update', $salaryExpense), ['month_year' => '2026-12', 'title' => $salaryExpense->title, 'amount' => 900, 'bank_account_id' => $account->id])->assertForbidden();
         $this->assertNull(BankLedger::for($salaryExpense));
     }
 }

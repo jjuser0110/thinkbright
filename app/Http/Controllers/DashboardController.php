@@ -14,6 +14,7 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        \App\Support\LunchList::autoFill();   // usual lunch for school days not saved yet (admins)
         $todayTimetable = now()->isWeekday()
             ? DaycareTimetable::with(['teacher', 'branch'])->where('day', now()->dayOfWeekIso)->orderBy('start_time')->get()
             : collect();

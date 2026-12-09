@@ -637,10 +637,11 @@ class DemoDataSeeder extends Seeder
                 [$name, $price, $unit] = $this->pick($items);
                 $qty = mt_rand(1, 10);
                 $price *= mt_rand(90, 115) / 100;
-                $this->make(Food::class, [
-                    'month' => $month->format('m'), 'year' => $month->format('Y'),
-                    'date_of_food' => $month->copy()->day(mt_rand(1, $lastDay))->toDateString(),
-                    'item' => "{$name} {$qty} x {$unit}", 'total' => round($price * $qty, 2),
+                // Lunch shopping is a Lunch expense.
+                $this->make(\App\Models\Payment::class, [
+                    'month' => $month->format('m'), 'year' => $month->format('Y'), 'category' => 'lunch',
+                    'title' => 'Lunch: '."{$name} {$qty} x {$unit}".' ('.$month->copy()->day(mt_rand(1, $lastDay))->format('d/m/Y').')',
+                    'amount' => round($price * $qty, 2),
                 ], $branch->id);
             }
         }

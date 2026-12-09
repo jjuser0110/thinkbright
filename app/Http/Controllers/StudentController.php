@@ -4,7 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\School;
 use App\Models\Setting;
+use App\Models\OneToOneClass;
 use App\Models\Student;
+use App\Models\User;
+use App\Support\ClassClash;
+use Illuminate\Support\Facades\DB;
 use App\Support\ParentLogin;
 use Illuminate\Http\Request;
 
@@ -24,9 +28,16 @@ class StudentController extends Controller
 
     public function store(Request $request)
     {
-        $student = Student::create($this->validated($request));
+        $data = $this->validated($request);
+        $classes = $this->newClasses($request, null);
+        $student = DB::transaction(function () use ($data, $classes, $request) {
+            $student = Student::create($data);
+            $this->saveClasses($student, $classes, $request);
 
-        return $this->saved($student);
+            return $student;
+        });
+
+        return $this->saved($student, count($classes));
     }
 
     /** Everything about one student on one page: details, classes, attendance and bills. */
@@ -71,21 +82,93 @@ class StudentController extends Controller
 
     public function update(Request $request, Student $student)
     {
-        $student->update($this->validated($request));
+        $data = $this->validated($request);
+        $classes = $this->newClasses($request, $student);
+        DB::transaction(function () use ($student, $data, $classes, $request) {
+            $student->update($data);
+            $this->saveClasses($student, $classes, $request);
+        });
 
-        return $this->saved($student);
+        return $this->saved($student, count($classes));
     }
 
-    /** Make parent logins for new parent phones; show them on the student page once. */
-    private function saved(Student $student)
+    /**
+     * After saving: make parent logins for new parent phones and show them once, then go to
+     * the student's page (everything about the student in one place).
+     */
+    private function saved(Student $student, int $newClasses = 0)
     {
+        \App\Support\BillRefresh::student($student->fresh());
         [$logins, $warnings] = ParentLogin::forNewPhones($student);
-        if (! $logins && ! $warnings) {
-            return redirect()->route('student.index')->with('success', __('Student saved.'));
+        $message = $newClasses ? __('Student saved with :count new 1-to-1 class(es).', ['count' => $newClasses]) : __('Student saved.');
+        $redirect = redirect()->route('student.show', $student)->with('success', $message);
+        if ($logins) {
+            $redirect->with('parent_logins', $logins);
         }
-        $redirect = redirect()->route('student.show', $student)->with('success', __('Student saved.'))->with('parent_logins', $logins);
 
         return $warnings ? $redirect->with('error', __('Parent login not made').': '.implode(' ', $warnings)) : $redirect;
+    }
+
+    /**
+     * New 1-to-1 classes typed in the student form: one class per ticked day, 1h30 long,
+     * default fee and commission when left empty. Stops the save on a time clash unless
+     * "Save anyway" is ticked. Empty rows are skipped.
+     */
+    private function newClasses(Request $request, ?Student $student): array
+    {
+        $rows = collect($request->input('new_classes', []))
+            ->filter(fn ($r) => is_array($r) && (filled($r['subject'] ?? null) || filled($r['teacher_id'] ?? null)));
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $request->validate([
+            'new_classes.*.subject' => ['required_with:new_classes.*.teacher_id', 'nullable', 'string', 'max:100'],
+            'new_classes.*.teacher_id' => ['required_with:new_classes.*.subject', 'nullable', 'exists:users,id'],
+            'new_classes.*.days' => ['required_with:new_classes.*.subject', 'array'],
+            'new_classes.*.days.*' => ['integer', 'between:1,7'],
+            'new_classes.*.start_time' => ['required_with:new_classes.*.subject', 'nullable', 'date_format:H:i'],
+            'new_classes.*.start_date' => ['required_with:new_classes.*.subject', 'nullable', 'date'],
+            'new_classes.*.monthly_fee' => ['nullable', 'numeric', 'min:0'],
+            'new_classes.*.commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ], [], ['new_classes.*.days' => __('Days')]);
+
+        $classes = [];
+        $clashes = [];
+        foreach ($rows as $r) {
+            $start = $r['start_time'];
+            $end = \Carbon\Carbon::createFromFormat('H:i', $start)->addMinutes(90)->format('H:i');
+            $days = array_values(array_unique(array_map('intval', $r['days'])));
+            $teacher = User::allBranches()->find($r['teacher_id']);
+            foreach (ClassClash::forTeacher($teacher->id, $days, $start, $end) as $line) {
+                $clashes[] = $teacher->name.': '.$line;
+            }
+            foreach (ClassClash::forStudent($student?->id, $days, $start, $end) as $line) {
+                $clashes[] = $student->name.': '.$line;
+            }
+            foreach ($days as $day) {
+                $classes[] = ['teacher_id' => $teacher->id, 'subject' => $r['subject'], 'day' => $day, 'start_time' => $start, 'end_time' => $end,
+                    'monthly_fee' => filled($r['monthly_fee'] ?? null) ? $r['monthly_fee'] : Setting::oneToOneFee(),
+                    'commission_percent' => filled($r['commission_percent'] ?? null) ? $r['commission_percent'] : 50,
+                    'start_date' => $r['start_date'], 'is_active' => true];
+            }
+        }
+        ClassClash::stopUnlessConfirmed($request, $clashes);
+
+        return $classes;
+    }
+
+    /** Create the new classes (teacher is told) and stop the ticked ones from today. */
+    private function saveClasses(Student $student, array $classes, Request $request): void
+    {
+        foreach ($classes as $data) {
+            $class = OneToOneClass::create(['student_id' => $student->id] + $data);
+            $class->teacher?->notify(new \App\Notifications\OneToOneAssigned($class));
+        }
+        $stop = array_map('intval', (array) $request->input('stop_classes', []));
+        if ($stop) {
+            $student->oneToOneClasses()->whereIn('id', $stop)->get()
+                ->each(fn ($c) => $c->update(['end_date' => today()->max($c->start_date)->toDateString()]));
+        }
     }
 
     public function destroy(Student $student)
@@ -98,6 +181,8 @@ class StudentController extends Controller
     private function formData(): array
     {
         return [
+            'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'defaultOneToOneFee' => Setting::oneToOneFee(),
             'school' => School::orderBy('name')->get(),
             'defaultDaycareFee' => Setting::daycareFee(),
             'defaultBathLunchFee' => Setting::bathLunchFee(),

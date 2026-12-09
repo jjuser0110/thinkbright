@@ -34,7 +34,25 @@
             <tr>
               <td class="text-sm">{{ $a->user->name }}</td>
               <td class="text-sm">{{ $a->typeLabel() }}</td>
-              <td class="text-sm text-nowrap">{{ $a->dateRange() }}</td>
+              <td class="text-sm text-nowrap">{{ $a->dateRange() }}
+                @if (in_array($a->status, ['pending', 'approved'], true))
+                  {{-- 1-to-1 lessons this teacher has on those days: they go to the make-up list once approved. --}}
+                  @php $hit = \App\Models\MakeupLesson::lessonsDuring($a->user_id, $a->start_date, $a->end_date); @endphp
+                  @if ($hit)
+                    <details class="mt-1">
+                      <summary class="text-xs text-warning">{{ trans_choice(':count 1-to-1 lesson affected|:count 1-to-1 lessons affected', count($hit)) }}</summary>
+                      <ul class="text-xs ps-3 mb-0" style="white-space:normal">
+                        @foreach ($hit as $l)
+                          <li>{{ $l['date']->format('D d M') }} {{ $l['class']->timeRange() }} · {{ $l['class']->subject }} · {{ $l['class']->student?->name }}</li>
+                        @endforeach
+                      </ul>
+                      <span class="text-xs text-secondary">{{ $a->status === 'approved' ? __('These are in the make-up list.') : __('Once approved, these go to the make-up list.') }}</span>
+                    </details>
+                  @else
+                    <br><span class="text-xs text-secondary">{{ __('No 1-to-1 lessons on these days.') }}</span>
+                  @endif
+                @endif
+              </td>
               <td class="text-sm text-center">{{ rtrim(rtrim((string) $a->days, '0'), '.') }}</td>
               <td class="text-sm text-center" title="{{ __('Days left this year before this application') }}">
                 {{ rtrim(rtrim(number_format($a->user->leaveBalance($a->type, $a->start_date->year), 1), '0'), '.') }} / {{ (int) $a->user->leaveEntitlement($a->type) }}

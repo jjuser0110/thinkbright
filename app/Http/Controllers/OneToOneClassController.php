@@ -30,7 +30,7 @@ class OneToOneClassController extends Controller
             'teacher' => $t,
             'classes' => $running->where('teacher_id', $t->id)->count(),
             'students' => $running->where('teacher_id', $t->id)->pluck('student_id')->unique()->count(),
-        ])->filter(fn ($l) => $l->classes > 0 || $l->teacher->max_one_to_one !== null)->sortByDesc('classes')->values();
+        ])->filter(fn ($l) => $l->classes > 0)->sortByDesc('classes')->values();
 
         return view('one_to_one.index', [
             'load' => $load,
@@ -39,6 +39,90 @@ class OneToOneClassController extends Controller
             'teacherId' => $teacherId,
             'status' => $status,
         ]);
+    }
+
+    /**
+     * JSON for the "pick on calendar" grid: times already taken by the teacher (any student) and by the student
+     * (any teacher). Weekly mode lists the classes running on or after `from`; with `week=1` it lists the real
+     * lessons of the 7 days from `from` (Monday): classes, scheduled make-ups and the teacher's leave, each with its date.
+     */
+    public function busy(Request $request)
+    {
+        $data = $request->validate([
+            'teacher_id' => ['nullable', 'integer'],
+            'student_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'],
+            'except' => ['nullable', 'integer'],
+            'except_makeup' => ['nullable', 'integer'],
+            'week' => ['nullable', 'boolean'],
+            'all' => ['nullable', 'boolean'],
+        ]);
+        $teacher = (int) ($data['teacher_id'] ?? 0);
+        $student = (int) ($data['student_id'] ?? 0);
+        $from = \Carbon\Carbon::parse($data['from'] ?? today())->startOfDay();
+        $mine = fn ($teacherId) => (int) $teacherId === $teacher ? 'teacher' : 'student';
+        $row = fn ($day, $start, $end, $who, $label, $date = null) => array_filter([
+            'day' => (int) $day, 'start' => substr($start, 0, 5), 'end' => substr($end, 0, 5), 'who' => $who, 'label' => $label, 'date' => $date,
+        ], fn ($v) => $v !== null);
+
+        $classes = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
+            ->when($data['except'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
+            ->where(fn ($q) => $q->where('teacher_id', $teacher)->orWhere('student_id', $student))
+            ->get();
+        $label = fn (OneToOneClass $c) => $c->subject.' · '.($mine($c->teacher_id) === 'teacher' ? $c->student?->name : $c->teacher?->name);
+
+        // No teacher chosen yet: every teacher's weekly classes (to count who is free), the student's own in yellow.
+        $all = (bool) ($data['all'] ?? false);
+        if ($all && ! ($data['week'] ?? false)) {
+            $rows = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
+                ->when($data['except'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))->get();
+
+            return response()->json($rows->map(fn ($c) => $row($c->day, $c->start_time, $c->end_time,
+                (int) $c->student_id === $student ? 'student' : 'teacher', $c->subject.' · '.$c->teacher?->name) + ['teacher_id' => (int) $c->teacher_id])->values());
+        }
+
+        if (! ($data['week'] ?? false)) {
+            return response()->json($classes->map(fn ($c) => $row($c->day, $c->start_time, $c->end_time, $mine($c->teacher_id), $label($c)))->values());
+        }
+
+        // Week of real dates. With all=1 (no teacher chosen) every teacher is listed, each row tagged with teacher_id.
+        if ($all) {
+            $classes = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))->get();
+            $mine = fn ($teacherId, $studentId = null) => (int) $studentId === $student ? 'student' : 'teacher';
+            $label = fn (OneToOneClass $c) => $c->subject.' · '.$c->teacher?->name;
+        }
+        $out = [];
+        for ($i = 0; $i < 7; $i++) {
+            $date = $from->copy()->addDays($i);
+            foreach ($classes as $c) {
+                if ((int) $c->day === $date->dayOfWeekIso && $c->start_date && $c->start_date->lte($date) && (! $c->end_date || $c->end_date->gte($date))) {
+                    $out[] = $row($c->day, $c->start_time, $c->end_time, $mine($c->teacher_id, $c->student_id), $label($c), $date->toDateString()) + ['teacher_id' => (int) $c->teacher_id];
+                }
+            }
+        }
+        $makeups = \App\Models\MakeupLesson::with(['student', 'teacher', 'oneToOneClass'])->where('status', 'scheduled')
+            ->when($data['except_makeup'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))
+            ->whereBetween('makeup_date', [$from->toDateString(), $from->copy()->addDays(6)->toDateString()])
+            ->when(! $all, fn ($q) => $q->where(fn ($q) => $q->where('teacher_id', $teacher)->orWhere('student_id', $student)))->get();
+        foreach ($makeups as $m) {
+            $who = $mine($m->teacher_id, $m->student_id);
+            $out[] = $row($m->makeup_date->dayOfWeekIso, $m->start_time, $m->end_time, $who,
+                __('Make-up').' '.$m->oneToOneClass?->subject.' · '.($who === 'teacher' && ! $all ? $m->student?->name : $m->teacher?->name), $m->makeup_date->toDateString()) + ['teacher_id' => (int) $m->teacher_id];
+        }
+        $leaves = \App\Models\LeaveApplication::when(! $all, fn ($q) => $q->where('user_id', $teacher))->where('status', 'approved')
+            ->whereDate('start_date', '<=', $from->copy()->addDays(6))->whereDate('end_date', '>=', $from)->get();
+        foreach ($leaves as $l) {
+            for ($d = $from->copy(); $d->lte($from->copy()->addDays(6)); $d->addDay()) {
+                if ($d->betweenIncluded($l->start_date, $l->end_date)) {
+                    $out[] = $row($d->dayOfWeekIso, '00:00', '23:59', $all ? 'teacher' : 'leave', __('On leave'), $d->toDateString()) + ['teacher_id' => (int) $l->user_id];
+                }
+            }
+        }
+
+        return response()->json($out);
     }
 
     public function create(Request $request)
@@ -90,7 +174,9 @@ class OneToOneClassController extends Controller
             $one_to_one->teacher->notify(new OneToOneAssigned($one_to_one, updated: ! $teacherChanged));
         }
 
-        return redirect()->route('one_to_one.index')->with('success', __('1-to-1 class saved.'));
+        $back = (string) $request->input('back');
+
+        return redirect(str_starts_with($back, url('/')) ? $back : route('one_to_one.index'))->with('success', __('1-to-1 class saved.'));
     }
 
     public function destroy(OneToOneClass $one_to_one)
@@ -113,17 +199,6 @@ class OneToOneClassController extends Controller
         foreach (ClassClash::forTeacher($teacher?->id, ...$args) as $line) {
             $lines[] = $teacher->name.': '.$line;
         }
-        // The teacher's weekly limit of 1-to-1 classes (set on the teacher's profile).
-        if ($teacher && $teacher->max_one_to_one !== null) {
-            $have = OneToOneClass::allBranches()->where('teacher_id', $teacher->id)->currentlyActive()
-                ->when($class?->exists, fn ($q) => $q->whereKeyNot($class->id))->count();
-            $adding = count($days ?? [1]);
-            if ($have + $adding > $teacher->max_one_to_one) {
-                $lines[] = __(':name: already has :have 1-to-1 class(es) a week, the most is :max. This makes :total.', [
-                    'name' => $teacher->name, 'have' => $have, 'max' => $teacher->max_one_to_one, 'total' => $have + $adding,
-                ]);
-            }
-        }
         $student = Student::allBranches()->find($data['student_id']);
         foreach (ClassClash::forStudent($student?->id, ...$args) as $line) {
             $lines[] = $student->name.': '.$line;
@@ -134,7 +209,7 @@ class OneToOneClassController extends Controller
 
     private function teachers()
     {
-        return User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name', 'max_one_to_one']);
+        return User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
     }
 
     private function formData(OneToOneClass $class): array

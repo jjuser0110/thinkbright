@@ -43,7 +43,7 @@ class OneToOneDeductionTest extends TestCase
     {
         $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
         $this->get(route('makeup.edit', $this->missed))->assertOk()->assertSee('Absent in Mar 2027');
-        $this->get(route('fee_setting.edit'))->assertOk()->assertSee('Handling teacher commission');
+        $this->get(route('user.index'))->assertOk()->assertSee('Handling teacher commission');
 
         $this->put(route('makeup.update', $this->missed), ['plan' => 'none'])->assertRedirect();
         $m = $this->missed->fresh();

@@ -1,6 +1,6 @@
 {{--
-  Teacher's recent lessons with attendance. One tap marks a 1-to-1 lesson; "More" opens the full
-  page (late notes, on leave, cancelled). Make-up / cover lessons the teacher taught are listed too.
+  Teacher's recent lessons with attendance. One tap marks (or changes) a 1-to-1 lesson; "Note"
+  opens the full page. Make-up / cover lessons the teacher taught are listed too.
   Expects $recent from ClassSessions::recentFor() and, optionally, $recentMakeups.
 --}}
 @php
@@ -35,15 +35,8 @@
             <span class="text-xs text-secondary">{{ $s['class']->timeRange() }}</span><br>
             {{ \App\Support\ClassSessions::title($s['class']) }}
           </div>
-          @if (! $mark && $s['class']->student_id)
-            <form method="POST" action="{{ route('attendance.save', [\App\Support\ClassSessions::typeOf($s['class']), $s['class']->id, $d->format('Y-m-d')]) }}" class="d-flex gap-1 align-items-center">
-              @csrf
-              <input type="hidden" name="back" value="{{ $back }}">
-              @foreach (['present', 'late', 'absent'] as $st)
-                <button type="submit" name="status[{{ $s['class']->student_id }}]" value="{{ $st }}" class="btn btn-sm bg-gradient-{{ $colors[$st] }} mb-0 py-1 px-2">{{ __($statuses[$st]) }}</button>
-              @endforeach
-              <a href="{{ $url }}" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" title="{{ __('On leave, cancelled, or a note') }}">{{ __('More') }}</a>
-            </form>
+          @if ($s['class']->student_id)
+            @include('attendance._quick', ['class' => $s['class'], 'date' => $d, 'mark' => $mark, 'back' => $back])
           @elseif ($mark)
             <a href="{{ $url }}" title="{{ __('Change') }}"><span class="badge bg-gradient-{{ $colors[$mark->status] ?? 'secondary' }}">{{ __($statuses[$mark->status] ?? $mark->status) }}</span></a>
           @endif
@@ -58,11 +51,11 @@
           @if ($m->status === 'scheduled')
             <form method="POST" action="{{ route('makeup.attend', $m->id) }}" class="d-flex gap-1">
               @csrf
-              <button type="submit" name="attendance" value="present" class="btn btn-sm bg-gradient-success mb-0 py-1 px-2">{{ __('Present') }}</button>
+              <button type="submit" name="attendance" value="present" class="btn btn-sm bg-gradient-success mb-0 py-1 px-2">{{ __('Attended') }}</button>
               <button type="submit" name="attendance" value="absent" class="btn btn-sm bg-gradient-danger mb-0 py-1 px-2">{{ __('Absent') }}</button>
             </form>
           @else
-            <span class="badge bg-gradient-{{ $m->attendance === 'present' ? 'success' : 'danger' }}">{{ $m->attendance === 'present' ? __('Present') : __('Absent') }}</span>
+            <span class="badge bg-gradient-{{ $m->attendance === 'present' ? 'success' : 'danger' }}">{{ $m->attendance === 'present' ? __('Attended') : __('Absent') }}</span>
           @endif
         @endif
       </div>

@@ -16,7 +16,7 @@
         </p>
       </div>
       @if ($students->count() > 1)
-        <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone present') }}</button>
+        <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone attended') }}</button>
       @endif
     </div>
     <div class="card-body table-responsive">

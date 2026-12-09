@@ -31,6 +31,10 @@
           </div>
 
           <div class="row g-3" id="when" @if ($plan !== 'makeup') style="display:none" @endif>
+            <div class="col-12">
+              <button type="button" class="btn btn-sm bg-gradient-info mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
+              <span class="text-xs text-secondary ms-2">{{ __('See one week: who is free, and when the student is busy. Click a time to fill the date and time.') }}</span>
+            </div>
             <div class="col-md-4">
               <label class="form-label" for="makeup_date">{{ __('Date') }}</label>
               <input type="date" class="form-control" id="makeup_date" name="makeup_date" value="{{ old('makeup_date', $lesson->plan === 'makeup' ? $lesson->makeup_date?->toDateString() : '') }}">
@@ -51,9 +55,10 @@
               <option value="">{{ __('-- Select Teacher --') }}</option>
               @php $teacherId = old('teacher_id', $lesson->teacher_id ?? ($lesson->reason === 'teacher_leave' ? null : $class->teacher_id)); @endphp
               @foreach ($teachers as $t)
-                <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif</option>
+                <option value="{{ $t->id }}" @selected($teacherId == $t->id) data-name="{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif" @isset($coverBusy[$t->id]) data-busy="{{ $coverBusy[$t->id] }}" @endisset>{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif</option>
               @endforeach
             </select>
+            <div class="form-text" id="cover-hint" @if ($plan !== 'cover') style="display:none" @endif>{{ __(':free teachers free at :time on :date. Busy ones are greyed out.', ['free' => $teachers->count() - count(array_intersect_key($coverBusy, $teachers->keyBy('id')->all())), 'time' => $class->timeRange(), 'date' => $lesson->missed_date->format('d M')]) }}</div>
           </div>
 
           <div class="mt-3">
@@ -67,6 +72,7 @@
             <input type="text" class="form-control" id="note" name="note" maxlength="255" value="{{ old('note', $lesson->note) }}">
           </div>
 
+          <div class="mt-4">@include('layouts.partials.class_clash')</div>
           <div class="mt-4 d-flex gap-2">
             <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
             <a href="{{ route('makeup.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
@@ -76,6 +82,27 @@
     </div>
   </div>
 </div>
+@php($calFrom = today()->max($lesson->missed_date)->toDateString())
+@include('one_to_one._calendar')
+@push('scripts')
+<script>
+  (function () {
+    var teacher = document.getElementById('teacher_id'), date = document.getElementById('makeup_date');
+    var st = document.getElementById('start_time'), et = document.getElementById('end_time');
+    document.querySelector('[data-pick-calendar]').addEventListener('click', function () {
+      tbCalendar.open({
+        week: true, teacherId: teacher.value, teacherName: teacher.value ? teacher.options[teacher.selectedIndex].dataset.name : '',
+        teachers: Array.prototype.filter.call(teacher.options, function (o) { return o.value; }).map(function (o) { return { id: +o.value, name: o.dataset.name }; }),
+        setTeacher: function (id) { teacher.value = id; },
+        studentId: @json($lesson->student_id), exceptMakeup: @json($lesson->id),
+        from: date.value || '{{ $calFrom }}',
+        chosen: function () { return { time: st.value, date: date.value }; },
+        pick: function (day, time, d) { date.value = d; st.value = time; et.value = tbCalendar.plus90(time); },
+      });
+    });
+  })();
+</script>
+@endpush
 @endsection
 
 @push('scripts')
@@ -84,7 +111,18 @@
     r.addEventListener('change', function () {
       document.getElementById('when').style.display = this.value === 'makeup' ? '' : 'none';
       document.getElementById('who').style.display = this.value === 'none' ? 'none' : '';
+      coverMode(this.value === 'cover');
     });
   });
+  // Cover teacher: same time as the missed lesson, so busy teachers are greyed out with the reason.
+  function coverMode(on) {
+    document.getElementById('cover-hint').style.display = on ? '' : 'none';
+    document.querySelectorAll('#teacher_id option[data-name]').forEach(function (o) {
+      var busy = on && o.dataset.busy;
+      o.disabled = !!busy;
+      o.textContent = o.dataset.name + (busy ? ' — ' + @json(__('busy')) + ': ' + o.dataset.busy : (on ? ' ✓ ' + @json(__('free')) : ''));
+    });
+  }
+  coverMode(@json($plan === 'cover'));
 </script>
 @endpush

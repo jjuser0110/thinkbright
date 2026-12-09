@@ -60,4 +60,10 @@
     </div>
   </div>
 </div>
+
+@if ($handled->isNotEmpty())
+  <div class="card mt-4">
+    @include('user._handling', ['title' => __('Teachers I handle'), 'url' => route('my_classes.index')])
+  </div>
+@endif
 @endsection

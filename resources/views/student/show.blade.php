@@ -8,9 +8,9 @@
 @endphp
 
 @section('body')
+{{-- Same order as the student form: details, parents, daycare services, 1-to-1 classes; then history. --}}
 <div class="row g-4">
-  {{-- Details --}}
-  <div class="col-lg-4">
+  <div class="col-xl-7">
     <div class="card mb-4">
       <div class="card-header pb-0 d-flex justify-content-between align-items-start">
         <div>
@@ -20,7 +20,7 @@
         </div>
         <div class="d-flex gap-1">
           <a href="{{ route('student.timetable', $student) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Weekly timetable') }}"><i class="fa-solid fa-calendar-week"></i></a>
-          <a href="{{ route('student.edit', $student) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
+          <a href="{{ route('student.edit', $student) }}#details" class="btn btn-sm btn-outline-secondary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
         </div>
       </div>
       <div class="card-body text-sm">
@@ -29,21 +29,27 @@
           <dt class="col-5">{{ __('School') }}</dt><dd class="col-7">{{ $student->school?->name ?? '-' }}</dd>
           <dt class="col-5">{{ __('Level') }} / {{ __('Class') }}</dt><dd class="col-7">{{ $student->level ?? '-' }} · {{ $student->class ?? '-' }}</dd>
           @if ($student->dob)<dt class="col-5">{{ __('Date of birth') }}</dt><dd class="col-7">{{ \Carbon\Carbon::parse($student->dob)->format('d M Y') }}</dd>@endif
+          <dt class="col-5">{{ __('Deposit') }}</dt><dd class="col-7">RM {{ $rm($student->deposit) }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {{-- Parents --}}
+    <div class="card mb-4">
+      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ __('Parents') }}</h6>
+        @if (auth()->user()->isAdmin())<a href="{{ route('student.edit', $student) }}#parents" class="btn btn-link btn-sm text-secondary p-0 mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>@endif
+      </div>
+      <div class="card-body text-sm">
+        <dl class="row mb-2">
           <dt class="col-5">{{ $student->parent_relation ?: __('Parent') }}</dt>
           <dd class="col-7">{{ $student->parent_name ?? '-' }}@if ($student->parent_contact)<br><a href="tel:{{ $student->parent_contact }}">{{ $student->parent_contact }}</a>@endif</dd>
           @if ($student->parent_name_2)
             <dt class="col-5">{{ $student->parent_relation_2 ?: __('Parent') }}</dt>
             <dd class="col-7">{{ $student->parent_name_2 }}@if ($student->parent_contact_2)<br><a href="tel:{{ $student->parent_contact_2 }}">{{ $student->parent_contact_2 }}</a>@endif</dd>
           @endif
-          <dt class="col-5">{{ __('Deposit') }}</dt><dd class="col-7">RM {{ $rm($student->deposit) }}</dd>
         </dl>
-      </div>
-    </div>
-
-    {{-- Parent login --}}
-    <div class="card mb-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parent login') }}</h6></div>
-      <div class="card-body text-sm">
+        <p class="text-xs text-uppercase text-secondary font-weight-bold mb-2">{{ __('Parent login') }}</p>
         @foreach (session('parent_logins', []) as $login)
           <div class="alert alert-info text-white text-sm mb-3">
             {{ $login['name'] }}<br>
@@ -82,8 +88,14 @@
       </div>
     </div>
 
+  </div>
+  <div class="col-xl-5">
+    {{-- Daycare services --}}
     <div class="card mb-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Monthly fees now') }}</h6></div>
+      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">{{ __('Daycare services') }} &amp; {{ __('monthly fees') }}</h6>
+        @if (auth()->user()->isAdmin())<a href="{{ route('student.edit', $student) }}#services" class="btn btn-link btn-sm text-secondary p-0 mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>@endif
+      </div>
       <div class="card-body text-sm">
         @php
           $lines = [
@@ -115,14 +127,15 @@
       </div>
     @endif
   </div>
-
-  <div class="col-lg-8">
+</div>
+<div class="row g-4">
+  <div class="col-12">
     {{-- Classes --}}
-    <div class="card mb-4">
+    <div class="card mb-4" id="one-to-one-card">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Classes') }}</h6>
-        @if (in_array(auth()->user()->role, ['admin', 'superadmin'], true) && \Illuminate\Support\Facades\Route::has('one_to_one.create'))
-          <a href="{{ route('one_to_one.create', ['student_id' => $student->id]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Enrol in 1-to-1 class') }}</a>
+        <h6 class="mb-0">{{ __('1-to-1 classes') }}</h6>
+        @if (auth()->user()->isAdmin())
+          <a href="{{ route('student.edit', $student) }}#one-to-one" class="btn btn-sm btn-outline-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Add / change classes') }}</a>
         @endif
       </div>
       <div class="card-body table-responsive">
@@ -134,7 +147,7 @@
             @foreach ($oneToOne as $c)
               @php $ended = ! $c->is_active || ($c->end_date && $c->end_date->lt(today())); @endphp
               <tr @class(['text-secondary' => $ended])>
-                <td class="text-sm"><i class="fa-solid fa-user text-xs me-1"></i>{{ __('1-to-1') }} {{ $c->subject }}</td>
+                <td class="text-sm"><i class="fa-solid fa-user text-xs me-1"></i>@if (auth()->user()->isAdmin())<a href="{{ route('one_to_one.edit', $c) }}">{{ __('1-to-1') }} {{ $c->subject }}</a>@else{{ __('1-to-1') }} {{ $c->subject }}@endif</td>
                 <td class="text-sm">{{ $c->dayName() }}<br><span class="text-xs">{{ $c->timeRange() }}</span></td>
                 <td class="text-sm">{{ $c->teacher?->name ?? '-' }}</td>
                 <td class="text-sm text-end">{{ $rm($c->monthly_fee) }}</td>

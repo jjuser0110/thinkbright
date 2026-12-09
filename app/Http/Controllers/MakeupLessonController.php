@@ -32,6 +32,8 @@ class MakeupLessonController extends Controller
         return view('makeup.edit', [
             'lesson' => $makeup->load(['oneToOneClass.teacher', 'student']),
             'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            // Cover teacher works at the missed lesson's time: who is already taken then, and why.
+            'coverBusy' => \App\Support\TeacherBusy::at($makeup->missed_date, $makeup->oneToOneClass->start_time, $makeup->oneToOneClass->end_time, $makeup->id, $makeup->one_to_one_class_id),
         ]);
     }
 
@@ -63,13 +65,25 @@ class MakeupLessonController extends Controller
                 'apply_month' => \Carbon\Carbon::parse($data['makeup_date'])->format('Y-m')]);
         }
 
+        if ($data['plan'] !== 'none' && $data['teacher_id']) {
+            // Cover: only the cover teacher's day changes. Replacement: the teacher's and the student's.
+            $teacher = \App\Models\User::allBranches()->find($data['teacher_id']);
+            $lines = array_map(fn ($l) => $teacher->name.': '.$l, \App\Support\ClassClash::onDate($teacher->id, null,
+                $data['makeup_date'], $data['start_time'], $data['end_time'], $class->id, $makeup->id));
+            if ($data['plan'] === 'makeup') {
+                $lines = array_merge($lines, array_map(fn ($l) => $makeup->student?->name.': '.$l, \App\Support\ClassClash::onDate(null, $makeup->student_id,
+                    $data['makeup_date'], $data['start_time'], $data['end_time'], null, $makeup->id)));
+            }
+            \App\Support\ClassClash::stopUnlessConfirmed($request, $lines);
+        }
+
         $makeup->update($data);
 
         return redirect()->route('makeup.index', ['status' => $makeup->status])->with('success', __('Make-up saved.'));
     }
 
     /**
-     * The teacher marks the make-up: Present makes it Done; Absent puts it back in Waiting
+     * The teacher marks the make-up: Attended makes it Done; Absent puts it back in Waiting
      * so the admin can arrange it again (or cancel it).
      */
     public function attend(Request $request, int $makeup)

@@ -33,7 +33,7 @@
       </span>
     </div>
     <div class="card-body">
-      @include('timetable_publish._rows', ['rows' => $w['rows']])
+      @include('timetable_publish._rows', ['rows' => $w['rows'], 'showClashes' => true])
     </div>
   </div>
 @endforeach

@@ -20,7 +20,7 @@
 <div class="card">
   <div class="card-header pb-0">
     <h6 class="mb-0">{{ __('Daycare Attendance') }} · {{ __($month->format('F')) }} {{ $month->format('Y') }}</h6>
-    <p class="text-sm text-secondary mb-0">{{ __('✓ present, ✗ absent, L on leave. "Days" is what the bill uses. Click a day to change it.') }}</p>
+    <p class="text-sm text-secondary mb-0">{{ __('✓ attended, ✗ absent, L on leave. "Days" is what the bill uses. Click a day to change it.') }}</p>
   </div>
   <div class="card-body table-responsive">
     <table class="table table-bordered tb-month mb-0">

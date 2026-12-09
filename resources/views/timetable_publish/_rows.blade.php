@@ -1,5 +1,8 @@
 {{-- Dated 1-to-1 lessons of one week. Expects $rows (WeekTimetable rows) and optional $showTeacher. --}}
-@php $byDay = collect($rows)->groupBy('date'); @endphp
+@php
+  $byDay = collect($rows)->groupBy('date');
+  $clashes = ($showClashes ?? false) ? \App\Support\WeekTimetable::clashes($rows) : [];
+@endphp
 @if ($byDay->isEmpty())
   <p class="text-sm text-secondary mb-0">{{ __('No classes this week.') }}</p>
 @else
@@ -17,6 +20,7 @@
                 @if ($r['kind'] === 'cover')<span class="badge bg-gradient-info">{{ __('Cover teacher') }}</span>
                 @elseif ($r['kind'] === 'makeup')<span class="badge bg-gradient-primary">{{ __('Make-up') }}</span>
                 @elseif ($r['kind'] === 'leave')<span class="badge bg-gradient-secondary">{{ __('On leave') }}</span>@endif
+                @if (isset($clashes[\App\Support\WeekTimetable::key($r)]))<span class="badge bg-gradient-warning">{{ __('Time clash') }}</span>@endif
               </td>
             </tr>
           @endforeach

@@ -7,19 +7,14 @@
 <div class="card mb-3">
   <div class="card-header pb-0">
     <h6 class="mb-0">{{ __('Teachers: 1-to-1 classes a week') }}</h6>
-    <p class="text-xs text-secondary mb-0">{{ __('Set the most classes a week for a teacher in Teachers → Edit.') }}</p>
   </div>
   <div class="card-body pt-3">
     <div class="d-flex flex-wrap gap-2">
       @foreach ($load as $l)
-        @php
-          $max = $l->teacher->max_one_to_one;
-          $state = $max === null ? 'secondary' : ($l->classes > $max ? 'danger' : ($l->classes == $max ? 'warning' : 'success'));
-        @endphp
         <a href="{{ route('one_to_one.index', ['teacher_id' => $l->teacher->id]) }}" class="border rounded-3 px-3 py-2 text-decoration-none" style="min-width:11rem">
           <div class="text-sm font-weight-bold text-dark">{{ $l->teacher->name }}</div>
           <div class="text-xs">
-            <span class="text-{{ $state }} font-weight-bold">{{ $l->classes }}{{ $max !== null ? ' / '.$max : '' }}</span> {{ __('class(es)') }}
+            <span class="font-weight-bold">{{ $l->classes }}</span> {{ __('class(es)') }}
             · {{ trans_choice(':count student|:count students', $l->students, ['count' => $l->students]) }}
           </div>
         </a>
@@ -65,7 +60,7 @@
       <tbody>
         @foreach ($classes as $c)
           <tr>
-            <td>{{ $c->student?->displayName() }}</td>
+            <td>@if ($c->student)<a href="{{ route('student.show', $c->student_id) }}">{{ $c->student->displayName() }}</a>@endif</td>
             <td>{{ $c->teacher?->name }}</td>
             <td>{{ $c->subject }}</td>
             <td data-order="{{ $c->day }}{{ $c->start_time }}">{{ $c->dayName() }} {{ $c->timeRange() }}</td>

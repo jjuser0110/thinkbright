@@ -47,6 +47,45 @@ class ClassClash
     }
 
     /**
+     * Lessons on one date that overlap the given time: weekly 1-to-1 classes running that day,
+     * the teacher's daycare duty, and other scheduled make-up / cover lessons that day.
+     *
+     * @return string[]  one line per clash
+     */
+    public static function onDate(?int $teacherId, ?int $studentId, string $date, string $start, string $end, ?int $ignoreClassId = null, ?int $ignoreMakeupId = null): array
+    {
+        $day = \Carbon\Carbon::parse($date);
+        $start = substr($start, 0, 5);
+        $end = substr($end, 0, 5);
+        $overlaps = fn ($s, $e) => substr($s, 0, 5) < $end && $start < substr($e, 0, 5);
+        $lines = [];
+
+        foreach (['teacher_id' => $teacherId, 'student_id' => $studentId] as $column => $id) {
+            if (! $id) {
+                continue;
+            }
+            $weekly = OneToOneClass::allBranches()->with('student')->where($column, $id)->currentlyActive($day)
+                ->where('day', $day->dayOfWeekIso)->when($ignoreClassId, fn ($q) => $q->whereKeyNot($ignoreClassId))->get();
+            foreach ($weekly->filter(fn ($c) => $overlaps($c->start_time, $c->end_time)) as $c) {
+                $lines[] = __('1-to-1 :subject with :student (:when)', ['subject' => $c->subject, 'student' => $c->student?->name, 'when' => $day->format('D d M').' '.$c->timeRange()]);
+            }
+            $makeups = \App\Models\MakeupLesson::with(['oneToOneClass', 'student'])->where('status', 'scheduled')->whereDate('makeup_date', $day)
+                ->where($column, $id)->when($ignoreMakeupId, fn ($q) => $q->whereKeyNot($ignoreMakeupId))->get();
+            foreach ($makeups->filter(fn ($m) => $m->start_time && $overlaps($m->start_time, $m->end_time)) as $m) {
+                $lines[] = __('Make-up :subject with :student (:when)', ['subject' => $m->oneToOneClass?->subject, 'student' => $m->student?->name, 'when' => $day->format('D d M').' '.$m->timeRange()]);
+            }
+            if ($column === 'teacher_id') {
+                $daycare = DaycareTimetable::allBranches()->where('teacher_id', $id)->where('day', $day->dayOfWeekIso)->get();
+                foreach ($daycare->filter(fn ($d) => $overlaps($d->start_time, $d->end_time)) as $d) {
+                    $lines[] = __('Daycare: :activity (:when)', ['activity' => $d->activity, 'when' => $day->format('D d M').' '.$d->timeRange()]);
+                }
+            }
+        }
+
+        return array_values(array_unique($lines));
+    }
+
+    /**
      * Stop the save with the clashes listed, unless the admin ticked "Save anyway".
      * The messages go to the "clash" error bag (see the class_clash partial).
      */

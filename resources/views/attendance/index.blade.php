@@ -58,23 +58,12 @@
           </thead>
           <tbody>
             @foreach ($rows as $r)
-              @php $url = route('attendance.take', [\App\Support\ClassSessions::typeOf($r['class']), $r['class']->id, $r['date']->format('Y-m-d')]).'?back='.urlencode(request()->fullUrl()); @endphp
               <tr>
                 <td class="text-sm text-nowrap" data-order="{{ $r['date']->format('Y-m-d') }}{{ $r['class']->start_time }}">{{ $r['date']->format('d M') }} <span class="text-xs text-secondary">{{ __($r['date']->format('D')) }}</span><br><span class="text-xs text-secondary">{{ $r['class']->timeRange() }}</span></td>
                 <td class="text-sm">{{ \App\Support\ClassSessions::title($r['class']) }}</td>
                 <td class="text-sm">{{ $r['class']->teacher?->name ?? '-' }}</td>
-                <td class="text-sm text-nowrap">
-                  @if ($r['marked']->isEmpty())
-                    <a href="{{ $url }}" class="btn btn-sm btn-outline-warning mb-0">{{ __('Not marked') }}</a>
-                  @else
-                    <a href="{{ $url }}" class="text-body">
-                      @foreach (\App\Models\ClassAttendance::STATUSES as $value => $label)
-                        @if ($r['counts'][$value] ?? 0)
-                          <span class="badge bg-gradient-{{ $statusColor[$value] }} me-1" title="{{ __($label) }}">{{ __($label) }} {{ $r['counts'][$value] }}</span>
-                        @endif
-                      @endforeach
-                    </a>
-                  @endif
+                <td class="text-sm" data-order="{{ $r['marked']->isEmpty() ? 0 : 1 }}">
+                  @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $r['marked']->first(), 'back' => request()->fullUrl()])
                 </td>
               </tr>
             @endforeach
@@ -92,7 +81,7 @@
           <thead>
             <tr>
               <th>{{ __('Student') }}</th>
-              <th class="text-center" title="{{ __('Present') }} / {{ __('Late') }}">{{ __('Came') }}</th>
+              <th class="text-center">{{ __('Attended') }}</th>
               <th class="text-center">{{ __('Absent') }}</th>
               <th class="text-center">{{ __('On leave') }}</th>
               <th class="text-end">{{ __('Rate') }}</th>
@@ -103,7 +92,7 @@
               @php $came = ($s['counts']['present'] ?? 0) + ($s['counts']['late'] ?? 0); @endphp
               <tr>
                 <td class="text-sm">@if ($s['student'])<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@endif</td>
-                <td class="text-sm text-center">{{ $came }}@if ($s['counts']['late'] ?? 0)<span class="text-xs text-secondary"> ({{ __(':count late', ['count' => $s['counts']['late']]) }})</span>@endif</td>
+                <td class="text-sm text-center">{{ $came }}</td>
                 <td class="text-sm text-center {{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ $s['counts']['absent'] ?? 0 }}</td>
                 <td class="text-sm text-center">{{ $s['counts']['leave'] ?? 0 }}</td>
                 <td class="text-sm text-end font-weight-bold {{ $s['rate'] !== null && $s['rate'] < 80 ? 'text-danger' : 'text-success' }}" data-order="{{ $s['rate'] ?? -1 }}">{{ $s['rate'] !== null ? $s['rate'].'%' : '-' }}</td>
@@ -111,7 +100,7 @@
             @endforeach
           </tbody>
         </table>
-        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Rate = (present + late) ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
+        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
       </div>
     </div>
   </div>

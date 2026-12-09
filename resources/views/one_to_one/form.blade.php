@@ -5,6 +5,7 @@
 @section('body')
 <form method="POST" action="{{ $class->exists ? route('one_to_one.update', $class) : route('one_to_one.store') }}">
   @csrf
+  @if (request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
   @if ($class->exists) @method('PUT') @endif
   <div class="row g-4">
     <div class="col-lg-7">
@@ -64,6 +65,10 @@
               </div>
             </div>
             @endif
+            <div class="col-12" data-pick-wrap>
+              <button type="button" class="btn btn-sm bg-gradient-info mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
+              <span class="text-xs text-secondary ms-2">{{ __('See when the teacher and the student are free, then click a time.') }}</span>
+            </div>
             <div class="col-md-4">
               <label class="form-label" for="start_time">{{ __('Start') }} *</label>
               <input type="time" class="form-control" id="start_time" name="start_time" value="{{ old('start_time', substr((string) $class->start_time, 0, 5)) }}" required>
@@ -127,10 +132,41 @@
   <div class="mt-4">@include('layouts.partials.class_clash')</div>
   <div class="d-flex gap-2 mt-2">
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-    <a href="{{ route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+    <a href="{{ request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
   </div>
 </form>
 
+@include('one_to_one._calendar')
+@push('scripts')
+<script>
+  (function () {
+    var teacher = document.getElementById('teacher_id'), student = document.getElementById('student_id'), wrap = document.querySelector('[data-pick-wrap]');
+    var st = document.getElementById('start_time'), et = document.getElementById('end_time'), daySelect = document.getElementById('day');
+    var ticks = function () { return document.querySelectorAll('[data-day]'); };
+    document.querySelector('[data-pick-calendar]').addEventListener('click', function () {
+      tbCalendar.open({
+        teacherId: teacher.value, teacherName: teacher.value ? teacher.options[teacher.selectedIndex].text : '', studentId: student.value,
+        teachers: Array.prototype.filter.call(teacher.options, function (o) { return o.value; }).map(function (o) { return { id: +o.value, name: o.text }; }),
+        setTeacher: function (id) { teacher.value = id; if (window.jQuery) jQuery(teacher).trigger('change'); },
+        from: document.getElementById('start_date').value, except: @json($class->id),
+        chosen: function () {
+          var days = daySelect ? [+daySelect.value] : Array.prototype.filter.call(ticks(), function (c) { return c.checked; }).map(function (c) { return +c.value; });
+          return { time: st.value, days: days };
+        },
+        pick: function (day, time) {
+          if (daySelect) { daySelect.value = day; }
+          else {
+            if (st.value !== time) ticks().forEach(function (c) { c.checked = false; });
+            var box = document.querySelector('[data-day][value="' + day + '"]');
+            if (box) { box.checked = st.value !== time ? true : !box.checked; box.dispatchEvent(new Event('change')); }
+          }
+          st.value = time; et.value = tbCalendar.plus90(time);
+        },
+      });
+    });
+  })();
+</script>
+@endpush
 @push('scripts')
 <script>
   (function () {

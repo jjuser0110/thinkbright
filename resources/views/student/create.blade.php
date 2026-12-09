@@ -8,7 +8,7 @@
   @csrf
   <div class="row g-4">
     <div class="col-xl-7">
-      <div class="card mb-4">
+      <div class="card mb-4" id="details">
         <div class="card-header pb-0"><h6 class="mb-0">{{ __('Student details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
@@ -61,7 +61,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="parents">
         <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parents') }}</h6></div>
         <div class="card-body">
           @foreach (['' => __('Parent 1'), '_2' => __('Parent 2')] as $sfx => $title)
@@ -86,7 +86,7 @@
     </div>
 
     <div class="col-xl-5">
-      <div class="card">
+      <div class="card" id="services">
         <div class="card-header pb-0">
           <h6 class="mb-0">{{ __('Daycare services') }}</h6>
           <p class="text-sm text-secondary mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
@@ -126,6 +126,9 @@
     </div>
   </div>
 
+  @include('student._one_to_one')
+
+  <div class="mt-4">@include('layouts.partials.class_clash')</div>
   <div class="d-flex gap-2 mt-4">
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
     <a href="{{ route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>

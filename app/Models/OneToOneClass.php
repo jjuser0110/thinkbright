@@ -10,6 +10,18 @@ use Illuminate\Support\Collection;
 class OneToOneClass extends Model
 {
     use Concerns\BelongsToBranch;
+
+    protected static function booted(): void
+    {
+        // The student's unpaid bills (this month and later) follow their classes.
+        $refresh = function (OneToOneClass $class) {
+            if ($student = Student::allBranches()->find($class->student_id)) {
+                \App\Support\BillRefresh::student($student);
+            }
+        };
+        static::saved($refresh);
+        static::deleted($refresh);
+    }
     /** ISO weekday number => English name. */
     /** Malaysian primary school (KSSR) subjects: short name used on bills => full name. */
     public const SUBJECTS = [

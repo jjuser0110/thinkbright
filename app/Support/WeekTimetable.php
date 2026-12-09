@@ -54,6 +54,28 @@ class WeekTimetable
         return $rows->sortBy(fn ($r) => $r['date'].' '.$r['start'])->values();
     }
 
+    /** Keys (see key()) of lessons that overlap another lesson of the same teacher or student that day. */
+    public static function clashes($rows): array
+    {
+        $rows = collect($rows)->reject(fn ($r) => $r['kind'] === 'leave')->values();
+        $keys = [];
+        foreach ($rows as $i => $a) {
+            foreach ($rows->slice($i + 1) as $b) {
+                $same = ($a['teacher_id'] && $a['teacher_id'] === $b['teacher_id']) || $a['student_id'] === $b['student_id'];
+                if ($a['date'] === $b['date'] && $same && $a['start'] < $b['end'] && $b['start'] < $a['end']) {
+                    $keys[self::key($a)] = $keys[self::key($b)] = true;
+                }
+            }
+        }
+
+        return $keys;
+    }
+
+    public static function key(array $row): string
+    {
+        return $row['class_id'].':'.$row['date'].':'.$row['start'];
+    }
+
     private static function row(OneToOneClass $class, string $date, string $start, string $end, $teacher, string $kind): array
     {
         return ['date' => $date, 'start' => $start, 'end' => $end, 'class_id' => $class->id, 'subject' => $class->subject,

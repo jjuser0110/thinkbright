@@ -11,10 +11,10 @@ class ClassAttendance extends Model
     use Concerns\BelongsToBranch;
 
     /**
-     * Status => English label. Present and late count as attended. "Cancelled" means the
-     * lesson did not happen (not charged, and not counted in the attendance rate).
+     * Status => English label. "Cancelled" means the lesson did not happen (not charged, and
+     * not counted in the attendance rate). Old "late" marks (no longer offered) count as attended.
      */
-    public const STATUSES = ['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'leave' => 'On leave', 'cancelled' => 'Cancelled'];
+    public const STATUSES = ['present' => 'Attended', 'absent' => 'Absent', 'leave' => 'On leave', 'cancelled' => 'Cancelled'];
 
     /** Badge / button colour of each status. */
     public const COLORS = ['present' => 'success', 'late' => 'info', 'absent' => 'danger', 'leave' => 'secondary', 'cancelled' => 'warning'];

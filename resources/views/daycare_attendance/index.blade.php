@@ -21,13 +21,13 @@
   <div class="card">
     <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
       <div class="text-sm">
-        <span class="badge bg-gradient-success me-1">{{ __('Present') }} <span data-count="present">{{ $counts['present'] ?? 0 }}</span></span>
+        <span class="badge bg-gradient-success me-1">{{ __('Attended') }} <span data-count="present">{{ $counts['present'] ?? 0 }}</span></span>
         <span class="badge bg-gradient-danger me-1">{{ __('Absent') }} <span data-count="absent">{{ $counts['absent'] ?? 0 }}</span></span>
         <span class="badge bg-gradient-secondary me-1">{{ __('On leave') }} <span data-count="leave">{{ $counts['leave'] ?? 0 }}</span></span>
         <span class="text-secondary">{{ __(':count students', ['count' => $students->count()]) }}</span>
       </div>
       @if ($students->isNotEmpty())
-        <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone else present') }}</button>
+        <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone else attended') }}</button>
       @endif
     </div>
     <div class="card-body table-responsive">
@@ -49,7 +49,7 @@
               <td>
                 <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Status') }}">
                   @foreach (\App\Models\DaycareAttendance::STATUSES as $value => $label)
-                    @php $color = ['present' => 'success', 'absent' => 'danger', 'leave' => 'secondary'][$value]; @endphp
+                    @php $color = \App\Models\ClassAttendance::COLORS[$value]; @endphp
                     <input type="radio" class="btn-check" name="status[{{ $s->id }}]" id="d{{ $s->id }}{{ $value }}" value="{{ $value }}" @checked($current === $value)>
                     <label class="btn btn-outline-{{ $color }} mb-0" for="d{{ $s->id }}{{ $value }}">{{ __($label) }}</label>
                   @endforeach

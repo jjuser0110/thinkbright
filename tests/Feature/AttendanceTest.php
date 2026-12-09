@@ -77,9 +77,11 @@ class AttendanceTest extends TestCase
         $this->assertSame($this->teacher->id, $row->marked_by);
 
         // Saving again changes the row instead of adding one; an empty status removes it.
-        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'late']]);
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'cancelled']]);
         $this->assertSame(1, ClassAttendance::count());
-        $this->assertSame('late', ClassAttendance::value('status'));
+        $this->assertSame('cancelled', ClassAttendance::value('status'));
+        // Late is no longer a choice.
+        $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'late']])->assertSessionHasErrors('status.'.$this->ali->id);
         $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => '']]);
         $this->assertSame(0, ClassAttendance::count());
     }
@@ -135,6 +137,22 @@ class AttendanceTest extends TestCase
 
     public function test_teacher_sees_classes_to_mark(): void
     {
-        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('name="status['.$this->ali->id.']" value="present"', false)->assertSee('More');
+        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('name="status['.$this->ali->id.']" value="present"', false)
+            ->assertSee('Attended')->assertSee('On leave')->assertSee('Cancelled')->assertDontSee('>Late<', false);
+    }
+
+    public function test_admin_marks_from_the_list_with_one_tap_and_comes_back(): void
+    {
+        $admin = $this->user('admin', $this->kepong);
+        $list = route('attendance.index', ['month' => \Carbon\Carbon::parse($this->lastMonday)->format('Y-m')]);
+        $this->actingAs($admin)->get($list)->assertOk()
+            ->assertSee('name="status['.$this->ali->id.']" value="leave"', false)->assertDontSee('Not marked</a>', false);
+
+        $anchor = '#att-'.$this->class->id.'-'.$this->lastMonday;
+        $this->actingAs($admin)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'leave'], 'back' => $list.$anchor])
+            ->assertRedirect($list.$anchor);
+        $this->assertSame('leave', ClassAttendance::value('status'));
+        // The chosen status is filled in; others stay outlined.
+        $this->actingAs($admin)->get($list)->assertSee('aria-pressed="true"', false)->assertSee('bg-gradient-secondary', false);
     }
 }

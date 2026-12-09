@@ -41,7 +41,7 @@ class ReportTest extends TestCase
         Account::create(['student_id' => $abu->id, 'account_month_id' => $month->id, 'total' => 300]);
         ExtraReceived::create(['month' => '12', 'year' => '2026', 'title' => 'Hall rental', 'amount' => 200]);
         Payment::create(['month' => '12', 'year' => '2026', 'title' => 'Driver December', 'amount' => 400, 'category' => 'transport']);
-        Payment::create(['month' => '12', 'year' => '2026', 'title' => 'Electric', 'amount' => 100, 'category' => 'utilities']);
+        Payment::create(['month' => '12', 'year' => '2026', 'title' => 'TNB bill', 'amount' => 100, 'category' => 'electricity']);
         $salary = Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'payment_date' => '2026-12-31', 'net_pay' => 1000, 'employer_total_paid' => 1100]);
         Payroll::markPaid($salary, null, '2026-12-31');
         LunchList::save(Carbon::parse('2026-12-07'), [$ali->id], [], 0, 5, null);
@@ -71,7 +71,7 @@ class ReportTest extends TestCase
             ->assertSee('500.00')->assertSee('1,100.00')->assertSee('-905.00')->assertDontSee('999.00')->assertDontSee('All branches');
         $this->get(route('report.index', $q + ['type' => 'billing', 'status' => 'unpaid']))->assertOk()->assertSee('Abu')->assertDontSee('>Ali<', false);
         $this->get(route('report.index', $q + ['type' => 'income']))->assertOk()->assertSee('Hall rental');
-        $this->get(route('report.index', $q + ['type' => 'expenses', 'category' => 'transport']))->assertOk()->assertSee('Driver December')->assertDontSee('Electric');
+        $this->get(route('report.index', $q + ['type' => 'expenses', 'category' => 'transport']))->assertOk()->assertSee('Driver December')->assertDontSee('TNB bill');
         $this->get(route('report.index', $q + ['type' => 'lunch']))->assertOk()->assertSee('5.00');
         $this->get(route('report.index', $q + ['type' => 'transport']))->assertOk()->assertSee('Driver December');
         $this->get(route('report.index', $q + ['type' => 'payroll']))->assertOk()->assertSee('1,000.00')->assertSee('Paid');
@@ -80,9 +80,28 @@ class ReportTest extends TestCase
     public function test_superadmin_sees_all_branches_or_one_and_teachers_cannot(): void
     {
         $q = ['from' => '2026-12', 'to' => '2026-12', 'type' => 'expenses'];
-        $this->actingAs($this->boss)->get(route('report.index', $q))->assertOk()->assertSee('All branches')->assertSee('Second rent')->assertSee('Electric');
-        $this->actingAs($this->boss)->get(route('report.index', $q + ['branch' => $this->second->id]))->assertOk()->assertSee('Second rent')->assertDontSee('Electric');
+        $this->actingAs($this->boss)->get(route('report.index', $q))->assertOk()->assertSee('All branches')->assertSee('Second rent')->assertSee('TNB bill');
+        $this->actingAs($this->boss)->get(route('report.index', $q + ['branch' => $this->second->id]))->assertOk()->assertSee('Second rent')->assertDontSee('TNB bill');
 
         $this->actingAs($this->user('teacher', $this->main))->get(route('report.index'))->assertForbidden();
+    }
+
+    public function test_summary_lists_every_expense_and_adds_up(): void
+    {
+        $this->actingAs($this->admin);
+        $html = $this->get(route('report.index', ['from' => '2026-12', 'to' => '2026-12']))->assertOk()
+            ->assertSeeInOrder(['Money in', 'Fees collected', 'Other income', 'Total income', 'Money out', 'Salaries', 'Transport', 'Electricity', 'Total expenses', 'Net profit', 'Fees not collected yet'])
+            ->assertSee('Nov 2026')->assertSee('last month')->assertSee('+/-')
+            // Each line links to its list.
+            ->assertSee(route('report.index', ['from' => '2026-12', 'to' => '2026-12', 'type' => 'transport']))
+            ->assertSee(route('report.index', ['from' => '2026-12', 'to' => '2026-12', 'type' => 'expenses', 'category' => 'electricity']))
+            ->getContent();
+        // Lines add up: 1,100 salary + 400 transport + 100 electricity + 5 lunch = 1,605; 700 - 1,605 = -905.
+        $this->assertStringContainsString('1,605.00', $html);
+        $this->assertStringContainsString('-905.00', $html);
+
+        // A range: one column per month and a total; the boss on all branches also gets a per-branch table.
+        $this->actingAs($this->boss)->get(route('report.index', ['from' => '2026-11', 'to' => '2026-12']))->assertOk()
+            ->assertSeeInOrder(['Nov 2026', 'Dec 2026', 'Total'])->assertSee('By branch')->assertSee('Second branch')->assertSee('999.00');
     }
 }

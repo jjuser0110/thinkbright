@@ -12,9 +12,30 @@ class PaymentController extends Controller
 {
     public function index(Request $request)
     {
-        $payment = Payment::with('branch')->get();
-        
-        return view('payment.index')->with('payment',$payment);
+        \App\Support\LunchList::autoFill();
+        $ym = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? $request->query('month') : now()->format('Y-m');
+        [$year, $month] = array_map('intval', explode('-', $ym));
+        $all = Payment::with('branch')->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)])->orderByDesc('id')->get();
+
+        // Bank entry of each expense (a paid salary keeps its entry on the salary itself).
+        $tx = \App\Models\Transaction::with('bankAccount.bank')->where(function ($q) use ($all) {
+            $q->where(fn ($w) => $w->where('source_type', Payment::class)->whereIn('source_id', $all->pluck('id')))
+              ->orWhere(fn ($w) => $w->where('source_type', \App\Models\Salary::class)->whereIn('source_id', $all->where('source_type', \App\Models\Salary::class)->pluck('source_id')));
+        })->get();
+        foreach ($all as $p) {
+            $t = $p->source_type === \App\Models\Salary::class
+                ? $tx->first(fn ($t) => $t->source_type === \App\Models\Salary::class && $t->source_id == $p->source_id)
+                : $tx->first(fn ($t) => $t->source_type === Payment::class && $t->source_id == $p->id);
+            $p->bank_tx = $t;
+        }
+
+        $tab = array_key_exists((string) $request->query('tab'), Payment::TABS) ? $request->query('tab') : 'all';
+
+        return view('payment.index', [
+            'ym' => $ym, 'tab' => $tab, 'all' => $all,
+            'payment' => $tab === 'all' ? $all : $all->filter(fn ($p) => $p->tab() === $tab),
+            'byCategory' => $all->groupBy(fn ($p) => $p->categoryLabel())->map->sum('amount')->sortDesc(),
+        ]);
     }
 
     public function create()
@@ -34,12 +55,16 @@ class PaymentController extends Controller
 
     public function edit(Payment $payment)
     {
+        if ($payment->isAuto() && ($page = $payment->sourcePage())) {
+            return redirect($page[1]);
+        }
         $payment->month_year=Carbon::parse($payment->year."-".$payment->month)->format('Y-m');
         return view('payment.create')->with('payment',$payment);
     }
 
     public function update(Request $request, Payment $payment)
     {
+        abort_if($payment->isAuto(), 403);
         $array = explode("-",$request->month_year);
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
         $payment->update($request->only('month', 'year', 'title', 'description', 'amount') + ['category' => $this->category($request, $payment->category)]);
@@ -50,6 +75,7 @@ class PaymentController extends Controller
 
     public function destroy(Payment $payment)
     {
+        abort_if($payment->isAuto(), 403);
         \App\Support\BankLedger::remove($payment);
         $payment->delete();
 

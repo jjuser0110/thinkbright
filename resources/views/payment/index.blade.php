@@ -4,6 +4,7 @@
 
 @section('body')
 @php($rm = fn ($v) => number_format((float) $v, 2))
+@include('payment._regular')
 <div class="card">
   <div class="card-header pb-0">
     <form method="GET" action="{{ route('payment.index') }}" class="d-flex flex-wrap gap-2 align-items-end justify-content-between">

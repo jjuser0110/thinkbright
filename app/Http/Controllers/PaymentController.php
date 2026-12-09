@@ -29,10 +29,14 @@ class PaymentController extends Controller
             $p->bank_tx = $t;
         }
 
+        // Regular expenses due this month, with the expense already recorded for each (if any).
+        $regular = ! \Illuminate\Support\Facades\Schema::hasTable('recurring_expenses') ? collect() : \App\Models\RecurringExpense::with(['branch'])->orderBy('day')->orderBy('title')->get()->filter->isDue($ym)->values()
+            ->each(fn ($r) => $r->recorded = $all->firstWhere('recurring_expense_id', $r->id));
+
         $tab = array_key_exists((string) $request->query('tab'), Payment::TABS) ? $request->query('tab') : 'all';
 
         return view('payment.index', [
-            'ym' => $ym, 'tab' => $tab, 'all' => $all,
+            'ym' => $ym, 'tab' => $tab, 'all' => $all, 'regular' => $regular,
             'payment' => $tab === 'all' ? $all : $all->filter(fn ($p) => $p->tab() === $tab),
             'byCategory' => $all->groupBy(fn ($p) => $p->categoryLabel())->map->sum('amount')->sortDesc(),
         ]);

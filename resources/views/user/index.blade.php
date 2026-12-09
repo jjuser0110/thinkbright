@@ -3,6 +3,15 @@
 @section('title', __('Teachers'))
 
 @section('body')
+<form method="POST" action="{{ route('user.handling_percent') }}" class="card mb-4">
+  @csrf
+  <div class="card-body py-3 d-flex flex-wrap gap-3 align-items-center">
+    <label class="form-label mb-0" for="handling_commission_percent"><i class="fa-solid fa-user-tie me-1"></i>{{ __('Handling teacher commission (%)') }}</label>
+    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" style="width:6rem" id="handling_commission_percent" name="handling_commission_percent" value="{{ old('handling_commission_percent', \App\Support\Commission::handlingPercent()) }}" required>
+    <button type="submit" class="btn btn-sm btn-outline-primary mb-0">{{ __('Save') }}</button>
+    <span class="text-xs text-secondary">{{ __('% of the teaching teacher\'s commission for each completed lesson (10%: RM27.50 → RM2.75).') }}</span>
+  </div>
+</form>
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="mb-0">{{ __('Teachers') }}</h6>
@@ -16,6 +25,8 @@
           @allbranches<th>{{ __('Branch') }}</th>@endallbranches
           <th>{{ __('Username') }}</th>
           <th>{{ __('Contact') }}</th>
+          <th>{{ __('Handling teacher') }}</th>
+          <th>{{ __('Handles') }}</th>
           <th class="text-end">{{ __('Basic salary') }}</th>
           <th class="text-center">{{ __('Annual leave') }}</th>
           <th class="text-center">{{ __('Sick leave') }}</th>
@@ -30,10 +41,12 @@
             @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
             <td>{{ $c->username }}</td>
             <td>{{ $c->contact }}</td>
+            <td>{{ $c->handlingTeacher?->name }}</td>
+            <td class="text-sm">@if ($names = $handles[$c->id] ?? null)<a href="{{ route('user.handling', $c) }}" title="{{ __('Teachers handled') }}">{{ $names->implode(', ') }}</a>@endif</td>
             <td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>
             <td class="text-center">
               @if (method_exists($c, 'leaveBalance'))
-                {{ $c->leaveBalance('annual') }} / {{ (int) $c->no_of_annual_leave }}
+                {{ $c->leaveBalance('annual') }} / {{ $c->leaveEntitlement('annual') }}
               @else
                 {{ $c->no_of_annual_leave }}
               @endif
@@ -47,6 +60,7 @@
             </td>
             <td>{!! $c->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
             <td class="text-end text-nowrap">
+              <a href="#" class="text-body me-3" data-teacher-week="{{ $c->id }}" data-name="{{ $c->name }}" title="{{ __('Weekly calendar') }}"><i class="fa-regular fa-calendar"></i></a>
               <a href="{{ route('user.edit', $c) }}" class="text-body me-3" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
               @unless ($c->is(auth()->user()))
                 <a href="{{ route('user.destroy', $c) }}" class="text-danger" title="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
@@ -59,4 +73,17 @@
   </div>
 </div>
 @include('layouts.partials.datatables', ['table' => '#teacher-table', 'options' => ['columnDefs' => [['orderable' => false, 'targets' => 'no-sort']]]])
+@include('one_to_one._calendar')
+@push('scripts')
+<script>
+  // Read-only week of one teacher: classes, make-ups and leave; empty cells are free time.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-teacher-week]');
+    if (!a) return;
+    e.preventDefault();
+    tbCalendar.open({ week: true, readOnly: true, teacherId: a.dataset.teacherWeek, teacherName: a.dataset.name, from: '{{ today()->toDateString() }}',
+      chosen: function () { return {}; }, pick: function () {} });
+  });
+</script>
+@endpush
 @endsection

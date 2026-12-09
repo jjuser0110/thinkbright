@@ -6,7 +6,7 @@
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="mb-0">{{ $salary->user?->name }} · {{ $salary->year_month }}</h6>
-    <a href="{{ route('salary.index') }}" class="text-sm">{{ __('Back') }}</a>
+    <a href="{{ route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)]) }}" class="text-sm">{{ __('Back') }}</a>
   </div>
   <div class="card-body">
     <div class="row text-sm mb-3">

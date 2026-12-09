@@ -16,9 +16,40 @@ class UserController extends Controller
 
     public function index()
     {
-        $user = User::with('branch')->whereIn('role', ['teacher', 'admin'])->orderBy('name')->get();
+        $user = User::with(['branch', 'handlingTeacher'])->whereIn('role', ['teacher', 'admin'])->orderBy('name')->get();
+        // The teachers each person handles, by name.
+        $handles = User::allBranches()->whereNotNull('handling_teacher_id')->orderBy('name')->get(['name', 'handling_teacher_id'])
+            ->groupBy('handling_teacher_id')->map(fn ($g) => $g->pluck('name'));
 
-        return view('user.index')->with('user', $user);
+        return view('user.index', ['user' => $user, 'handles' => $handles]);
+    }
+
+    /** Admin: the teachers one person handles and their handling commission for a month. */
+    /** The handling teacher's share: % of each completed lesson's teaching commission (one for everyone). */
+    public function handlingPercent(Request $request)
+    {
+        $data = $request->validate(['handling_commission_percent' => ['required', 'numeric', 'min:0', 'max:100']]);
+        \App\Models\Setting::set('handling_commission_percent', $data['handling_commission_percent']);
+
+        return redirect()->route('user.index')->with('success', __('Handling commission saved.'));
+    }
+
+    public function handling(Request $request, User $user)
+    {
+        $month = self::month($request);
+
+        return view('user.handling', ['person' => $user, 'month' => $month,
+            'handled' => \App\Support\Commission::handlingSummary($user, $month->year, $month->month)]);
+    }
+
+    /** ?month=YYYY-MM, default this month. */
+    public static function month(Request $request): \Carbon\Carbon
+    {
+        $value = $request->query('month');
+
+        return is_string($value) && preg_match('/^\d{4}-\d{2}$/', $value)
+            ? \Carbon\Carbon::createFromFormat('Y-m-d', $value.'-01')->startOfDay()
+            : now()->startOfMonth();
     }
 
     public function create()
@@ -108,7 +139,6 @@ class UserController extends Controller
             'ic' => ['nullable', 'string', 'max:50'],
             'contact' => ['nullable', 'string', 'max:50'],
             'basic_salary' => ['nullable', 'numeric', 'min:0'],
-            'max_one_to_one' => ['nullable', 'integer', 'min:0', 'max:200'],
             'allowances' => ['nullable', 'numeric', 'min:0'],
             'epf' => ['nullable', 'numeric', 'min:0'],
             'socso' => ['nullable', 'numeric', 'min:0'],
@@ -119,7 +149,6 @@ class UserController extends Controller
             'employer_eis' => ['nullable', 'numeric', 'min:0'],
             'no_of_annual_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
             'no_of_sick_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
-            'salary_type' => ['nullable', Rule::in(array_keys(User::SALARY_TYPES))],
             'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id'), Rule::notIn([$user?->id])],
             'join_date' => ['nullable', 'date'],
             'probation_months' => ['nullable', 'integer', 'min:0', 'max:24'],
@@ -141,11 +170,6 @@ class UserController extends Controller
             $rules['username'] = ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users')];
         }
 
-        $data = $request->validate($rules);
-        if (array_key_exists('salary_type', $data) && ! $data['salary_type']) {
-            $data['salary_type'] = 'basic';
-        }
-
-        return $data;
+        return $request->validate($rules);
     }
 }

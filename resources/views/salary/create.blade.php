@@ -42,7 +42,7 @@
                 </div>
                 <div class="col-sm-4 margin_top">
                 <label for="name">Payment Month</label>
-                <input type="month" class="form-control" id="year_month" name="year_month"  @if(isset($salary)) value="{{$salary->year_month}}" @endif required autocomplete="off">
+                <input type="month" class="form-control @error('year_month') is-invalid @enderror" id="year_month" name="year_month" value="{{ old('year_month', $salary->year_month ?? request('month', '')) }}" required autocomplete="off">@error('year_month')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-sm-4 margin_top">
                 <label for="name">Payment Date</label>
@@ -66,8 +66,12 @@
                       <input type="number" min="0" step="0.01" class="form-control" id="overtime" name="overtime"  @if(isset($salary)) value="{{$salary->overtime}}" @endif autocomplete="off" onchange="calculateTotal()">
                     </div>
                     <div class="col-sm-12 margin_top">
-                      <label for="name">Commission</label>
+                      <label for="commission">{{ __('Teaching commission') }}</label>
                       <input type="number" min="0" step="0.01" class="form-control" id="commission" name="commission"  @if(isset($salary)) value="{{$salary->commission}}" @endif autocomplete="off" onchange="calculateTotal()">
+                    </div>
+                    <div class="col-sm-12 margin_top">
+                      <label for="handling_commission">{{ __('Handling commission') }}</label>
+                      <input type="number" min="0" step="0.01" class="form-control" id="handling_commission" name="handling_commission"  @if(isset($salary)) value="{{$salary->handling_commission}}" @endif autocomplete="off" onchange="calculateTotal()">
                     </div>
                     <div class="col-sm-12 margin_top">
                       <label for="name">Allowances</label>
@@ -104,7 +108,7 @@
                       <input type="number" min="0" step="0.01" class="form-control" id="reimbursement" name="reimbursement"  @if(isset($salary)) value="{{$salary->reimbursement}}" @endif autocomplete="off" onchange="calculateAddition()">
                     </div>
                     <div class="col-sm-12 margin_top">
-                      <label for="name">Addtional/Bonus</label>
+                      <label for="name">Additional/Bonus</label>
                       <input type="number" min="0" step="0.01" class="form-control" id="extra" name="extra"  @if(isset($salary)) value="{{$salary->extra}}" @endif autocomplete="off" onchange="calculateAddition()">
                     </div>
                 </div>
@@ -125,27 +129,27 @@
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name">Gross Pay <span style="color:red">(A)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="gross_pay" name="gross_pay"  @if(isset($salary)) value="{{$salary->gross_pay}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="gross_pay" name="gross_pay" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->gross_pay}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name">Total Deduction <span style="color:red">(B)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_deduction" name="total_deduction"  @if(isset($salary)) value="{{$salary->total_deduction}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="total_deduction" name="total_deduction" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_deduction}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name">Total Additions <span style="color:red">(C)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_additions" name="total_additions"  @if(isset($salary)) value="{{$salary->total_additions}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="total_additions" name="total_additions" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_additions}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name"> <b>Employer Total Contribution</b></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_contribution" name="total_contribution"  @if(isset($salary)) value="{{$salary->total_contribution}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="total_contribution" name="total_contribution" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_contribution}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name">Net Pay(For Employee)  <span style="color:red">(A-B+C)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="net_pay" name="net_pay"  @if(isset($salary)) value="{{$salary->net_pay}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="net_pay" name="net_pay" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->net_pay}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-3 margin_top">
                   <label for="name">Employer Total Pay</label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="employer_total_paid" name="employer_total_paid"  @if(isset($salary)) value="{{$salary->employer_total_paid}}" @endif autocomplete="off">
+                  <input type="number" min="0" step="0.01" class="form-control" id="employer_total_paid" name="employer_total_paid" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->employer_total_paid}}" @endif autocomplete="off">
                 </div>
                 <div class="col-sm-12 margin_top">
                   <label for="name">Remarks</label>
@@ -155,7 +159,7 @@
               <div class="form-group row">
                 <div class="col-sm-12 margin_top">
                   <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
-                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ route('salary.index') }}">{{ __('Back') }}</a>
+                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ ($salary ?? null) ? route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)]) : (request('month') ? route('salary.run', ['month' => request('month')]) : route('salary.index')) }}">{{ __('Back') }}</a>
                 </div>
               </div>
             </form>
@@ -175,6 +179,7 @@ document.getElementById('prefill-btn').addEventListener('click', function () {
     .then(function (d) {
       if (d.basic !== null) document.getElementById('basic').value = d.basic;
       document.getElementById('commission').value = d.commission;
+      document.getElementById('handling_commission').value = d.handling_commission;
       Object.keys(d.fixed || {}).forEach(function (k) { var el = document.getElementById(k); if (el) el.value = d.fixed[k]; });
       info.textContent = d.message;
       calculateTotal();
@@ -195,8 +200,9 @@ function calculateTotal(){
   var basic = document.getElementById('basic').value;
   var overtime = document.getElementById('overtime').value;
   var commission = document.getElementById('commission').value;
+  var handling = document.getElementById('handling_commission').value;
   var allowances = document.getElementById('allowances').value;
-  var gross_pay = +basic + +overtime + +allowances + +commission;
+  var gross_pay = +basic + +overtime + +allowances + +commission + +handling;
 
   document.getElementById('gross_pay').value= gross_pay.toFixed(2);
 

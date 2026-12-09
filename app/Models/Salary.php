@@ -17,6 +17,7 @@ class Salary extends Model
         'basic',
         'overtime',
         'commission',
+        'handling_commission',
         'allowances',
         'extra',
         'gross_pay',
@@ -43,6 +44,20 @@ class Salary extends Model
     
     
     protected $casts = ['paid_at' => 'datetime'];
+
+    /** Work out the totals from the amounts (gross, deductions, additions, net, employer cost). */
+    public function fillTotals(): static
+    {
+        $n = fn (string $k) => (float) ($this->{$k} ?? 0);
+        $this->gross_pay = round($n('basic') + $n('overtime') + $n('commission') + $n('handling_commission') + $n('allowances'), 2);
+        $this->total_deduction = round($n('epf') + $n('socso') + $n('employee_s_p') + $n('advance') + $n('income_tax'), 2);
+        $this->total_additions = round($n('reimbursement') + $n('extra'), 2);
+        $this->net_pay = round($this->gross_pay - $this->total_deduction + $this->total_additions, 2);
+        $this->total_contribution = round($n('employer_epf') + $n('employer_socso') + $n('employer_s_p'), 2);
+        $this->employer_total_paid = round($this->gross_pay + $this->total_contribution, 2);
+
+        return $this;
+    }
 
     public function isPaid(): bool
     {

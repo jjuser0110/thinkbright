@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  *   teaching      = lesson price x class commission % (normally 50%: RM27.50)
  *   handling      = Setting "handling_commission_percent" (10%) of the teaching commission of every
  *                   teacher whose handling teacher this is (RM2.75)
- * A lesson is completed when its attendance is Present / Late (a 5th lesson in a month counts too).
+ * A lesson is completed when its attendance is Attended (a 5th lesson in a month counts too).
  * A cover teacher earns the lesson they covered; a make-up lesson earns its teacher when attended.
  * Scheduled lessons in the month that were not completed are listed as "missed" (no commission).
  */
@@ -94,6 +94,26 @@ class Commission
             ->map(fn ($s) => self::line($s['class'], $s['date']->toDateString(), $teacher->id, 'missed'))
             ->reject(fn ($l) => $done->contains($l['class']->id.':'.$l['date']) || $covered->contains($l['class']->id.':'.$l['date']))
             ->values();
+    }
+
+    /**
+     * Teachers this teacher handles, with their completed lessons and the handling commission
+     * in the month (teachers with no lesson are listed too).
+     *
+     * @return Collection<int, array{teacher: User, lessons: int, per_lesson: array, total: float}>
+     */
+    public static function handlingSummary(User $teacher, int $year, int $month): Collection
+    {
+        $lessons = self::handledLessons($teacher, $year, $month)->groupBy('teacher_id');
+
+        return User::allBranches()->where('handling_teacher_id', $teacher->id)->orderBy('name')->get()
+            ->map(function (User $t) use ($lessons) {
+                $rows = $lessons->get($t->id, collect());
+
+                return ['teacher' => $t, 'lessons' => $rows->count(),
+                    'per_lesson' => $rows->pluck('handling')->unique()->sort()->values()->all(),
+                    'total' => round($rows->sum('handling'), 2)];
+            });
     }
 
     /** Lessons of teachers this teacher handles, with the handling commission of each. */

@@ -33,6 +33,8 @@ class Transaction extends Model
         return match ($this->source_type) {
             Salary::class => [__('Salary payment'), route('salary.pay', $this->source_id)],
             Payment::class => [__('Expense'), route('payment.edit', $this->source_id)],
+            ExtraReceived::class => [__('Other income'), route('extra_received.edit', $this->source_id)],
+            Account::class => [__('Bill payment'), ($bill = Account::allBranches()->find($this->source_id)) ? route('account_month.edit', $bill->account_month_id).'#row-'.$bill->id : null],
             default => null,
         };
     }

@@ -35,6 +35,12 @@ class MyLeaveController extends Controller
             'entitled' => $user->leaveEntitlement($type),
             'used' => $user->leaveUsed($type),
             'balance' => $user->leaveBalance($type),
+            // Annual leave: statutory days (always given), company days earned so far, days carried from last year.
+            'parts' => $type === 'annual' ? [
+                'statutory' => (float) $user->no_of_annual_leave,
+                'company' => $user->baseAnnualLeave(now()->year) - (float) $user->no_of_annual_leave,
+                'carried' => $user->carriedLeave(now()->year),
+            ] : null,
         ]);
     }
 

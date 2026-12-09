@@ -108,9 +108,13 @@
         doc.text(20, right_hand_height+=5, "OT", null, null, '');
         doc.text(150, right_hand_height, data.overtime.toFixed(2), null, null, 'right');
       }
-      if(data.commission>0){
-        doc.text(20, right_hand_height+=5, "Commissions", null, null, '');
-        doc.text(150, right_hand_height, data.commission.toFixed(2), null, null, 'right');
+      if(Number(data.commission)>0){
+        doc.text(20, right_hand_height+=5, "Teaching commission", null, null, '');
+        doc.text(150, right_hand_height, Number(data.commission).toFixed(2), null, null, 'right');
+      }
+      if(Number(data.handling_commission)>0){
+        doc.text(20, right_hand_height+=5, "Handling commission", null, null, '');
+        doc.text(150, right_hand_height, Number(data.handling_commission).toFixed(2), null, null, 'right');
       }
       if(data.allowances>0){
         doc.text(20, right_hand_height+=5, "Allowances", null, null, '');

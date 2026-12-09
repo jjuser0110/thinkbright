@@ -63,15 +63,6 @@
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-12">
-              <label class="form-label" for="salary_type">{{ __('Salary type') }}</label>
-              <select class="form-select" id="salary_type" name="salary_type">
-                @foreach (\App\Models\User::SALARY_TYPES as $key => $label)
-                  <option value="{{ $key }}" @selected(old('salary_type', $user->salary_type ?? 'basic') === $key)>{{ __($label) }}</option>
-                @endforeach
-              </select>
-              <div class="form-text">{{ __('Commission only: no basic salary; paid by completed 1-to-1 lessons. EPF / SOCSO / EIS below still apply if set.') }}</div>
-            </div>
-            <div class="col-md-12">
               <label class="form-label" for="handling_teacher_id">{{ __('Handling teacher') }}</label>
               <select class="form-select" id="handling_teacher_id" name="handling_teacher_id">
                 <option value="">{{ __('None') }}</option>
@@ -84,6 +75,7 @@
             <div class="col-md-12">
               <label class="form-label" for="basic_salary">{{ __('Basic salary (RM / month)') }}</label>
               <input type="number" step="0.01" min="0" class="form-control" id="basic_salary" name="basic_salary" value="{{ old('basic_salary', $user->basic_salary ?? '') }}">
+              <div class="form-text">{{ __('Commission from completed 1-to-1 lessons is added every month. Leave 0 for a teacher paid by commission only.') }}</div>
             </div>
             <div class="col-12">
               <p class="text-sm font-weight-bold mb-1">{{ __('Every month (RM)') }}</p>
@@ -101,11 +93,6 @@
                   </div>
                 @endforeach
               </div>
-            </div>
-            <div class="col-md-12">
-              <label class="form-label" for="max_one_to_one">{{ __('Most 1-to-1 classes a week') }}</label>
-              <input type="number" min="0" class="form-control" id="max_one_to_one" name="max_one_to_one" value="{{ old('max_one_to_one', $user->max_one_to_one ?? '') }}" placeholder="{{ __('Empty = no limit') }}">
-              <div class="form-text">{{ __('Adding a 1-to-1 class over this number shows a warning first.') }}</div>
             </div>
             <div class="col-md-6">
               <label class="form-label" for="join_date">{{ __('Join date') }}</label>

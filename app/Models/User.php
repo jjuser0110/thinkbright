@@ -33,17 +33,9 @@ class User extends Authenticatable
         'no_of_annual_leave',
         'no_of_sick_leave',
         'basic_salary',
-        'max_one_to_one',
         'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis',
-        'salary_type', 'handling_teacher_id', 'join_date', 'probation_months', 'company_al_per_month',
+        'handling_teacher_id', 'join_date', 'probation_months', 'company_al_per_month',
         'al_carry_forward_limit', 'al_carry_forward_expiry_month',
-    ];
-
-    /** How a teacher is paid. EPF / SOCSO / EIS are set per person for every type. */
-    public const SALARY_TYPES = [
-        'basic' => 'Basic salary + commission',
-        'commission_only' => 'Commission only',
-        'fixed' => 'Fixed salary + commission',
     ];
 
     /**
@@ -87,10 +79,10 @@ class User extends Authenticatable
         return $this->belongsTo(self::class, 'handling_teacher_id')->withoutGlobalScopes();
     }
 
-    /** Basic / fixed salary for the payslip: none for commission-only teachers. */
+    /** Basic salary for the payslip (0 for a teacher paid by commission only). */
     public function monthlyBasic(): float
     {
-        return $this->salary_type === 'commission_only' ? 0.0 : (float) $this->basic_salary;
+        return (float) $this->basic_salary;
     }
 
     /** Last day of probation, or null when there is no join date / probation. */
@@ -125,7 +117,11 @@ class User extends Authenticatable
         return $this->baseAnnualLeave($year) + $this->carriedLeave($year);
     }
 
-    /** Statutory + company AL for the year, without carry forward. */
+    /**
+     * Statutory + company AL for the year, without carry forward. Statutory days are given in
+     * full from the start; company AL is earned month by month after probation (1 a month from
+     * the month after probation up to this month, the whole year for a past year).
+     */
     public function baseAnnualLeave(int $year): float
     {
         $days = (float) $this->no_of_annual_leave;
@@ -136,7 +132,8 @@ class User extends Authenticatable
             } elseif ($this->join_date) {
                 $first = $first->max($this->join_date->copy()->startOfMonth());
             }
-            $months = $first->year > $year ? 0 : 13 - $first->month;
+            $last = $year < now()->year ? 12 : ($year === now()->year ? now()->month : 0);
+            $months = $first->year > $year ? 0 : max(0, $last - $first->month + 1);
             $days += $perMonth * $months;
         }
 

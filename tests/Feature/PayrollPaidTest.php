@@ -68,7 +68,7 @@ class PayrollPaidTest extends TestCase
     {
         Payroll::markPaid($this->salary, $this->account->id, '2026-11-30');
 
-        $this->post(route('salary.update', $this->salary), ['user_id' => $this->amy->id, 'year_month' => '2026-11', 'net_pay' => 2300, 'employer_total_paid' => 2600])->assertRedirect();
+        $this->post(route('salary.update', $this->salary), ['user_id' => $this->amy->id, 'year_month' => '2026-11', 'basic' => 2300, 'employer_epf' => 300])->assertRedirect();
         $this->assertSame(2600.0, (float) Payroll::expense($this->salary)->amount);
         $this->assertSame(2400.0, (float) $this->account->fresh()->amount);
 

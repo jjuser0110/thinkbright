@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\DB;
  *   extra               - Extra Received
  *   expenses            - Payments (rent, bills, supplies)
  *   food                - Food purchases
- *   salary              - Salaries (employer total paid)
+ *   salary              - Salaries marked paid (employer total paid)
+ *   salary_unpaid       - Salaries of the month not paid yet (not in costs, shown apart)
  *   net                 - collected + extra - expenses - food - salary (same as "Outstanding" on Monthly Account)
  *
  * Months are written as YYYYMM numbers, e.g. 202612.
  */
 class BranchPerformance
 {
-    public const MONEY = ['billed', 'collected', 'extra', 'expenses', 'food', 'salary'];
+    public const MONEY = ['billed', 'collected', 'extra', 'expenses', 'food', 'salary', 'salary_unpaid'];
 
     private ?Collection $loaded = null;
 
@@ -122,7 +123,6 @@ class BranchPerformance
             'extra' => ['extra_receiveds', 'amount'],
             'expenses' => ['payments', 'amount'],
             'food' => ['food', 'total'],
-            'salary' => ['salaries', 'employer_total_paid'],
         ];
         $rows = $bills;
         foreach ($simple as $key => [$table, $column]) {
@@ -136,6 +136,14 @@ class BranchPerformance
                 ->selectRaw("branch_id, {$ym($table)} as ym, SUM({$column}) as {$key}")
                 ->get());
         }
+
+        // Only money that really left counts as a cost: a salary counts once it is marked paid.
+        $rows = $rows->concat(DB::table('salaries')->whereNull('deleted_at')
+            ->whereIn('branch_id', $this->branchIds)
+            ->whereRaw($ym('salaries').' BETWEEN ? AND ?', [$this->from, $this->to])
+            ->groupBy('branch_id', DB::raw($ym('salaries')))
+            ->selectRaw("branch_id, {$ym('salaries')} as ym, SUM(CASE WHEN paid_at IS NULL THEN 0 ELSE employer_total_paid END) as salary, SUM(CASE WHEN paid_at IS NULL THEN employer_total_paid ELSE 0 END) as salary_unpaid")
+            ->get());
 
         return $rows->map(fn ($r) => array_merge(array_fill_keys(self::MONEY, 0), (array) $r, ['ym' => (int) $r->ym, 'branch_id' => (int) $r->branch_id]));
     }

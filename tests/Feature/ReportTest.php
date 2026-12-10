@@ -104,4 +104,15 @@ class ReportTest extends TestCase
         $this->actingAs($this->boss)->get(route('report.index', ['from' => '2026-11', 'to' => '2026-12']))->assertOk()
             ->assertSeeInOrder(['Nov 2026', 'Dec 2026', 'Total'])->assertSee('Compare branches')->assertSee('Money in')->assertSee('Second branch')->assertSee('999.00');
     }
+
+    public function test_only_paid_salaries_are_money_out(): void
+    {
+        $this->actingAs($this->admin);
+        // A second salary for December, not paid yet: shown apart, not in money out.
+        Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'net_pay' => 2000, 'employer_total_paid' => 2222]);
+        $html = $this->get(route('report.index', ['from' => '2026-12', 'to' => '2026-12']))->assertOk()
+            ->assertSeeInOrder(['Total expenses', '1,605.00', 'Net profit', 'Fees not collected yet', 'Salaries not paid yet', '2,222.00'])
+            ->getContent();
+        $this->assertStringNotContainsString('3,827.00', $html);
+    }
 }

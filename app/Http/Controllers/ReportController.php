@@ -37,7 +37,7 @@ class ReportController extends Controller
             'type' => ['nullable', 'in:'.implode(',', array_keys(self::TYPES))],
             'from' => ['nullable', 'date_format:Y-m'],
             'to' => ['nullable', 'date_format:Y-m', 'after_or_equal:from'],
-            'branch' => ['nullable', 'integer'],
+            'branch' => ['nullable', 'string', 'max:10'],
             'category' => ['nullable', 'in:'.implode(',', array_keys(['salary' => 1] + Payment::CATEGORIES))],
             'status' => ['nullable', 'in:paid,unpaid'],
             'q' => ['nullable', 'string', 'max:100'],
@@ -49,7 +49,11 @@ class ReportController extends Controller
         [$fromYm, $toYm] = [(int) str_replace('-', '', $from), (int) str_replace('-', '', $to)];
 
         $branches = $user->isSuperadmin() ? Branch::orderBy('name')->get() : Branch::whereKey($user->branch_id)->get();
-        $branchId = $user->isSuperadmin() ? ($f['branch'] ?? null) : $user->branch_id;
+        // The branch picked in the top bar (a branch link on this page switches it, like the top bar).
+        if ($user->isSuperadmin() && ! empty($f['branch'])) {
+            \App\Support\BranchContext::select($f['branch'] === 'all' ? null : Branch::findOrFail((int) $f['branch'])->id);
+        }
+        $branchId = $user->isSuperadmin() ? \App\Support\BranchContext::filterId() : $user->branch_id;
         $ids = $branchId ? [$branchId] : $branches->pluck('id')->all();
 
         $ym = fn (string $t = '') => "CAST({$t}year AS UNSIGNED) * 100 + CAST({$t}month AS UNSIGNED)";

@@ -13,7 +13,11 @@
   .tb-rep .num { text-align: right; font-variant-numeric: tabular-nums; }
   .tb-rep tfoot td, .tb-rep tfoot th { font-weight: 700; border-top: 2px solid #dee2e6; }
   .tb-rep thead th { font-size: .65rem !important; text-transform: uppercase; color: #8392ab; font-weight: 700; }
-  .tb-types .nav-link { font-size: .8rem; padding: .35rem .8rem; }
+  .tb-types .nav-link { font-size: .8rem; padding: .4rem .9rem; color: #67748e; border-radius: .5rem; }
+  .tb-types .nav-link.active { background: linear-gradient(310deg, #7928ca, #ff0080) !important; color: #fff !important; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .tb-pl { max-width: 980px; }
+  .tb-pl td.num, .tb-pl th.num { width: 130px; }
+  .tb-pl td:last-child, .tb-pl th:last-child { width: 150px; }
   .tb-pl td, .tb-pl th { border-bottom: 1px solid #f0f2f5; }
   .tb-pl .tb-pl-head td { font-weight: 700; text-transform: uppercase; font-size: .7rem !important; letter-spacing: .03em; padding-top: .6rem !important; padding-bottom: .6rem !important; }
   .tb-pl .tb-pl-head.in td { background: #eaf7f0; color: #1f7a52; }
@@ -23,7 +27,7 @@
   .tb-pl .tb-pl-net td { font-weight: 800; font-size: .95rem !important; padding-top: .8rem !important; padding-bottom: .8rem !important; border-top: 2px solid #344767; }
   .tb-pl .tb-pl-net.good td { background: #eaf7f0; } .tb-pl .tb-pl-net.bad td { background: #fdeeee; }
   .tb-pl .tb-pl-gap td { border: 0; padding: .4rem !important; }
-  .tb-pl .tb-pl-owe td { color: #b26b00; background: #fff8e6; }
+  .tb-pl .tb-pl-owe td, .tb-pl .tb-pl-owe2 td { color: #b26b00; background: #fff8e6; }
   .tb-pl .tb-share { display: inline-block; width: 60px; height: 6px; background: #eef0f3; border-radius: 3px; vertical-align: middle; margin-right: .4rem; overflow: hidden; }
   .tb-pl .tb-share i { display: block; height: 100%; border-radius: 3px; }
   .tb-pl a { color: inherit; border-bottom: 1px dotted #8392ab; }
@@ -38,23 +42,15 @@
 @endphp
 <ul class="nav nav-pills tb-types bg-white border-radius-lg p-1 mb-3 d-print-none shadow-sm">
   @foreach (\App\Http\Controllers\ReportController::TYPES as $key => $label)
-    <li class="nav-item"><a href="{{ request()->fullUrlWithQuery(['type' => $key]) }}" class="nav-link {{ $type === $key ? 'active bg-gradient-primary text-white' : '' }}">{{ __($label) }}</a></li>
+    <li class="nav-item"><a href="{{ request()->fullUrlWithQuery(['type' => $key]) }}" class="nav-link {{ $type === $key ? 'active' : '' }}">{{ __($label) }}</a></li>
   @endforeach
 </ul>
 <div class="card mb-4 d-print-none">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('report.index') }}" class="row g-2 align-items-end">
       <input type="hidden" name="type" value="{{ $type }}">
-      <div class="col-6 col-md-2"><label class="form-label" for="from">{{ __('From month') }}</label><input type="month" class="form-control" id="from" name="from" value="{{ $from }}"></div>
-      <div class="col-6 col-md-2"><label class="form-label" for="to">{{ __('To month') }}</label><input type="month" class="form-control" id="to" name="to" value="{{ $to }}"></div>
-      @if ($canChoose)
-        <div class="col-md-2"><label class="form-label" for="branch">{{ __('Branch') }}</label>
-          <select class="form-select" id="branch" name="branch">
-            <option value="">{{ __('All branches') }}</option>
-            @foreach ($branches as $b)<option value="{{ $b->id }}" @selected($branchId == $b->id)>{{ $b->name }}</option>@endforeach
-          </select>
-        </div>
-      @endif
+      <div class="col-6 col-md-2"><label class="form-label" for="from">{{ __('From month') }}</label><input type="month" class="form-control form-control-sm" id="from" name="from" value="{{ $from }}"></div>
+      <div class="col-6 col-md-2"><label class="form-label" for="to">{{ __('To month') }}</label><input type="month" class="form-control form-control-sm" id="to" name="to" value="{{ $to }}"></div>
       @if ($type === 'expenses')
         <div class="col-md-2"><label class="form-label" for="category">{{ __('Category') }}</label>
           <select class="form-select" id="category" name="category">
@@ -84,7 +80,12 @@
       @if (in_array($type, ['billing', 'receipts'], true))
         <div class="col-md-2"><label class="form-label" for="q">{{ __('Student') }}</label><input type="search" class="form-control" id="q" name="q" value="{{ $filters['q'] ?? '' }}"></div>
       @endif
-      <div class="col-md-2"><button class="btn bg-gradient-primary mb-0 w-100">{{ __('Show') }}</button></div>
+      <div class="col-auto"><button class="btn btn-sm bg-gradient-primary mb-0">{{ __('Show') }}</button></div>
+      <div class="col d-flex flex-wrap gap-2 justify-content-md-end">
+        <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ request()->fullUrlWithQuery(['from' => now()->format('Y-m'), 'to' => now()->format('Y-m')]) }}">{{ __('This month') }}</a>
+        <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ request()->fullUrlWithQuery(['from' => now()->subMonthsNoOverflow(11)->format('Y-m'), 'to' => now()->format('Y-m')]) }}">{{ __('Last 12 months') }}</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
+      </div>
     </form>
   </div>
 </div>
@@ -128,7 +129,7 @@
             ['in', __('Fees collected'), __('Monthly Account bills marked paid'), fn ($ym) => $ym ? $months[$ym]['collected'] : $total['collected'], fn ($ym) => $go('billing', $ym, ['status' => 'paid'])],
             ['in', __('Other income'), __('Other Income entries'), fn ($ym) => $ym ? $months[$ym]['extra'] : $total['extra'], fn ($ym) => $go('income', $ym)],
             ['sum-in', __('Total income'), '', fn ($ym) => $ym ? $months[$ym]['income'] : $total['income'], null],
-            ['out', __('Salaries'), __('Salary sheet, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], fn ($ym) => $go('payroll', $ym)],
+            ['out', __('Salaries'), __('Salaries marked paid, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], fn ($ym) => $go('payroll', $ym, ['status' => 'paid'])],
           ];
           $catTotal = fn ($cat) => $single ? (float) $catSum($cat, $cur) : (float) $catSum($cat);
           uksort($cats, fn ($a, $b) => $catTotal($b) <=> $catTotal($a));
@@ -140,16 +141,12 @@
           $lines[] = ['sum-out', __('Total expenses'), '', fn ($ym) => $ym ? $months[$ym]['costs'] : $total['costs'], null];
           $lines[] = ['net', __('Net profit'), __('Total income − total expenses'), fn ($ym) => $ym ? $months[$ym]['net'] : $total['net'], null];
           $lines[] = ['owe', __('Fees not collected yet'), __('Bills not marked paid'), fn ($ym) => $ym ? $months[$ym]['unpaid'] : $total['unpaid'], fn ($ym) => $go('billing', $ym, ['status' => 'unpaid'])];
+          $lines[] = ['owe2', __('Salaries not paid yet'), __('On the payroll sheet but not marked paid: not in money out'), fn ($ym) => $ym ? $months[$ym]['salary_unpaid'] : $total['salary_unpaid'], fn ($ym) => $go('payroll', $ym, ['status' => 'unpaid'])];
           $show = $single ? [$cur, $prev] : $cols;
           $base = fn ($kind) => (float) ($single ? $months[$cur][$kind === 'in' ? 'income' : 'costs'] : $total[$kind === 'in' ? 'income' : 'costs']);
           $span = count($show) + 3;
         @endphp
-        <div class="d-flex flex-wrap gap-2 mb-3 d-print-none">
-          <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ request()->fullUrlWithQuery(['from' => now()->format('Y-m'), 'to' => now()->format('Y-m')]) }}">{{ __('This month') }}</a>
-          <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ request()->fullUrlWithQuery(['from' => now()->subMonthsNoOverflow(11)->format('Y-m'), 'to' => now()->format('Y-m')]) }}">{{ __('Last 12 months') }}</a>
-          <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
-          <span class="text-xs text-secondary align-self-center">{{ __('Click a number to see the entries behind it.') }}</span>
-        </div>
+        <p class="text-xs text-secondary mb-2 d-print-none">{{ __('Click a number to see the entries behind it.') }}</p>
         <table class="table tb-rep tb-pl mb-0">
           <thead><tr><th></th>
             @foreach ($show as $ym)<th class="num">{{ $lbl($ym) }}@if ($single && $ym === $prev)<span class="d-block fw-normal text-xxs">{{ __('last month') }}</span>@endif</th>@endforeach
@@ -163,7 +160,7 @@
               @if ($kind === 'owe')<tr class="tb-pl-gap"><td colspan="{{ $span }}"></td></tr>@endif
               @php $main = (float) ($single ? $val($cur) : $val(null)); @endphp
               <tr class="tb-pl-{{ $kind }} {{ $kind === 'net' ? ($main < 0 ? 'bad' : 'good') : '' }}">
-                <td>@if ($kind === 'owe')<i class="fa-solid fa-triangle-exclamation me-1"></i>@endif{{ $label }}@if ($note) <i class="fa-regular fa-circle-question text-secondary text-xs d-print-none" title="{{ $note }}"></i>@endif</td>
+                <td>@if (in_array($kind, ['owe', 'owe2'], true))<i class="fa-solid fa-triangle-exclamation me-1"></i>@endif{{ $label }}@if ($note) <i class="fa-regular fa-circle-question text-secondary text-xs d-print-none" title="{{ $note }}"></i>@endif</td>
                 @foreach ($show as $ym)
                   @php $v = (float) $val($ym); @endphp
                   <td class="num {{ $single && $ym === $prev ? 'text-secondary' : '' }} {{ $kind === 'net' ? ($v < 0 ? 'text-danger' : 'text-success') : '' }}">@if ($link && $v)<a href="{{ $link($ym) }}">{{ $rm($v) }}</a>@else{{ $v ? $rm($v) : '-' }}@endif</td>

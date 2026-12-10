@@ -1278,5 +1278,8 @@
     "Not saved yet: this is the usual list.": "还没保存：这是平常的名单。",
     "No lunch on weekends.": "周末没有午餐。",
     "My Payslips": "我的工资单",
-    "Payslip: visible to the teacher under My Payslips.": "工资单：老师可以在「我的工资单」看到。"
+    "Payslip: visible to the teacher under My Payslips.": "工资单：老师可以在「我的工资单」看到。",
+    "Salaries not paid yet": "还没付的薪水",
+    "On the payroll sheet but not marked paid: not in money out": "在薪水表上但还没标记已付：不算在支出里",
+    "Salaries marked paid, employer cost incl. EPF / SOCSO / SIP": "已标记付款的薪水，雇主成本（含 EPF / SOCSO / SIP）"
 }

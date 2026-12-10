@@ -1278,5 +1278,8 @@
     "Not saved yet: this is the usual list.": "Belum disimpan: ini senarai biasa.",
     "No lunch on weekends.": "Tiada makan tengah hari pada hujung minggu.",
     "My Payslips": "Slip Gaji Saya",
-    "Payslip: visible to the teacher under My Payslips.": "Slip gaji: guru boleh lihat di Slip Gaji Saya."
+    "Payslip: visible to the teacher under My Payslips.": "Slip gaji: guru boleh lihat di Slip Gaji Saya.",
+    "Salaries not paid yet": "Gaji belum dibayar",
+    "On the payroll sheet but not marked paid: not in money out": "Dalam helaian gaji tetapi belum ditanda dibayar: tidak dikira dalam wang keluar",
+    "Salaries marked paid, employer cost incl. EPF / SOCSO / SIP": "Gaji yang ditanda dibayar, kos majikan termasuk EPF / SOCSO / SIP"
 }

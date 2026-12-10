@@ -46,7 +46,7 @@
     ['label' => 'Transport', 'icon' => $icon('transport'), 'route' => 'transport.daily', 'pattern' => ['transport.*'], 'admin' => true],
     ['label' => 'Make-up classes', 'icon' => $icon('makeup'), 'route' => 'makeup.index', 'pattern' => ['makeup.*'], 'admin' => true, 'badge' => $waitingMakeup],
 
-    ['heading' => 'Records', 'admin' => true],
+    ['heading' => 'Students & Classes', 'admin' => true],
     ['label' => 'Students', 'icon' => $icon('students'), 'route' => 'student.index', 'pattern' => ['student.*'], 'admin' => true],
     ['label' => '1-to-1 classes', 'icon' => $icon('one_to_one'), 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*'], 'admin' => true],
     ['label' => 'Timetables', 'icon' => $icon('timetable'), 'route' => 'timetable.index', 'pattern' => ['timetable.*', 'one_to_one_timetable'], 'admin' => true],

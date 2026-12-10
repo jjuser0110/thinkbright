@@ -6,14 +6,6 @@
 @php $s = $student ?? null; @endphp
 <form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
-  <nav class="tb-steps card mb-4 position-sticky" style="top:.5rem;z-index:20" aria-label="{{ __('Form sections') }}">
-    <div class="card-body py-2 d-flex flex-wrap gap-1 align-items-center">
-      @foreach ([['details', __('Details'), 'fa-id-card'], ['parents', __('Parents'), 'fa-users'], ['services', __('Daycare services'), 'fa-child-reaching'], ['one-to-one', __('1-to-1 classes'), 'fa-chalkboard-user']] as $n => [$id, $label, $icon])
-        <a href="#{{ $id }}" class="btn btn-sm btn-outline-secondary mb-0"><span class="badge bg-gradient-primary me-1">{{ $n + 1 }}</span><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</a>
-      @endforeach
-      <span class="ms-auto text-sm">{{ __('Monthly fee') }}: <strong>RM <span data-sum-total>0.00</span></strong></span>
-    </div>
-  </nav>
   <div class="row g-4">
     <div class="col-xl-7">
       <div class="card mb-4" id="details">

@@ -91,7 +91,7 @@ class ReportTest extends TestCase
         $this->actingAs($this->admin);
         $html = $this->get(route('report.index', ['from' => '2026-12', 'to' => '2026-12']))->assertOk()
             ->assertSeeInOrder(['Money in', 'Fees collected', 'Other income', 'Total income', 'Money out', 'Salaries', 'Transport', 'Electricity', 'Total expenses', 'Net profit', 'Fees not collected yet'])
-            ->assertSee('Nov 2026')->assertSee('last month')->assertSee('+/-')
+            ->assertSee('Nov 2026')->assertSee('last month')->assertSee('Change')->assertSee('Share')
             // Each line links to its list.
             ->assertSee(route('report.index', ['from' => '2026-12', 'to' => '2026-12', 'type' => 'transport']))
             ->assertSee(route('report.index', ['from' => '2026-12', 'to' => '2026-12', 'type' => 'expenses', 'category' => 'electricity']))

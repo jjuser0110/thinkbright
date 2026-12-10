@@ -14,10 +14,19 @@
   .tb-rep tfoot td, .tb-rep tfoot th { font-weight: 700; border-top: 2px solid #dee2e6; }
   .tb-rep thead th { font-size: .65rem !important; text-transform: uppercase; color: #8392ab; font-weight: 700; }
   .tb-types .nav-link { font-size: .8rem; padding: .35rem .8rem; }
-  .tb-pl .tb-pl-head td { font-weight: 700; text-transform: uppercase; font-size: .7rem !important; color: #8392ab; padding-top: .9rem !important; }
-  .tb-pl .tb-pl-sum-in td, .tb-pl .tb-pl-sum-out td { font-weight: 700; border-top: 1px solid #adb5bd; }
-  .tb-pl .tb-pl-net td { font-weight: 800; font-size: .9rem !important; border-top: 2px solid #344767; border-bottom: 2px solid #344767; }
-  .tb-pl .tb-pl-in td:first-child, .tb-pl .tb-pl-out td:first-child { padding-left: 1.4rem !important; }
+  .tb-pl td, .tb-pl th { border-bottom: 1px solid #f0f2f5; }
+  .tb-pl .tb-pl-head td { font-weight: 700; text-transform: uppercase; font-size: .7rem !important; letter-spacing: .03em; padding-top: .6rem !important; padding-bottom: .6rem !important; }
+  .tb-pl .tb-pl-head.in td { background: #eaf7f0; color: #1f7a52; }
+  .tb-pl .tb-pl-head.out td { background: #fdeeee; color: #b4322e; }
+  .tb-pl .tb-pl-in td:first-child, .tb-pl .tb-pl-out td:first-child { padding-left: 1.6rem !important; }
+  .tb-pl .tb-pl-sum-in td, .tb-pl .tb-pl-sum-out td { font-weight: 700; border-top: 1px solid #adb5bd; background: #f8f9fa; }
+  .tb-pl .tb-pl-net td { font-weight: 800; font-size: .95rem !important; padding-top: .8rem !important; padding-bottom: .8rem !important; border-top: 2px solid #344767; }
+  .tb-pl .tb-pl-net.good td { background: #eaf7f0; } .tb-pl .tb-pl-net.bad td { background: #fdeeee; }
+  .tb-pl .tb-pl-gap td { border: 0; padding: .4rem !important; }
+  .tb-pl .tb-pl-owe td { color: #b26b00; background: #fff8e6; }
+  .tb-pl .tb-share { display: inline-block; width: 60px; height: 6px; background: #eef0f3; border-radius: 3px; vertical-align: middle; margin-right: .4rem; overflow: hidden; }
+  .tb-pl .tb-share i { display: block; height: 100%; border-radius: 3px; }
+  .tb-pl a { color: inherit; border-bottom: 1px dotted #8392ab; }
   @media print { .sidenav, .navbar-main, .d-print-none { display: none !important; } .main-content { margin-left: 0 !important; } }
 </style>
 @endpush
@@ -121,14 +130,19 @@
             ['sum-in', __('Total income'), '', fn ($ym) => $ym ? $months[$ym]['income'] : $total['income'], null],
             ['out', __('Salaries'), __('Salary sheet, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], fn ($ym) => $go('payroll', $ym)],
           ];
+          $catTotal = fn ($cat) => $single ? (float) $catSum($cat, $cur) : (float) $catSum($cat);
+          uksort($cats, fn ($a, $b) => $catTotal($b) <=> $catTotal($a));
           foreach ($cats as $cat => $x) {
+            if (! $catTotal($cat) && ! ($single && $catSum($cat, $prev))) continue;   // nothing spent: no line
             [$t, $q] = $catLink[$cat] ?? ['expenses', ['category' => $cat]];
             $lines[] = ['out', __(\App\Models\Payment::CATEGORIES[$cat] ?? \App\Models\Payment::OLD_CATEGORIES[$cat] ?? ucfirst($cat)), __('Expenses entries'), fn ($ym) => $catSum($cat, $ym), fn ($ym) => $go($t, $ym, $q)];
           }
           $lines[] = ['sum-out', __('Total expenses'), '', fn ($ym) => $ym ? $months[$ym]['costs'] : $total['costs'], null];
           $lines[] = ['net', __('Net profit'), __('Total income − total expenses'), fn ($ym) => $ym ? $months[$ym]['net'] : $total['net'], null];
           $lines[] = ['owe', __('Fees not collected yet'), __('Bills not marked paid'), fn ($ym) => $ym ? $months[$ym]['unpaid'] : $total['unpaid'], fn ($ym) => $go('billing', $ym, ['status' => 'unpaid'])];
-          $show = $single ? [$prev, $cur] : $cols;
+          $show = $single ? [$cur, $prev] : $cols;
+          $base = fn ($kind) => (float) ($single ? $months[$cur][$kind === 'in' ? 'income' : 'costs'] : $total[$kind === 'in' ? 'income' : 'costs']);
+          $span = count($show) + 3;
         @endphp
         <div class="d-flex flex-wrap gap-2 mb-3 d-print-none">
           <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ request()->fullUrlWithQuery(['from' => now()->format('Y-m'), 'to' => now()->format('Y-m')]) }}">{{ __('This month') }}</a>
@@ -138,26 +152,36 @@
         </div>
         <table class="table tb-rep tb-pl mb-0">
           <thead><tr><th></th>
-            @foreach ($show as $ym)<th class="num">{{ $lbl($ym) }}@if ($single && $ym === $prev) <span class="text-secondary fw-normal">({{ __('last month') }})</span>@endif</th>@endforeach
-            @if ($single)<th class="num">+/-</th>@else<th class="num">{{ __('Total') }}</th>@endif
+            @foreach ($show as $ym)<th class="num">{{ $lbl($ym) }}@if ($single && $ym === $prev)<span class="d-block fw-normal text-xxs">{{ __('last month') }}</span>@endif</th>@endforeach
+            @if ($single)<th class="num">{{ __('Change') }}</th>@else<th class="num">{{ __('Total') }}</th>@endif
+            <th class="num">{{ __('Share') }}</th>
           </tr></thead>
           <tbody>
             @foreach ($lines as [$kind, $label, $note, $val, $link])
-              @if ($kind === 'in' && $loop->first)<tr class="tb-pl-head"><td colspan="{{ count($show) + 2 }}">{{ __('Money in') }}</td></tr>@endif
-              @if ($kind === 'out' && ($lines[$loop->index - 1][0] ?? '') === 'sum-in')<tr class="tb-pl-head"><td colspan="{{ count($show) + 2 }}">{{ __('Money out') }}</td></tr>@endif
-              <tr class="tb-pl-{{ $kind }}">
-                <td>{{ $label }}@if ($note)<span class="d-block text-xxs text-secondary fw-normal">{{ $note }}</span>@endif</td>
+              @if ($kind === 'in' && $loop->first)<tr class="tb-pl-head in"><td colspan="{{ $span }}"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Money in') }}</td></tr>@endif
+              @if ($kind === 'out' && ($lines[$loop->index - 1][0] ?? '') === 'sum-in')<tr class="tb-pl-head out"><td colspan="{{ $span }}"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Money out') }}</td></tr>@endif
+              @if ($kind === 'owe')<tr class="tb-pl-gap"><td colspan="{{ $span }}"></td></tr>@endif
+              @php $main = (float) ($single ? $val($cur) : $val(null)); @endphp
+              <tr class="tb-pl-{{ $kind }} {{ $kind === 'net' ? ($main < 0 ? 'bad' : 'good') : '' }}">
+                <td>@if ($kind === 'owe')<i class="fa-solid fa-triangle-exclamation me-1"></i>@endif{{ $label }}@if ($note) <i class="fa-regular fa-circle-question text-secondary text-xs d-print-none" title="{{ $note }}"></i>@endif</td>
                 @foreach ($show as $ym)
                   @php $v = (float) $val($ym); @endphp
-                  <td class="num {{ $kind === 'net' ? ($v < 0 ? 'text-danger' : 'text-success') : '' }}">@if ($link && $v)<a href="{{ $link($ym) }}">{{ $rm($v) }}</a>@else{{ $v ? $rm($v) : '-' }}@endif</td>
+                  <td class="num {{ $single && $ym === $prev ? 'text-secondary' : '' }} {{ $kind === 'net' ? ($v < 0 ? 'text-danger' : 'text-success') : '' }}">@if ($link && $v)<a href="{{ $link($ym) }}">{{ $rm($v) }}</a>@else{{ $v ? $rm($v) : '-' }}@endif</td>
                 @endforeach
                 @if ($single)
-                  @php $d = (float) $val($cur) - (float) $val($prev); $good = in_array($kind, ['in', 'sum-in', 'net']) ? $d >= 0 : $d <= 0; @endphp
-                  <td class="num {{ $d == 0 ? 'text-secondary' : ($good ? 'text-success' : 'text-danger') }}">{{ $d == 0 ? '0' : ($d > 0 ? '+' : '−').$rm(abs($d)) }}</td>
+                  @php $p = (float) $val($prev); $d = $main - $p; $good = in_array($kind, ['in', 'sum-in', 'net']) ? $d >= 0 : $d <= 0; @endphp
+                  <td class="num {{ $d == 0 ? 'text-secondary' : ($good ? 'text-success' : 'text-danger') }}">
+                    @if ($d == 0)–@else<i class="fa-solid fa-caret-{{ $d > 0 ? 'up' : 'down' }} me-1"></i>{{ $rm(abs($d)) }}@if ($p)<span class="text-xxs ms-1">({{ round(abs($d) / abs($p) * 100) }}%)</span>@endif @endif
+                  </td>
                 @else
-                  @php $v = (float) $val(null); @endphp
-                  <td class="num fw-bold {{ $kind === 'net' ? ($v < 0 ? 'text-danger' : 'text-success') : '' }}">@if ($link && $v)<a href="{{ $link(null) }}">{{ $rm($v) }}</a>@else{{ $rm($v) }}@endif</td>
+                  <td class="num fw-bold {{ $kind === 'net' ? ($main < 0 ? 'text-danger' : 'text-success') : '' }}">@if ($link && $main)<a href="{{ $link(null) }}">{{ $rm($main) }}</a>@else{{ $rm($main) }}@endif</td>
                 @endif
+                <td class="num text-nowrap">
+                  @if (in_array($kind, ['in', 'out'], true) && ($b = $base($kind)) > 0)
+                    @php $pct = round($main / $b * 100); @endphp
+                    <span class="tb-share"><i style="width: {{ min(100, max(0, $pct)) }}%; background: {{ $kind === 'in' ? '#2f9e6e' : '#d9534f' }}"></i></span><span class="text-xs">{{ $pct }}%</span>
+                  @endif
+                </td>
               </tr>
             @endforeach
           </tbody>

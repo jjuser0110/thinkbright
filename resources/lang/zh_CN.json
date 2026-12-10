@@ -1261,5 +1261,6 @@
     "No monthly bills yet.": "还没有每月账单。",
     "Add each bill you pay regularly once: rent, internet, electricity, driver pay.": "把每笔固定要付的账单加一次：租金、网络、电费、司机薪水。",
     "Every month it waits on the Expenses page as \"to pay\".": "每个月它会在支出页面显示为「待付」。",
-    "When you pay, check the amount and press Paid. It is recorded as an expense (and taken from the bank account).": "付款时核对金额，按「已付」。它会记录为支出（并从银行户口扣除）。"
+    "When you pay, check the amount and press Paid. It is recorded as an expense (and taken from the bank account).": "付款时核对金额，按「已付」。它会记录为支出（并从银行户口扣除）。",
+    "Share": "占比"
 }

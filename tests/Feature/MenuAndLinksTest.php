@@ -38,7 +38,7 @@ class MenuAndLinksTest extends TestCase
     {
         $this->get(route('dashboard'))->assertOk()
             ->assertSee(route('report.index'))->assertSee(route('lunch.index'))->assertSee(route('transport.daily'))
-            ->assertSee(route('timetable_publish.index'))->assertDontSee(route('activity_log.index'));
+            ->assertSee(route('one_to_one_timetable'))->assertDontSee('Publish Timetable')->assertDontSee(route('activity_log.index'));
         $this->actingAs($this->user('superadmin', null))->get(route('dashboard'))->assertOk()->assertSee(route('activity_log.index'));
         $this->actingAs($this->user('teacher', $this->admin->branch_id))->get(route('dashboard'))->assertOk()->assertDontSee(route('report.index'));
     }

@@ -87,6 +87,6 @@ class MakeupClashTest extends TestCase
     public function test_weekly_timetable_flags_clashes(): void
     {
         $this->lesson($this->siti, $this->amy, '16:00', '17:30');   // Amy: 15:00-16:30 and 16:00-17:30 on Monday
-        $this->get(route('timetable_publish.index', ['week' => '2027-03-08']))->assertOk()->assertSee('Time clash');
+        $this->get(route('one_to_one_timetable', ['week' => '2027-03-08']))->assertOk()->assertSee('Time clash');
     }
 }

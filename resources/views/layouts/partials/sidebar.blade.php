@@ -42,7 +42,6 @@
       ['label' => 'Timetable', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable']],
       ['label' => 'Attendance', 'route' => 'attendance.index', 'pattern' => ['attendance.*']],
       ['label' => 'Make-up Classes', 'route' => 'makeup.index', 'pattern' => ['makeup.*']],
-      ['label' => 'Publish Timetable', 'route' => 'timetable_publish.index', 'pattern' => ['timetable_publish.*']],
     ]],
 
     ['heading' => 'Staff', 'admin' => true],

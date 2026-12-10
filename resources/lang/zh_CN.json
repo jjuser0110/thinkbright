@@ -1233,5 +1233,9 @@
     "Start :service for :name? Unpaid bills update.": "开始 :name 的:service？未付的账单会更新。",
     ":name: :service :state.": ":name：:service 已:state。",
     "on": "开",
-    "off": "关"
+    "off": "关",
+    "this week": "本周",
+    "Go to week of": "跳到哪一周",
+    "This week": "本周",
+    "Always up to date: changes to classes, make-ups, cover teachers and leave show here straight away.": "随时最新：课程、补课、代课老师和请假的改动会马上显示在这里。"
 }

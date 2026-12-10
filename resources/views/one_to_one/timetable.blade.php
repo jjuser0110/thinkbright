@@ -79,20 +79,11 @@
       </table>
     </div>
     @if ($admin)
-      <p class="text-xs text-secondary mt-2 mb-0 no-print">{{ __('Add or change classes in') }} <a href="{{ route('one_to_one.index') }}">{{ __('1-to-1 Classes') }}</a>. <a href="{{ route('timetable_publish.index') }}">{{ __('Next week & publish') }}</a></p>
+      <p class="text-xs text-secondary mt-2 mb-0 no-print">{{ __('Add or change classes in') }} <a href="{{ route('one_to_one.index') }}">{{ __('1-to-1 Classes') }}</a>.</p>
     @endif
   </div>
 </div>
-@if (isset($nextMonday))
-<div class="card mt-4">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __('Next week') }} <span class="text-sm text-secondary font-weight-normal">· {{ $nextMonday->format('d M') }} – {{ $nextMonday->copy()->addDays(6)->format('d M') }}</span></h6></div>
-  <div class="card-body">
-    @if ($nextWeek === null)
-      <p class="text-sm text-secondary mb-0">{{ __('The timetable for next week is not published yet.') }}</p>
-    @else
-      @include('timetable_publish._rows', ['rows' => $nextWeek, 'showTeacher' => $showTeacher ?? true])
-    @endif
-  </div>
-</div>
-@endif
+@isset($weekStart)
+@include('one_to_one._week', ['showClashes' => auth()->user()->isAdmin()])
+@endisset
 @endsection

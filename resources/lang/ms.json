@@ -1233,5 +1233,9 @@
     "Start :service for :name? Unpaid bills update.": "Mulakan :service untuk :name? Bil belum bayar dikemas kini.",
     ":name: :service :state.": ":name: :service :state.",
     "on": "hidup",
-    "off": "mati"
+    "off": "mati",
+    "this week": "minggu ini",
+    "Go to week of": "Pergi ke minggu",
+    "This week": "Minggu ini",
+    "Always up to date: changes to classes, make-ups, cover teachers and leave show here straight away.": "Sentiasa terkini: perubahan kelas, kelas ganti, guru ganti dan cuti dipaparkan serta-merta."
 }

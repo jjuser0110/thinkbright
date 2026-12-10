@@ -36,7 +36,7 @@ class RecurringExpenseTest extends TestCase
 
         // January: rent and TNB to do; insurance only from March, once a year.
         $this->get(route('payment.index', ['month' => '2027-01']))->assertOk()
-            ->assertSee('Regular expenses this month')->assertSee('0 of 2 done')->assertSee('Shop rent')->assertSee('TNB')->assertDontSee('Insurance');
+            ->assertSee('Monthly bills')->assertSee('0 of 2 done')->assertSee('Shop rent')->assertSee('TNB')->assertDontSee('Insurance');
         $this->assertTrue($insurance->isDue('2027-03') && ! $insurance->isDue('2027-04') && $insurance->isDue('2028-03'));
 
         // Pay rent as usual; TNB with this month's bill; it becomes a normal expense and leaves the bank.

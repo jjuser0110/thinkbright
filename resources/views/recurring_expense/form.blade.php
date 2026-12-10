@@ -1,13 +1,14 @@
 @extends('layouts.app')
 
-@section('title', $item->exists ? __('Edit regular expense') : __('Add regular expense'))
+@section('title', $item->exists ? __('Edit monthly bill') : __('Add monthly bill'))
 
 @section('body')
 <div class="card">
   <div class="card-body">
-    <a href="{{ route('recurring_expense.index') }}" class="text-sm"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Regular expenses') }}</a>
+    <a href="{{ route('recurring_expense.index') }}" class="text-sm"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Monthly bills') }}</a>
     <form method="POST" action="{{ $item->exists ? route('recurring_expense.update', $item) : route('recurring_expense.store') }}" class="row g-3 mt-1">
       @csrf
+      @include('branch._field', ['record' => $item, 'class' => 'col-md-12'])
       <div class="col-md-6"><label class="form-label" for="title">{{ __('What') }}</label>
         <input class="form-control" id="title" name="title" required maxlength="255" value="{{ old('title', $item->title) }}" placeholder="{{ __('e.g. Shop rent, Driver Ali, Unifi internet') }}"></div>
       <div class="col-md-3"><label class="form-label" for="category">{{ __('Category') }}</label>

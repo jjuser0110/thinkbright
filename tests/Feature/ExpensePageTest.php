@@ -30,7 +30,7 @@ class ExpensePageTest extends TestCase
         $lunch = Payment::where('category', 'lunch')->sole();
 
         $this->get(route('payment.index', ['month' => '2026-12']))->assertOk()
-            ->assertSee('Total this month: RM 2,210.00')->assertSee('Rent 2,000.00')->assertSee('Lunch 60.00')
+            ->assertSeeInOrder(['Spent this month', 'RM 2,210.00'])->assertSee('Rent · RM 2,000.00')->assertSee('Lunch · RM 60.00')
             ->assertSee('Rent December')->assertSee('Centre')->assertDontSee('Old rent')
             ->assertSee('All (3)')->assertSee('Lunch (1)')
             ->assertSee(route('lunch.index', ['date' => '2026-12-08']))->assertDontSee(route('payment.edit', $lunch));

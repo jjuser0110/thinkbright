@@ -1,15 +1,20 @@
 @extends('layouts.app')
 
-@section('title', __('Regular expenses'))
+@section('title', __('Monthly bills'))
 
 @section('body')
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
       <a href="{{ route('payment.index') }}" class="text-sm"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Expenses') }}</a>
-      <p class="text-sm text-secondary mb-0 mt-1">{{ __('Set up rent, driver pay, internet and bills once. Each month they show on the Expenses page: check the amount and press Paid, or Skip.') }}</p>
+      <h5 class="mb-0 mt-1">{{ __('Monthly bills') }} <span class="ms-2 fs-6">@include('branch._switch')</span></h5>
+      <ol class="text-sm text-secondary mb-0 mt-1 ps-3">
+        <li>{{ __('Add each bill you pay regularly once: rent, internet, electricity, driver pay.') }}</li>
+        <li>{{ __('Every month it waits on the Expenses page as "to pay".') }}</li>
+        <li>{{ __('When you pay, check the amount and press Paid. It is recorded as an expense (and taken from the bank account).') }}</li>
+      </ol>
     </div>
-    <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add regular expense') }}</a>
+    <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add monthly bill') }}</a>
   </div>
   <div class="card-body">
     <div class="table-responsive">
@@ -36,7 +41,7 @@
               </td>
             </tr>
           @empty
-            <tr><td colspan="8" class="text-secondary">{{ __('No regular expenses yet.') }}</td></tr>
+            <tr><td colspan="8" class="text-secondary">{{ __('No monthly bills yet.') }}</td></tr>
           @endforelse
         </tbody>
       </table>

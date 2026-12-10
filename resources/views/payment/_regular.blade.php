@@ -4,15 +4,21 @@
   $done = $regular->filter(fn ($r) => $r->recorded || $r->isSkipped($ym))->count();
 @endphp
 <div class="card mb-3">
-  <div class="card-header pb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h6 class="mb-0">{{ __('Regular expenses this month') }}
-      @if ($regular->isNotEmpty())<span class="badge {{ $done === $regular->count() ? 'bg-gradient-success' : 'bg-gradient-warning' }} ms-1">{{ __(':done of :total done', ['done' => $done, 'total' => $regular->count()]) }}</span>@endif
-    </h6>
-    <a href="{{ route('recurring_expense.index') }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-gear me-1"></i>{{ __('Set up regular expenses') }}</a>
+  <div class="card-header pb-0 d-flex flex-wrap justify-content-between align-items-start gap-2">
+    <div>
+      <h6 class="mb-0">{{ __('Monthly bills') }}
+        @if ($regular->isNotEmpty())<span class="badge {{ $done === $regular->count() ? 'bg-gradient-success' : 'bg-gradient-warning' }} ms-1">{{ __(':done of :total done', ['done' => $done, 'total' => $regular->count()]) }}</span>@endif
+      </h6>
+      <p class="text-xs text-secondary mb-0">{{ __('Bills you pay every month, like rent, internet or driver pay. Set them up once; each month they wait here. Check the amount and press Paid: it is then added to the expenses below. Skip if not paid this month.') }}</p>
+    </div>
+    <a href="{{ route('recurring_expense.index') }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-gear me-1"></i>{{ __('Manage monthly bills') }}</a>
   </div>
   <div class="card-body pt-2">
     @if ($regular->isEmpty())
-      <p class="text-sm text-secondary mb-0">{{ __('Nothing set up yet. Add rent, driver pay, internet and bills once, and they will be listed here every month.') }}</p>
+      <div class="text-center py-2">
+        <p class="text-sm text-secondary mb-2">{{ __('No monthly bills yet. Add rent, internet, electricity or driver pay once, and you never have to type them again.') }}</p>
+        <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add your first monthly bill') }}</a>
+      </div>
     @else
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">

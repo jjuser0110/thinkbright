@@ -10,8 +10,12 @@ use Illuminate\Http\Request;
 /** Regular expenses: set them up here; each month they are confirmed (or skipped) on the Expenses page. */
 class RecurringExpenseController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        // The boss can switch branch right here (same as the top bar).
+        if (\App\Support\BranchContext::canChoose() && $request->filled('branch')) {
+            \App\Support\BranchContext::select($request->query('branch') === 'all' ? null : \App\Models\Branch::findOrFail((int) $request->query('branch'))->id);
+        }
         $items = RecurringExpense::with(['bankAccount.bank', 'branch'])->orderByDesc('is_active')->orderBy('category')->orderBy('title')->get();
 
         return view('recurring_expense.index', ['items' => $items]);

@@ -1208,5 +1208,17 @@
     "Recorded": "Direkod",
     "Skipped this month": "Dilangkau bulan ini",
     "Bill amount": "Jumlah bil",
-    "Skip": "Langkau"
+    "Skip": "Langkau",
+    "Form sections": "Bahagian borang",
+    "Details": "Butiran",
+    "Monthly fee": "Yuran bulanan",
+    "Updates as you fill in the form. Before cancelled lessons and days off.": "Dikemas kini semasa anda mengisi borang. Sebelum kelas dibatalkan dan cuti.",
+    "each day": "setiap hari",
+    ":n day(s) a week": ":n hari seminggu",
+    "RM :amount a month": "RM :amount sebulan",
+    "teacher gets RM :amount": "guru dapat RM :amount",
+    "Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in from Fee Setting; change them if this class is different.": "Setiap kelas 1j30m. :n kelas sebulan bagi setiap hari dipilih. Yuran dan komisen diisi dari Tetapan Yuran; ubah jika kelas ini berbeza.",
+    "Teacher commission": "Komisen guru",
+    "Change classes": "Ubah kelas",
+    "Total for running classes": "Jumlah kelas berjalan"
 }

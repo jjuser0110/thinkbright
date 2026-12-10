@@ -1208,5 +1208,17 @@
     "Recorded": "已记",
     "Skipped this month": "这个月跳过",
     "Bill amount": "账单金额",
-    "Skip": "跳过"
+    "Skip": "跳过",
+    "Form sections": "表格部分",
+    "Details": "资料",
+    "Monthly fee": "每月学费",
+    "Updates as you fill in the form. Before cancelled lessons and days off.": "填表时会自动更新。还没扣取消的课和请假。",
+    "each day": "每一天",
+    ":n day(s) a week": "每周 :n 天",
+    "RM :amount a month": "每月 RM :amount",
+    "teacher gets RM :amount": "老师拿 RM :amount",
+    "Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in from Fee Setting; change them if this class is different.": "每堂课 1 小时 30 分。每选一天，每月 :n 堂。学费和佣金已从收费设定带入；这堂课不一样就直接改。",
+    "Teacher commission": "老师佣金",
+    "Change classes": "修改课程",
+    "Total for running classes": "进行中课程合计"
 }

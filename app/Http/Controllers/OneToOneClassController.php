@@ -151,7 +151,9 @@ class OneToOneClassController extends Controller
             $class->teacher->notify(new OneToOneAssigned($class));
         }
 
-        return redirect()->route('one_to_one.index')->with('success', count($days) > 1
+        $back = (string) $request->input('back');   // e.g. back to the student's page it was added from
+
+        return redirect(str_starts_with($back, url('/')) ? $back : route('one_to_one.index'))->with('success', count($days) > 1
             ? __('1-to-1 class saved: :count times a week.', ['count' => count($days)])
             : __('1-to-1 class saved.'));
     }

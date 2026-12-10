@@ -183,6 +183,7 @@ class StudentController extends Controller
         return [
             'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             'defaultOneToOneFee' => Setting::oneToOneFee(),
+            'oneToOneLessons' => Setting::oneToOneLessons(),
             'school' => School::orderBy('name')->get(),
             'defaultDaycareFee' => Setting::daycareFee(),
             'defaultBathLunchFee' => Setting::bathLunchFee(),

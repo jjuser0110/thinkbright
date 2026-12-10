@@ -135,29 +135,42 @@
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
         <h6 class="mb-0">{{ __('1-to-1 classes') }}</h6>
         @if (auth()->user()->isAdmin())
-          <a href="{{ route('student.edit', $student) }}#one-to-one" class="btn btn-sm btn-outline-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Add / change classes') }}</a>
+          <div class="d-flex gap-2">
+            <a href="{{ route('one_to_one.create', ['student_id' => $student->id, 'back' => route('student.show', $student).'#one-to-one-card']) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add 1-to-1 class') }}</a>
+            <a href="{{ route('student.edit', $student) }}#one-to-one" class="btn btn-sm btn-outline-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Change classes') }}</a>
+          </div>
         @endif
       </div>
       <div class="card-body table-responsive">
         <table class="table align-middle mb-0">
           <thead>
-            <tr><th>{{ __('Class') }}</th><th>{{ __('Days & time') }}</th><th>{{ __('Teacher') }}</th><th class="text-end">{{ __('Fee / month') }}</th><th>{{ __('Period') }}</th></tr>
+            <tr><th>{{ __('Class') }}</th><th>{{ __('Days & time') }}</th><th>{{ __('Teacher') }}</th><th class="text-end">{{ __('Fee / month') }}</th>@if (auth()->user()->isAdmin())<th class="text-end">{{ __('Teacher commission') }}</th>@endif<th>{{ __('Period') }}</th></tr>
           </thead>
           <tbody>
             @foreach ($oneToOne as $c)
               @php $ended = ! $c->is_active || ($c->end_date && $c->end_date->lt(today())); @endphp
               <tr @class(['text-secondary' => $ended])>
-                <td class="text-sm"><i class="fa-solid fa-user text-xs me-1"></i>@if (auth()->user()->isAdmin())<a href="{{ route('one_to_one.edit', $c) }}">{{ __('1-to-1') }} {{ $c->subject }}</a>@else{{ __('1-to-1') }} {{ $c->subject }}@endif</td>
+                <td class="text-sm"><i class="fa-solid fa-user text-xs me-1"></i>@if (auth()->user()->isAdmin())<a href="{{ route('one_to_one.edit', [$c, 'back' => route('student.show', $student).'#one-to-one-card']) }}">{{ __('1-to-1') }} {{ $c->subject }}</a>@else{{ __('1-to-1') }} {{ $c->subject }}@endif</td>
                 <td class="text-sm">{{ $c->dayName() }}<br><span class="text-xs">{{ $c->timeRange() }}</span></td>
                 <td class="text-sm">{{ $c->teacher?->name ?? '-' }}</td>
                 <td class="text-sm text-end">{{ $rm($c->monthly_fee) }}</td>
+                @if (auth()->user()->isAdmin())<td class="text-sm text-end">{{ rtrim(rtrim(number_format((float) $c->commission_percent, 2), '0'), '.') }}% <span class="text-xs text-secondary">(RM {{ $rm((float) $c->monthly_fee * (float) $c->commission_percent / 100) }})</span></td>@endif
                 <td class="text-sm">{{ $c->start_date?->format('d M Y') }} – {{ $c->end_date?->format('d M Y') ?? __('ongoing') }}@unless ($c->is_active) <span class="tb-pill tb-pill-cancelled">{{ __('Inactive') }}</span>@endunless</td>
               </tr>
             @endforeach
             @if ($oneToOne->isEmpty())
-              <tr><td colspan="5" class="text-sm text-secondary">{{ __('Not in any class.') }}</td></tr>
+              <tr><td colspan="6" class="text-sm text-secondary">{{ __('Not in any class.') }}</td></tr>
             @endif
           </tbody>
+          @php $running = $oneToOne->filter(fn ($c) => $c->is_active && (! $c->end_date || $c->end_date->gte(today()))); @endphp
+          @if ($running->isNotEmpty())
+            <tfoot><tr class="font-weight-bold">
+              <td colspan="3" class="text-sm">{{ __('Total for running classes') }} ({{ $running->count() }})</td>
+              <td class="text-sm text-end">{{ $rm($running->sum(fn ($c) => (float) $c->monthly_fee)) }}</td>
+              @if (auth()->user()->isAdmin())<td class="text-sm text-end">RM {{ $rm($running->sum(fn ($c) => (float) $c->monthly_fee * (float) $c->commission_percent / 100)) }}</td>@endif
+              <td></td>
+            </tr></tfoot>
+          @endif
         </table>
       </div>
     </div>

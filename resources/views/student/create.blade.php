@@ -4,8 +4,16 @@
 
 @section('body')
 @php $s = $student ?? null; @endphp
-<form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}">
+<form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
+  <nav class="tb-steps card mb-4 position-sticky" style="top:.5rem;z-index:20" aria-label="{{ __('Form sections') }}">
+    <div class="card-body py-2 d-flex flex-wrap gap-1 align-items-center">
+      @foreach ([['details', __('Details'), 'fa-id-card'], ['parents', __('Parents'), 'fa-users'], ['services', __('Daycare services'), 'fa-child-reaching'], ['one-to-one', __('1-to-1 classes'), 'fa-chalkboard-user']] as $n => [$id, $label, $icon])
+        <a href="#{{ $id }}" class="btn btn-sm btn-outline-secondary mb-0"><span class="badge bg-gradient-primary me-1">{{ $n + 1 }}</span><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</a>
+      @endforeach
+      <span class="ms-auto text-sm">{{ __('Monthly fee') }}: <strong>RM <span data-sum-total>0.00</span></strong></span>
+    </div>
+  </nav>
   <div class="row g-4">
     <div class="col-xl-7">
       <div class="card mb-4" id="details">
@@ -102,21 +110,23 @@
           @foreach ($services as $key => [$label, $hint])
             <div class="border rounded-3 p-3 mb-3">
               <div class="form-check form-switch ps-0 d-flex align-items-center">
-                <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" @checked(old($key, $s->{$key} ?? false))>
+                <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" data-service="{{ $key }}" @checked(old($key, $s->{$key} ?? false))>
                 <label class="form-check-label mb-0 font-weight-bold" for="{{ $key }}">{{ $label }}</label>
               </div>
               <div class="mt-2">
                 <label class="form-label text-xs mb-1" for="{{ $key }}_fee">{{ __('Custom amount (RM / month)') }}</label>
-                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" @if ($key === 'transport') data-transport-input @endif>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" data-service-fee="{{ $key }}" data-default="{{ ['daycare' => $defaultDaycareFee, 'bath_lunch' => $defaultBathLunchFee, 'transport' => 0][$key] }}" @if ($key === 'transport') data-transport-input @endif>
               </div>
             </div>
           @endforeach
+          <div class="border-top pt-3 text-sm" data-summary>
+            <p class="text-xs text-uppercase font-weight-bold text-secondary mb-2">{{ __('Monthly fee') }}</p>
+            <div class="d-flex justify-content-between"><span>{{ __('Daycare services') }}</span><span>RM <span data-sum-services>0.00</span></span></div>
+            <div class="d-flex justify-content-between"><span>{{ __('1-to-1 classes') }}</span><span>RM <span data-sum-classes>0.00</span></span></div>
+            <div class="d-flex justify-content-between border-top mt-2 pt-2"><strong>{{ __('Total') }}</strong><strong>RM <span data-sum-total>0.00</span></strong></div>
+            <p class="text-xs text-secondary mb-0 mt-1">{{ __('Updates as you fill in the form. Before cancelled lessons and days off.') }}</p>
+          </div>
           @if ($s)
-            @php $c = $s->monthlyCharges(); @endphp
-            <div class="d-flex justify-content-between text-sm border-top pt-3">
-              <span>{{ __('Current monthly total') }}</span>
-              <strong>RM {{ number_format($c['total'], 2) }}</strong>
-            </div>
             @if ($s->transportFeeMissing())
               <p class="text-xs text-warning mb-0 mt-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Transport is ticked but this school has no transport fee set.') }}</p>
             @endif
@@ -129,9 +139,12 @@
   @include('student._one_to_one')
 
   <div class="mt-4">@include('layouts.partials.class_clash')</div>
-  <div class="d-flex gap-2 mt-4">
-    <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-    <a href="{{ route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+  <div class="card position-sticky mt-4" style="bottom:.5rem;z-index:20">
+    <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+      <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
+      <a href="{{ $s ? route('student.show', $s) : route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+      <span class="ms-auto text-sm">{{ __('Monthly fee') }}: <strong>RM <span data-sum-total>0.00</span></strong></span>
+    </div>
   </div>
 </form>
 
@@ -147,6 +160,31 @@
     }
     school.addEventListener('change', update);
     update();
+  })();
+  // Live monthly fee: ticked services (custom amount or default) + 1-to-1 classes kept + new class rows.
+  (function () {
+    function money(v) { return (Math.round(v * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function sum() {
+      var services = 0, classes = 0;
+      document.querySelectorAll('[data-service]').forEach(function (box) {
+        if (!box.checked) return;
+        var input = document.querySelector('[data-service-fee="' + box.dataset.service + '"]'), v = parseFloat(input.value);
+        if (isNaN(v)) {
+          v = parseFloat(input.dataset.default) || 0;
+          if (box.dataset.service === 'transport') { var o = document.getElementById('school_id').selectedOptions[0]; v = o ? (parseFloat(o.dataset.transport) || 0) : 0; }
+        }
+        services += v;
+      });
+      document.querySelectorAll('[data-existing-fee]').forEach(function (c) { classes += parseFloat(c.dataset.existingFee) || 0; });
+      document.querySelectorAll('[data-class-row]').forEach(function (r) { classes += parseFloat(r.dataset.total) || 0; });
+      document.querySelectorAll('[data-sum-services]').forEach(function (e) { e.textContent = money(services); });
+      document.querySelectorAll('[data-sum-classes]').forEach(function (e) { e.textContent = money(classes); });
+      document.querySelectorAll('[data-sum-total]').forEach(function (e) { e.textContent = money(services + classes); });
+    }
+    document.getElementById('student-form').addEventListener('input', sum);
+    document.getElementById('student-form').addEventListener('change', sum);
+    document.addEventListener('tb-fees', sum);
+    sum();
   })();
 </script>
 @endpush

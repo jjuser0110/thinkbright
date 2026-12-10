@@ -36,19 +36,21 @@
       @endforeach
     </div>
     <div class="col-12">
-      <details @if (isset($row['monthly_fee']) || isset($row['commission_percent'])) open @endif>
-        <summary class="text-xs text-secondary">{{ __('More: fee and commission') }}</summary>
-        <div class="row g-2 mt-1">
-          <div class="col-md-4">
-            <label class="form-label text-xs mb-1">{{ __('Fee (RM / month)') }}</label>
-            <input type="number" step="0.01" min="0" class="form-control form-control-sm" name="new_classes[{{ $i }}][monthly_fee]" value="{{ $row['monthly_fee'] ?? '' }}" placeholder="{{ number_format($defaultOneToOneFee, 2) }}">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label text-xs mb-1">{{ __('Teacher commission (%)') }}</label>
-            <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="new_classes[{{ $i }}][commission_percent]" value="{{ $row['commission_percent'] ?? '' }}" placeholder="50">
-          </div>
+      <div class="row g-2 align-items-end bg-gray-100 rounded-3 p-2 mx-0" data-fee-box>
+        <div class="col-md-3">
+          <label class="form-label text-xs mb-1">{{ __('Fee per lesson (RM)') }}</label>
+          <input type="number" step="0.01" min="0" class="form-control form-control-sm" data-per-lesson value="{{ isset($row['monthly_fee']) && $row['monthly_fee'] !== '' ? number_format((float) $row['monthly_fee'] / $oneToOneLessons, 2, '.', '') : number_format($defaultOneToOneFee / $oneToOneLessons, 2, '.', '') }}">
         </div>
-      </details>
+        <div class="col-md-3">
+          <label class="form-label text-xs mb-1">{{ __('Fee (RM / month)') }} <span class="text-secondary">· {{ __('each day') }}</span></label>
+          <input type="number" step="0.01" min="0" class="form-control form-control-sm" name="new_classes[{{ $i }}][monthly_fee]" data-month-fee value="{{ $row['monthly_fee'] ?? number_format($defaultOneToOneFee, 2, '.', '') }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label text-xs mb-1">{{ __('Teacher commission (%)') }}</label>
+          <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="new_classes[{{ $i }}][commission_percent]" data-commission value="{{ $row['commission_percent'] ?? 50 }}">
+        </div>
+        <div class="col-md-4 text-xs lh-sm" data-fee-preview></div>
+      </div>
     </div>
   </div>
 </div>

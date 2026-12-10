@@ -25,9 +25,17 @@ class OneToOneTimetableController extends Controller
             ->orderBy('start_time')
             ->get();
 
+        // The grid shows one real week (this week unless another is picked), always up to date:
+        // make-ups, cover teachers and leave included; clashes flagged.
+        $monday = \App\Support\WeekTimetable::monday($request->query('week'));
+        $rows = \App\Support\WeekTimetable::rows($monday, null)
+            ->when($teacherId, fn ($r) => $r->where('teacher_id', $teacherId))
+            ->when(! $teacherId, fn ($r) => $r->whereIn('class_id', $classes->pluck('id')))->values();
+        $clashes = \App\Support\WeekTimetable::clashes($rows);
+        $rows = $rows->map(fn ($r) => $r + ['clash' => isset($clashes[\App\Support\WeekTimetable::key($r)])]);
         $week = [];
         foreach (OneToOneClass::DAYS as $day => $name) {
-            $slots = $classes->where('day', $day)->values();
+            $slots = $rows->filter(fn ($r) => \Carbon\Carbon::parse($r['date'])->dayOfWeekIso === $day)->values();
             // Saturday and Sunday only show when something is on.
             if ($day <= 5 || $slots->isNotEmpty()) {
                 $week[$day] = $slots;
@@ -58,11 +66,9 @@ class OneToOneTimetableController extends Controller
                 ? User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
                 : collect(),
             'teacherId' => $teacherId,
-            // Any week with real dates, live (no publishing): this week unless another is picked.
-            'weekStart' => $monday = \App\Support\WeekTimetable::monday($request->query('week')),
-            'weekRows' => \App\Support\WeekTimetable::rows($monday, null)
-                ->when($teacherId, fn ($r) => $r->where('teacher_id', $teacherId))
-                ->when(! $teacherId, fn ($r) => $r->whereIn('class_id', $classes->pluck('id')))->values(),
+            'weekStart' => $monday,
+            'weekLessons' => $rows->where('kind', '!=', 'leave')->count(),
+            'clashCount' => count($clashes),
         ]);
     }
 }

@@ -11,9 +11,9 @@
 @section('body')
 <div class="row g-3 mb-3">
   @foreach ([
-    [__('1 week'), __(':n lesson(s)', ['n' => $count]), 'fa-calendar-week', ''],
+    [__('This week'), __(':n lesson(s)', ['n' => $weekLessons]), 'fa-calendar-week', ''],
     [$monthName, __(':n lesson(s)', ['n' => $thisMonth]), 'fa-calendar-days', 'text-primary'],
-  ] as [$label, $value, $icon, $color])
+  ] + ($admin && $clashCount ? [[__('Time clash'), __(':n lesson(s)', ['n' => $clashCount]), 'fa-triangle-exclamation', 'text-warning']] : []) as [$label, $value, $icon, $color])
     <div class="col-6 col-md-3">
       <div class="card h-100"><div class="card-body p-3">
         <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
@@ -27,9 +27,10 @@
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
       <h6 class="mb-0">{{ __('1-to-1 weekly timetable') }}@if ($teacherName) · {{ $teacherName }}@endif</h6>
-      <p class="text-sm text-secondary mb-0">{{ __(':count class(es) running or starting soon.', ['count' => $count]) }}</p>
+      <p class="text-sm text-secondary mb-0">{{ $weekStart->format('d M') }} – {{ $weekStart->copy()->addDays(6)->format('d M Y') }} · {{ __('always up to date') }}</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center no-print">
+      @include('one_to_one._week_nav')
       @if ($admin)
         <form method="GET">
           <select name="teacher_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
@@ -49,24 +50,32 @@
         <thead>
           <tr>
             @foreach ($week as $day => $slots)
-              <th class="text-center {{ $day === $today ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}</th>
+              @php $date = $weekStart->copy()->addDays($day - 1); @endphp
+              <th class="text-center {{ $date->isToday() ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}<span class="d-block text-xs font-weight-normal">{{ $date->format('d M') }}</span></th>
             @endforeach
           </tr>
         </thead>
         <tbody>
           <tr>
             @foreach ($week as $day => $slots)
-              <td class="{{ $day === $today ? 'tb-today' : '' }}">
-                @forelse ($slots as $class)
-                  <div class="tb-slot">
-                    <span class="tb-slot-time">{{ $class->timeRange() }}</span>
-                    <span>{{ $class->subject }}</span>
-                    <span class="d-block text-xs"><i class="fa-solid fa-child me-1"></i>{{ $class->student?->name }}</span>
-                    @if (! $teacherId && $class->teacher)
-                      <span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $class->teacher->name }}</span>
+              <td class="{{ $weekStart->copy()->addDays($day - 1)->isToday() ? 'tb-today' : '' }}">
+                @forelse ($slots as $r)
+                  <div class="tb-slot {{ $r['kind'] === 'leave' ? 'opacity-6' : '' }}" @if ($admin && $r['clash']) style="box-shadow:0 0 0 2px #f53939" @endif>
+                    <span class="tb-slot-time">{{ $r['start'] }}–{{ $r['end'] }}</span>
+                    <span>{{ $r['subject'] }}</span>
+                    <span class="d-block text-xs"><i class="fa-solid fa-child me-1"></i>{{ $r['student'] }}</span>
+                    @if (! $teacherId && $r['teacher'])
+                      <span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $r['teacher'] }}</span>
                     @endif
-                    @if ($class->start_date && $class->start_date->isFuture())
-                      <span class="d-block text-xs text-warning">{{ __('Starts :date', ['date' => $class->start_date->format('d M')]) }}</span>
+                    @if ($r['kind'] === 'cover')<span class="badge bg-gradient-info">{{ __('Cover teacher') }}</span>
+                    @elseif ($r['kind'] === 'makeup')<span class="badge bg-gradient-primary">{{ __('Make-up') }}</span>
+                    @elseif ($r['kind'] === 'leave')<span class="badge bg-gradient-secondary">{{ __('On leave') }}</span>@endif
+                    @if ($admin && $r['clash'])<span class="badge bg-gradient-danger">{{ __('Time clash') }}</span>@endif
+                    @if ($admin)
+                      <span class="d-block no-print mt-1">
+                        <a href="{{ route('one_to_one.edit', ['one_to_one' => $r['class_id'], 'back' => request()->fullUrl()]) }}" class="text-xs"><i class="fa-solid fa-pen me-1"></i>{{ $r['clash'] ? __('Change time / teacher') : __('Edit') }}</a>
+                        @if (in_array($r['kind'], ['makeup', 'cover', 'leave'], true))<a href="{{ route('makeup.index') }}" class="text-xs ms-2">{{ __('Make-ups') }}</a>@endif
+                      </span>
                     @endif
                   </div>
                 @empty
@@ -83,7 +92,4 @@
     @endif
   </div>
 </div>
-@isset($weekStart)
-@include('one_to_one._week', ['showClashes' => auth()->user()->isAdmin()])
-@endisset
 @endsection

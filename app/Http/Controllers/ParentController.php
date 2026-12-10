@@ -58,10 +58,8 @@ class ParentController extends Controller
 
         $monday = \App\Support\WeekTimetable::monday($request->query('week'));
 
-        return view('student.timetable', ['student' => $child, 'week' => \App\Support\StudentTimetable::week($child),
-            'back' => route('parent.home', ['child' => $child->id]),
-            // Any week with real dates, always up to date.
-            'weekStart' => $monday, 'weekRows' => \App\Support\WeekTimetable::rows($monday, null)->where('student_id', $child->id)->values()]);
+        return view('student.timetable', ['student' => $child, 'week' => \App\Support\StudentTimetable::week($child, $monday),
+            'back' => route('parent.home', ['child' => $child->id]), 'weekStart' => $monday]);
     }
 
     /** Receipt data (for the PDF) of a paid bill of one of the parent's children. */

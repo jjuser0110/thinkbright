@@ -43,8 +43,10 @@ class OneToOneTimesPerWeekTest extends TestCase
         $this->assertSame(2, OneToOneClass::where('subject', 'Maths')->where('monthly_fee', 200)->count());
 
         // December 2026 from the 1st: 4 Mondays (7, 14, 21, 28) and 5 Wednesdays (2, 9, 16, 23, 30).
-        $this->actingAs($amy)->get(route('one_to_one_timetable'))->assertOk()
-            ->assertSeeInOrder(['1 week', '2 lesson(s)'])
+        // This week (30 Nov – 6 Dec) has only Wed 2 Dec, the class starts 1 Dec; next week has both.
+        $this->actingAs($amy)->get(route('one_to_one_timetable'))->assertOk()->assertSeeInOrder(['This week', '1 lesson(s)']);
+        $this->get(route('one_to_one_timetable', ['week' => '2026-12-07']))->assertOk()
+            ->assertSeeInOrder(['This week', '2 lesson(s)'])
             ->assertSeeInOrder(['December 2026', '9 lesson(s)']);
 
         // The single-day form still works.

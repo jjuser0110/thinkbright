@@ -390,3 +390,9 @@ tr.tb-paid > td { background-color: #c8f7c5 !important; }
 .form-control, .form-select, .form-control-sm, .form-select-sm,
 .select2-container .select2-selection__rendered { font-size: var(--tb-fs-body) !important; }
 .tb-actions i, .tb-actions svg { font-size: .875rem; width: 1rem; text-align: center; }
+
+/* Desktop: slimmer top bar so the page title sits closer to it (no title in the bar itself). */
+@media (min-width: 1200px) {
+  .tb-topbar { padding-top: .25rem !important; padding-bottom: .25rem !important; margin-top: .25rem !important; }
+  .main-content > .container-fluid.py-4 { padding-top: .5rem !important; }
+}

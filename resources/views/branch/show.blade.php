@@ -4,12 +4,12 @@
 
 @push('styles')
 <style>
-  #staff-table td, #staff-table th, #students-table td, #students-table th { padding: .45rem !important; font-size: .8rem !important; }
+  #staff-table td, #staff-table th, #students-table td, #students-table th { padding: .45rem !important; }
 </style>
 @endpush
 
 @section('body')
-<x-page-header :title="$branch->name" :subtitle="$branch->displayName()" :back="route('branch.index')">
+<x-page-header :title="$branch->name" :subtitle="$branch->displayName()">
   <a href="{{ route('branch.performance', ['branch' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
   <a href="{{ route('branch.transfer', ['to' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-user-plus me-1"></i>{{ __('Add people from other branches') }}</a>
   <a href="{{ route('branch.edit', $branch) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>

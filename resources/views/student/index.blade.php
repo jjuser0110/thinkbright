@@ -4,7 +4,7 @@
 
 @push('styles')
 <style>
-  #student-table td, #student-table th { padding: .5rem !important; font-size: .8rem !important; }
+  #student-table td, #student-table th { padding: .5rem !important; }
   .tb-svc { background: none; border: 0; padding: 0 .2rem; cursor: pointer; }
   .tb-tile { flex: 1 1 170px; text-decoration: none; }
   .tb-tile.active .card { box-shadow: 0 0 0 2px #cb0c9f; }

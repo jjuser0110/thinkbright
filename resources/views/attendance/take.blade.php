@@ -3,7 +3,7 @@
 @section('title', __('Attendance'))
 
 @section('body')
-<x-page-header :title="\App\Support\ClassSessions::title($class)" :subtitle="__($date->format('l')).', '.$date->format('d M Y').' · '.$class->timeRange().($class->teacher ? ' · '.$class->teacher->name : '')" :back="$back" />
+<x-page-header :title="\App\Support\ClassSessions::title($class)" :subtitle="__($date->format('l')).', '.$date->format('d M Y').' · '.$class->timeRange().($class->teacher ? ' · '.$class->teacher->name : '')" />
 <form method="POST" action="{{ route('attendance.save', [$type, $class->id, $date->format('Y-m-d')]) }}">
   @csrf
   <input type="hidden" name="back" value="{{ $back }}">

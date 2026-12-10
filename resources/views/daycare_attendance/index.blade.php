@@ -4,12 +4,16 @@
 
 @section('body')
 <x-page-header :title="__('Daycare Attendance')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')">
-<form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
-  <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Previous day') }}"><i class="fa-solid fa-chevron-left"></i></a>
-  <input type="date" name="date" class="form-control form-control-sm" style="max-width:11rem" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}" onchange="this.form.submit()" aria-label="{{ __('Date') }}">
+{{-- One row: previous day, date, next day, Today. Next and Today stay in place (greyed out) on today, so the row does not jump. --}}
+<form method="GET" class="tb-date-nav">
+  <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Previous day') }}" aria-label="{{ __('Previous day') }}"><i class="fa-solid fa-chevron-left"></i></a>
+  <input type="date" name="date" class="form-control form-control-sm" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}" onchange="this.form.submit()" aria-label="{{ __('Date') }}">
   @if ($date->lt(today()))
-    <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Next day') }}"><i class="fa-solid fa-chevron-right"></i></a>
-    <a href="{{ route('daycare_attendance.index') }}" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Today') }}</a>
+    <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Next day') }}" aria-label="{{ __('Next day') }}"><i class="fa-solid fa-chevron-right"></i></a>
+    <a href="{{ route('daycare_attendance.index') }}" class="btn btn-sm btn-outline-secondary">{{ __('Today') }}</a>
+  @else
+    <span class="btn btn-sm btn-outline-secondary disabled" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+    <span class="btn btn-sm btn-outline-secondary disabled" aria-hidden="true">{{ __('Today') }}</span>
   @endif
 </form>
 </x-page-header>

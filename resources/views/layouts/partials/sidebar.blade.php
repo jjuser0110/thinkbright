@@ -56,7 +56,7 @@
     ['label' => 'Payroll', 'icon' => $icon('payroll'), 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
     ['label' => 'Leave applications', 'icon' => $icon('leave'), 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
 
-    ['heading' => 'Money', 'admin' => true],
+    ['heading' => 'Finance', 'admin' => true],
     ['label' => 'Monthly fees', 'icon' => $icon('fees'), 'route' => 'account_month.index', 'pattern' => ['account_month.*', 'receipt.*'], 'admin' => true],
     ['label' => 'Other income', 'icon' => $icon('income'), 'route' => 'extra_received.index', 'pattern' => ['extra_received.*'], 'admin' => true],
     ['label' => 'Expenses', 'icon' => $icon('expenses'), 'route' => 'payment.index', 'pattern' => ['payment.*', 'recurring_expense.*'], 'admin' => true],

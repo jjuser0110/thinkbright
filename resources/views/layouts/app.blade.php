@@ -37,11 +37,6 @@
   <main class="main-content position-relative max-height-vh-100 h-100 mt-1 border-radius-lg">
     @include('layouts.partials.topbar')
 
-    @superadmin
-      {{-- The superadmin always sees whose data is on screen. --}}
-      <div class="tb-viewing no-print"><i class="fa-solid fa-code-branch"></i><span>{{ __('Viewing') }}:</span> <strong>{{ \App\Support\BranchContext::current()?->name ?? __('All branches') }}</strong></div>
-    @endsuperadmin
-
     <div class="container-fluid py-4">
       {{-- Tabs for pages that share one sidebar entry (see App\Support\Ui::tabGroups). --}}
       <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />

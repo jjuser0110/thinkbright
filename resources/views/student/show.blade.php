@@ -8,7 +8,7 @@
 @endphp
 
 @section('body')
-<x-page-header :title="$student->name" :subtitle="$student->c_name" :back="route('student.index')">
+<x-page-header :title="$student->name" :subtitle="$student->c_name">
   @unless ($student->is_active)<x-status value="inactive" :label="__('Inactive')" />@endunless
   <a href="{{ route('student.timetable', $student) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-calendar-week me-1"></i>{{ __('Weekly timetable') }}</a>
   <a href="{{ route('student.edit', $student) }}#details" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>

@@ -3,7 +3,7 @@
 @section('title', __('Timetable').' · '.$student->name)
 
 @section('body')
-<x-page-header :title="$student->name.($student->c_name ? ' '.$student->c_name : '')" :subtitle="__('Weekly timetable').' · '.$weekStart->format('d M').' – '.$weekStart->copy()->addDays(6)->format('d M Y')" :back="$back">
+<x-page-header :title="$student->name.($student->c_name ? ' '.$student->c_name : '')" :subtitle="__('Weekly timetable').' · '.$weekStart->format('d M').' – '.$weekStart->copy()->addDays(6)->format('d M Y')">
   <div class="d-flex flex-wrap gap-2 no-print">
     @include('one_to_one._week_nav')
     <button type="button" class="btn btn-sm bg-gradient-primary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>

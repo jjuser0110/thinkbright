@@ -3,7 +3,7 @@
 @section('title', __('Transactions'))
 
 @section('body')
-<x-page-header :title="($bankAccount->bank->name ?? '').' - '.$bankAccount->account_name" :subtitle="$bankAccount->account_no" :back="route('bank_account.index')">
+<x-page-header :title="($bankAccount->bank->name ?? '').' - '.$bankAccount->account_name" :subtitle="$bankAccount->account_no">
   <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
   <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
 </x-page-header>

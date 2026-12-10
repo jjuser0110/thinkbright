@@ -4,7 +4,7 @@
 
 @section('body')
 @php $s = $student ?? null; @endphp
-<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name : null" :back="$s ? route('student.show', $s) : route('student.index')" />
+<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name : null" />
 <form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
   <div class="row g-4">

@@ -4,7 +4,7 @@
 
 @section('body')
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" :back="route('bank.index')" />
+<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" />
 <div>
   <div class="card">
       <div class="card-body p-3">

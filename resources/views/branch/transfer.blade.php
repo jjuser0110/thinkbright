@@ -3,7 +3,7 @@
 @section('title', __('Transfer between branches'))
 
 @section('body')
-<x-page-header :title="__('Transfer between branches')" :back="route('branch.index')" />
+<x-page-header :title="__('Transfer between branches')" />
 <div class="row g-4">
   <div class="col-xl-6">
     <div class="card">

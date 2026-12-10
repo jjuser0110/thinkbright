@@ -3,7 +3,7 @@
 @section('title', $branch->exists ? __('Edit Branch') : __('Add Branch'))
 
 @section('body')
-<x-page-header :title="$branch->exists ? __('Edit Branch') : __('Add Branch')" :back="$branch->exists ? route('branch.show', $branch) : route('branch.index')" />
+<x-page-header :title="$branch->exists ? __('Edit Branch') : __('Add Branch')" />
 <div class="row">
   <div class="col-lg-7">
     <div class="card">

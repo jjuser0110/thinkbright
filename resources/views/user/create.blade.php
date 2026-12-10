@@ -3,7 +3,7 @@
 @section('title', isset($user) ? __('Edit Teacher') : __('Add Teacher'))
 
 @section('body')
-<x-page-header :title="isset($user) ? __('Edit Teacher') : __('Add Teacher')" :subtitle="isset($user) ? $user->name : null" :back="route('user.index')" />
+<x-page-header :title="isset($user) ? __('Edit Teacher') : __('Add Teacher')" :subtitle="isset($user) ? $user->name : null" />
 <form method="POST" action="{{ isset($user) ? route('user.update', $user) : route('user.store') }}">
   @csrf
   <div class="row g-4">

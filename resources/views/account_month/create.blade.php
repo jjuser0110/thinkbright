@@ -3,7 +3,7 @@
 @section('title', __('Add Account Month'))
 
 @section('body')
-<x-page-header :title="__('Add Account Month')" :back="route('account_month.index')" />
+<x-page-header :title="__('Add Account Month')" />
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
 <div>
   <div class="card">

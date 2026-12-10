@@ -43,25 +43,35 @@
 @include('payment._regular')
 
 {{-- 4. Everything spent this month --}}
-<div class="card">
-  <div class="card-header pb-0">
-    <h6 class="tb-card-title mb-1">{{ __('All expenses this month') }}</h6>
-    @if ($byCategory->isNotEmpty())
-      <p class="mb-2">@foreach ($byCategory as $label => $sum)<span class="badge bg-light text-dark me-1 mb-1">{{ $label }} · RM {{ $rm($sum) }}</span>@endforeach</p>
-    @endif
-    <ul class="nav nav-tabs">
-      <li class="nav-item"><a class="nav-link {{ $tab === 'all' ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym]) }}">{{ __('All') }} ({{ $all->count() }})</a></li>
-      @foreach (\App\Models\Payment::TABS as $key => [$label])
-        <li class="nav-item"><a class="nav-link {{ $tab === $key ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym, 'tab' => $key]) }}">{{ __($label) }} ({{ $all->filter(fn ($p) => $p->tab() === $key)->count() }})</a></li>
-      @endforeach
-    </ul>
+<div class="card" id="all-expenses">
+  {{-- Title and the total of what is listed, on one line --}}
+  <div class="card-header pb-0 d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+    <h6 class="tb-card-title">{{ __('All expenses this month') }}</h6>
+    <div class="text-sm">
+      @if ($tab !== 'all')
+        <strong>{{ __(\App\Models\Payment::TABS[$tab][0]) }} {{ __('total') }}: RM {{ $rm($payment->sum('amount')) }}</strong> <span class="text-secondary">({{ $payment->count() }})</span>
+      @else
+        <strong>{{ __('Total') }}: RM {{ $rm($all->sum('amount')) }}</strong> <span class="text-secondary">({{ $all->count() }})</span>
+      @endif
+    </div>
   </div>
   <div class="card-body pt-3">
-    @if ($tab !== 'all')
-      <p class="text-sm mb-2"><strong>{{ __(\App\Models\Payment::TABS[$tab][0]) }} {{ __('total') }}: RM {{ $rm($payment->sum('amount')) }}</strong> ({{ $payment->count() }})</p>
+    {{-- Filter: same pill tabs as the rest of the app; each shows how many entries it has --}}
+    <nav class="tb-page-tabs shadow-none p-0 mb-2" aria-label="{{ __('Category') }}">
+      <a class="{{ $tab === 'all' ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym]) }}#all-expenses">{{ __('All') }} ({{ $all->count() }})</a>
+      @foreach (\App\Models\Payment::TABS as $key => [$label])
+        <a class="{{ $tab === $key ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym, 'tab' => $key]) }}#all-expenses">{{ __($label) }} ({{ $all->filter(fn ($p) => $p->tab() === $key)->count() }})</a>
+      @endforeach
+    </nav>
+    {{-- Where the money went, by category (whole month) --}}
+    @if ($byCategory->isNotEmpty())
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <span class="tb-overline">{{ __('By category') }}</span>
+        @foreach ($byCategory as $label => $sum)<span class="tb-status tb-status-neutral">{{ $label }} · RM {{ $rm($sum) }}</span>@endforeach
+      </div>
     @endif
     <div class="table-responsive">
-      <table id="expense-table" class="table table-sm table-striped align-middle tb-list">
+      <table id="expense-table" class="table table-sm table-striped align-middle tb-list tb-stack-sm">
         <thead>
           <tr>
             @allbranches<th>{{ __('Branch') }}</th>@endallbranches
@@ -78,12 +88,12 @@
             <tr>
               @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
               @php($when = $c->bank_tx ? \Carbon\Carbon::parse($c->bank_tx->date) : $c->created_at)
-              <td class="text-nowrap" data-order="{{ $when?->format('Ymd') }}">{{ $when?->format('d/m') }}</td>
+              <td class="text-nowrap" data-order="{{ $when?->format('Ymd') }}">{{ $when?->format('d M') }}</td>
               <td style="word-break:break-word">{{ $c->title }}@if ($c->description)<div class="text-xs text-secondary">{{ $c->description }}</div>@endif</td>
-              <td>{{ $c->categoryLabel() }}</td>
-              <td class="text-end">{{ $rm($c->amount) }}</td>
-              <td class="text-sm">{{ $c->bank_tx ? trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) : __('Cash') }}</td>
-              <td class="text-nowrap">
+              <td><span class="tb-status tb-status-neutral">{{ $c->categoryLabel() }}</span></td>
+              <td class="text-end font-weight-bold" style="font-variant-numeric:tabular-nums">{{ $rm($c->amount) }}</td>
+              <td class="text-sm">@if ($c->bank_tx)<i class="fa-solid fa-building-columns text-secondary me-1"></i>{{ trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) }}@else<i class="fa-solid fa-money-bill text-secondary me-1"></i>{{ __('Cash') }}@endif</td>
+              <td class="text-nowrap text-end">
                 @if ($c->isAuto())
                   @if ($page = $c->sourcePage())
                     <a href="{{ $page[1] }}" class="text-sm" title="{{ __('Made automatically. Change it on its own page.') }}"><i class="fa-solid fa-lock me-1"></i>{{ $page[0] }}</a>
@@ -91,8 +101,10 @@
                     <i class="fa-solid fa-lock text-secondary"></i>
                   @endif
                 @else
-                  <a href="{{ route('payment.edit', $c) }}" title="{{ __('Edit') }}" class="me-2"><i class="fas fa-pencil-alt"></i></a>
-                  <button type="button" class="btn btn-link p-0 m-0 text-secondary" title="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this expense?')))){ window.location.href='{{ route('payment.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+                  <x-actions>
+                    <a href="{{ route('payment.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                    <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this expense?')))){ window.location.href='{{ route('payment.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+                  </x-actions>
                 @endif
               </td>
             </tr>

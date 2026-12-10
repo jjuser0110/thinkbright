@@ -3,7 +3,7 @@
 @section('title', __('Add/Edit Bank Account'))
 
 @section('body')
-<x-page-header :title="__('Add/Edit Bank Account')" :back="route('bank_account.index')" />
+<x-page-header :title="__('Add/Edit Bank Account')" />
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
 <div>
   <div class="card">

@@ -49,7 +49,7 @@
 @endpush
 
 @section('body')
-<x-page-header :title="__('Account').' '.$account_month->month.'/'.$account_month->year" :subtitle="\App\Support\BranchContext::viewingAll() ? $account_month->branch?->name : null" :back="route('account_month.index')">
+<x-page-header :title="__('Account').' '.$account_month->month.'/'.$account_month->year" :subtitle="\App\Support\BranchContext::viewingAll() ? $account_month->branch?->name : null">
   <div class="d-flex flex-wrap gap-2">
     <button type="button" class="btn btn-sm btn-outline-secondary mb-0" id="toggle-cols"
       data-show="{{ __('Show all columns') }}" data-hide="{{ __('Hide empty columns') }}">{{ __('Hide empty columns') }}</button>

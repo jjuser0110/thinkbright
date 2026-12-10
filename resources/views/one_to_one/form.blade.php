@@ -3,7 +3,7 @@
 @section('title', $class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class'))
 
 @section('body')
-<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" :back="request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index')" />
+<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" />
 <form method="POST" action="{{ $class->exists ? route('one_to_one.update', $class) : route('one_to_one.store') }}">
   @csrf
   @if (request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
@@ -99,7 +99,7 @@
     <div class="col-lg-5">
       <div class="card h-100">
         <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Fee & commission') }}</h6></div>
-        <div class="card-body">
+        <div class="card-body d-flex flex-column">
           <div class="mb-3">
             <label class="form-label" for="per_lesson">{{ __('Fee per lesson (RM)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="per_lesson" placeholder="{{ __('Optional: fills the monthly fee') }}">
@@ -125,16 +125,16 @@
             <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="is_active" name="is_active" value="1" @checked(old('is_active', $class->is_active ?? true))>
             <label class="form-check-label mb-0" for="is_active">{{ __('Active') }}</label>
           </div>
+          <div class="d-flex justify-content-end gap-2 mt-auto border-top pt-3">
+            <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
+            <a href="{{ request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
   <div class="mt-4">@include('layouts.partials.class_clash')</div>
-  <div class="tb-form-actions">
-    <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-    <a href="{{ request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-  </div>
 </form>
 
 @include('one_to_one._calendar')

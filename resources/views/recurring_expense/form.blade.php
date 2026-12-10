@@ -3,7 +3,7 @@
 @section('title', $item->exists ? __('Edit monthly bill') : __('Add monthly bill'))
 
 @section('body')
-<x-page-header :title="$item->exists ? __('Edit monthly bill') : __('Add monthly bill')" :back="route('recurring_expense.index')" />
+<x-page-header :title="$item->exists ? __('Edit monthly bill') : __('Add monthly bill')" />
 <div class="card">
   <div class="card-body">
     <form method="POST" action="{{ $item->exists ? route('recurring_expense.update', $item) : route('recurring_expense.store') }}" class="row g-3 mt-1">

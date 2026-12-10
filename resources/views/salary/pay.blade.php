@@ -3,7 +3,7 @@
 @section('title', __('Pay salary'))
 
 @section('body')
-<x-page-header :title="__('Pay salary')" :subtitle="($salary->user?->name).' · '.$salary->year_month" :back="route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)])" />
+<x-page-header :title="__('Pay salary')" :subtitle="($salary->user?->name).' · '.$salary->year_month" />
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="tb-card-title">{{ $salary->user?->name }} · {{ $salary->year_month }}</h6>

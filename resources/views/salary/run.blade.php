@@ -16,7 +16,7 @@
   $unpaid = $salaries->reject->isPaid();
 @endphp
 @include('layouts.partials.sheet_css')
-<x-page-header :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)" :back="route('salary.index')">
+<x-page-header :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <form method="GET" action="{{ route('salary.run') }}">
       <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Salary for month') }}">

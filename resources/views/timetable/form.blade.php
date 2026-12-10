@@ -5,7 +5,7 @@
 
 
 @section('body')
-<x-page-header :title="$slot->exists ? __('Edit timetable slot') : __('Add timetable slot')" :back="route('timetable.index')" />
+<x-page-header :title="$slot->exists ? __('Edit timetable slot') : __('Add timetable slot')" />
 <div class="row">
   <div class="col-lg-6">
     <div class="card">

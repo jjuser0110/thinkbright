@@ -15,7 +15,8 @@
   .tb-rep thead th { font-size: .65rem !important; text-transform: uppercase; color: #8392ab; font-weight: 700; }
   .tb-types .nav-link { font-size: .8rem; padding: .4rem .9rem; color: #67748e; border-radius: .5rem; }
   .tb-types .nav-link.active { background: linear-gradient(310deg, #7928ca, #ff0080) !important; color: #fff !important; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
-  .tb-pl { max-width: 980px; }
+  .tb-pl { width: 100%; }
+  .tb-pl td, .tb-pl th { vertical-align: middle; }
   .tb-pl td.num, .tb-pl th.num { width: 130px; }
   .tb-pl td:last-child, .tb-pl th:last-child { width: 150px; }
   .tb-pl td, .tb-pl th { border-bottom: 1px solid #f0f2f5; }
@@ -243,7 +244,7 @@
 
       @case('receipts')
         <table class="table table-striped align-middle tb-rep mb-0">
-          <thead><tr><th>{{ __('Receipt no.') }}</th><th>{{ __('Date paid') }}</th><th>{{ __('Student') }}</th><th>{{ __('Bill month') }}</th><th class="num">{{ __('Amount') }}</th><th>{{ __('Paid into') }}</th><th>{{ __('Reference') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ __('Receipt no.') }}</th><th>{{ __('Date paid') }}</th><th>{{ __('Student') }}</th><th>{{ __('Bill month') }}</th><th class="num">{{ __('Amount') }}</th><th>{{ __('Paid into') }}</th><th>{{ __('Reference') }}</th><th class="text-center">{{ __('Receipt') }}</th></tr></thead>
           <tbody>
             @forelse ($accounts as $a)
               <tr>
@@ -254,7 +255,7 @@
                 <td class="num">{{ $rm($a->total) }}</td>
                 <td>{{ $a->paidIntoLabel() ?? __('Not recorded') }}</td>
                 <td>{{ $a->paid_ref }}</td>
-                <td><button type="button" class="btn btn-link btn-sm p-0 mb-0" data-receipt="{{ $a->id }}" title="{{ __('Download receipt') }}"><i class="fa-solid fa-file-arrow-down"></i></button></td>
+                <td class="text-center"><x-actions><button type="button" class="tb-act text-primary" data-receipt="{{ $a->id }}" title="{{ __('Receipt') }}" aria-label="{{ __('Receipt') }}"><i class="fa-solid fa-file-arrow-down"></i></button></x-actions></td>
               </tr>
             @empty
               <tr><td colspan="8" class="text-secondary">{{ __('No payments received.') }}</td></tr>

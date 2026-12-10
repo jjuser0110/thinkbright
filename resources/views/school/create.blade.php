@@ -3,7 +3,7 @@
 @section('title', isset($school) ? __('Edit School') : __('Add School'))
 
 @section('body')
-<x-page-header :title="isset($school) ? __('Edit School') : __('Add School')" :back="route('school.index')" />
+<x-page-header :title="isset($school) ? __('Edit School') : __('Add School')" />
 <div class="row">
   <div class="col-lg-6">
     <div class="card">

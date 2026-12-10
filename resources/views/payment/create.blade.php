@@ -3,7 +3,7 @@
 @section('title', __('Add/Edit Payment'))
 
 @section('body')
-<x-page-header :title="__('Add/Edit Payment')" :back="route('payment.index')" />
+<x-page-header :title="__('Add/Edit Payment')" />
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
 <div>
   <div class="card">

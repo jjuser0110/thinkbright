@@ -22,7 +22,7 @@
   </div>
   <div class="card-body pt-3">
     <div class="table-responsive">
-      <table id="income-table" class="table table-sm table-striped align-middle tb-list">
+      <table id="income-table" class="table table-striped align-middle tb-list">
         <thead>
           <tr>
             @allbranches<th>{{ __('Branch') }}</th>@endallbranches

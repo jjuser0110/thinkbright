@@ -44,7 +44,7 @@
     </div>
   </div>
   <div class="card-body">
-    <table id="o2o-table" class="table table-striped align-middle">
+    <table id="o2o-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Student') }}</th>

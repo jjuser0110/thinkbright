@@ -161,3 +161,13 @@ tr.tb-paid > td { background-color: #c8f7c5 !important; }
 /* Older list pages: actions stay on one line */
 .tb-list td:last-child { white-space: nowrap; }
 .tb-list td .btn { margin-bottom: 0; }
+
+/* One look for every list table (pattern of Monthly Account): small grey uppercase headers, even rows, icon actions. */
+.tb-list thead th { font-size: .65rem; text-transform: uppercase; letter-spacing: .02em; color: #8392ab; font-weight: 700; border-bottom: 1px solid #e9ecef; white-space: nowrap; }
+.tb-list td, .tb-list th { padding: .6rem .75rem !important; font-size: .85rem; vertical-align: middle; }
+.tb-list .tb-act a, .tb-list .tb-act button { background: none; border: 0; padding: 0; margin-left: .75rem; color: #67748e; text-decoration: none; }
+.tb-list .tb-act a:first-child, .tb-list .tb-act button:first-child { margin-left: 0; }
+.tb-list .tb-act a:hover, .tb-list .tb-act button:hover { color: #cb0c9f; }
+.tb-list tfoot td, .tb-list tfoot th { font-weight: 700; border-top: 2px solid #dee2e6; }
+.dataTables_wrapper .dataTables_filter input { border-radius: .5rem; }
+[data-theme="dark"] .tb-list thead th { color: #9ca3af; border-color: #374151; }

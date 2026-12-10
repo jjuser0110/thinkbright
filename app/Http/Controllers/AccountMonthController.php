@@ -25,6 +25,7 @@ class AccountMonthController extends Controller
         $account_month = AccountMonth::with('branch')->where('is_active', 1)->orderBy('id', 'DESC')->get();
         foreach ($account_month as $a) {
             $a->total = $a->accounts->sum('total');
+            $a->count = $a->accounts->count();
             $a->paid = $a->accounts->where('paid', '!=', null)->sum('total');
             // Each month only counts its own branch's income and costs.
             $a->extra_received = ExtraReceived::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
@@ -75,18 +76,26 @@ class AccountMonthController extends Controller
 
     public function sync(AccountMonth $account_month)
     {
-        $students = Student::ofBranch($account_month->branch_id)->active()->with('school')->get();
-        $added = 0;
-        foreach ($students as $s) {
-            $exists = Account::where('student_id', $s->id)->where('account_month_id', $account_month->id)->exists();
-            if (! $exists) {
-                $this->createPrefilled($s, $account_month);
-                $added++;
-            }
-        }
+        $added = $this->addMissingStudents($account_month);
 
         return redirect()->route('account_month.index')
             ->with('success', __(':count new student(s) added to :month.', ['count' => $added, 'month' => $account_month->month.'/'.$account_month->year]));
+    }
+
+    /** Rows for active students of the branch who are not on this month yet (past months are left alone). */
+    private function addMissingStudents(AccountMonth $account_month): int
+    {
+        if (BillRefresh::isPast($account_month)) {
+            return 0;
+        }
+        $have = Account::where('account_month_id', $account_month->id)->pluck('student_id')->all();
+        $added = 0;
+        foreach (Student::ofBranch($account_month->branch_id)->active()->whereNotIn('id', $have)->get() as $s) {
+            $this->createPrefilled($s, $account_month);
+            $added++;
+        }
+
+        return $added;
     }
 
     /**
@@ -120,6 +129,8 @@ class AccountMonthController extends Controller
 
     public function edit(AccountMonth $account_month)
     {
+        // Like Payroll: a student added after the month was made gets a row when the sheet is opened.
+        $this->addMissingStudents($account_month);
         // Unpaid bills of this month (or later) follow the students' current services and 1-to-1 classes.
         BillRefresh::month($account_month);
         $account_month->load(['accounts.student', 'branch']);

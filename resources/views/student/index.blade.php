@@ -35,7 +35,7 @@
     <a href="{{ route('student.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Student') }}</a>
   </div>
   <div class="card-body">
-    <table id="student-table" class="table table-striped align-middle">
+    <table id="student-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>

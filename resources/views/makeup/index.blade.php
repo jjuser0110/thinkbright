@@ -19,7 +19,7 @@
   </div>
   <div class="card-body">
     <div class="table-responsive">
-      <table class="table align-middle mb-0">
+      <table id="makeup-table" class="table table-striped align-middle tb-list mb-0">
         <thead>
           <tr>
             <th>{{ __('Student') }}</th>
@@ -31,7 +31,7 @@
           </tr>
         </thead>
         <tbody>
-          @forelse ($lessons as $m)
+          @foreach ($lessons as $m)
             @php $class = $m->oneToOneClass; @endphp
             <tr>
               <td class="text-sm">{{ $m->student?->name }}<br><span class="text-xs text-secondary">{{ $class->subject }}</span></td>
@@ -67,13 +67,12 @@
                 @endif
               </td>
             </tr>
-          @empty
-            <tr><td colspan="6" class="text-sm text-secondary">{{ __('Nothing here.') }}</td></tr>
-          @endforelse
+          @endforeach
         </tbody>
       </table>
     </div>
     <div class="mt-3">{{ $lessons->links('pagination::bootstrap-5') }}</div>
   </div>
 </div>
+@include('layouts.partials.datatables', ['table' => '#makeup-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('Nothing here.')]]])
 @endsection

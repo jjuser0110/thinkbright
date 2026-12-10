@@ -58,7 +58,7 @@
       <div class="card-header pb-0"><h6 class="mb-0">{{ __('My applications') }}</h6></div>
       <div class="card-body">
         <div class="table-responsive">
-          <table class="table align-middle mb-0">
+          <table id="my-leave-table" class="table table-striped align-middle tb-list mb-0">
             <thead>
               <tr>
                 <th>{{ __('Type') }}</th>
@@ -69,7 +69,7 @@
               </tr>
             </thead>
             <tbody>
-              @forelse ($applications as $a)
+              @foreach ($applications as $a)
                 <tr>
                   <td class="text-sm">{{ $a->typeLabel() }}</td>
                   <td class="text-sm">{{ $a->dateRange() }}@if ($a->reason)<br><span class="text-xs text-secondary">{{ \Illuminate\Support\Str::limit($a->reason, 60) }}</span>@endif</td>
@@ -99,9 +99,7 @@
                     @endif
                   </td>
                 </tr>
-              @empty
-                <tr><td colspan="5" class="text-sm text-secondary">{{ __('No leave applications yet.') }}</td></tr>
-              @endforelse
+          @endforeach
             </tbody>
           </table>
         </div>
@@ -128,4 +126,5 @@
   })();
 </script>
 @endpush
+@include('layouts.partials.datatables', ['table' => '#my-leave-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No leave applications yet.')]]])
 @endsection

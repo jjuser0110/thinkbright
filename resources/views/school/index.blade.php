@@ -9,7 +9,7 @@
     <a href="{{ route('school.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add School') }}</a>
   </div>
   <div class="card-body">
-    <table id="school-table" class="table table-striped align-middle">
+    <table id="school-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>

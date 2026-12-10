@@ -1262,5 +1262,8 @@
     "Add each bill you pay regularly once: rent, internet, electricity, driver pay.": "Tambah setiap bil tetap sekali: sewa, internet, elektrik, gaji pemandu.",
     "Every month it waits on the Expenses page as \"to pay\".": "Setiap bulan ia menunggu di halaman Perbelanjaan sebagai \"untuk dibayar\".",
     "When you pay, check the amount and press Paid. It is recorded as an expense (and taken from the bank account).": "Semasa membayar, semak jumlah dan tekan Dibayar. Ia direkod sebagai perbelanjaan (dan ditolak dari akaun bank).",
-    "Share": "Bahagian"
+    "Share": "Bahagian",
+    "Total billed": "Jumlah bil",
+    "Delete this month and all its bills?": "Padam bulan ini dan semua bilnya?",
+    "No months yet. Press \"New month\" to start.": "Belum ada bulan. Tekan \"Bulan baru\" untuk mula."
 }

@@ -13,10 +13,10 @@
   </div>
   <div class="card-body">
     <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
+      <table id="transport-table" class="table table-striped align-middle tb-list mb-0">
         <thead><tr><th>{{ __('Driver / teacher') }}</th><th>{{ __('Pickup time') }}</th><th>{{ __('School') }}</th><th>{{ __('Student') }}</th><th>{{ __('Days') }}</th><th>{{ __('Week') }}</th><th></th></tr></thead>
         <tbody>
-          @forelse ($assignments as $a)
+          @foreach ($assignments as $a)
             <tr>
               <td class="text-sm">{{ $a->personName() ?? '—' }}@if ($a->teacher_id) <span class="badge bg-gradient-info">{{ __('Teacher') }}</span>@endif</td>
               <td class="text-sm text-nowrap">{{ $a->time() ?? '—' }}@unless ($a->pickup_time) <span class="text-xs text-secondary">({{ __('school time') }})</span>@endunless</td>
@@ -32,9 +32,7 @@
                 </form>
               </td>
             </tr>
-          @empty
-            <tr><td colspan="7" class="text-sm text-secondary">{{ __('No transport assignments yet.') }}</td></tr>
-          @endforelse
+          @endforeach
         </tbody>
       </table>
     </div>
@@ -65,4 +63,5 @@
     </form>
   </div>
 </div>
+@include('layouts.partials.datatables', ['table' => '#transport-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No transport assignments yet.')]]])
 @endsection

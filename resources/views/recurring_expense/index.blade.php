@@ -18,13 +18,13 @@
   </div>
   <div class="card-body">
     <div class="table-responsive">
-      <table class="table table-sm table-striped align-middle tb-list mb-0">
+      <table id="bills-table" class="table table-striped align-middle tb-list mb-0">
         <thead><tr>
           @allbranches<th>{{ __('Branch') }}</th>@endallbranches
           <th>{{ __('What') }}</th><th>{{ __('Category') }}</th><th class="text-end">{{ __('Amount') }} (RM)</th><th>{{ __('How often') }}</th><th>{{ __('Paid from') }}</th><th>{{ __('From') }}</th><th></th>
         </tr></thead>
         <tbody>
-          @forelse ($items as $r)
+          @foreach ($items as $r)
             <tr class="{{ $r->is_active ? '' : 'text-secondary' }}">
               @allbranches<td>{{ $r->branch?->name }}</td>@endallbranches
               <td>{{ $r->title }}@unless ($r->is_active) <span class="badge bg-secondary">{{ __('Paused') }}</span>@endunless</td>
@@ -40,12 +40,11 @@
                 </form>
               </td>
             </tr>
-          @empty
-            <tr><td colspan="8" class="text-secondary">{{ __('No monthly bills yet.') }}</td></tr>
-          @endforelse
+          @endforeach
         </tbody>
       </table>
     </div>
   </div>
 </div>
+@include('layouts.partials.datatables', ['table' => '#bills-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No monthly bills yet.')]]])
 @endsection

@@ -5,7 +5,7 @@
 {{-- Salary: one row per month, like Monthly Account. "Open" shows that month's sheet (every teacher, pay, payslips). --}}
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Salary') }}</h6>
+    <h6 class="mb-0">{{ __('Payroll') }}</h6>
     <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
   </div>
   <div class="card-body p-3">
@@ -20,7 +20,7 @@
             <th class="text-end">{{ __('Total net pay') }} (RM)</th>
             <th class="text-end">{{ __('Paid') }} (RM)</th>
             <th class="text-end">{{ __('Not paid yet') }} (RM)</th>
-            <th></th>
+            <th class="no-sort"></th>
           </tr>
         </thead>
         <tbody>
@@ -33,7 +33,7 @@
               <td class="text-end">{{ number_format($m['total'], 2) }}</td>
               <td class="text-end text-success">{{ number_format($m['paid'], 2) }}</td>
               <td class="text-end">@if ($m['unpaidCount'])<span class="text-warning fw-bold">{{ number_format($m['unpaid'], 2) }}</span> <span class="text-xs text-secondary">({{ trans_choice(':count teacher|:count teachers', $m['unpaidCount']) }})</span>@else<span class="text-secondary">0.00</span>@endif</td>
-              <td class="text-end"><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" class="btn btn-sm btn-outline-primary mb-0">{{ __('Open') }}</a></td>
+              <td class="text-end tb-act"><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a></td>
             </tr>
           @endforeach
         </tbody>
@@ -42,5 +42,5 @@
   </div>
 </div>
 
-@include('layouts.partials.datatables', ['table' => '#salary-months', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No salaries yet. Press "New month" to start.')]]])
+@include('layouts.partials.datatables', ['table' => '#salary-months', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => 'no-sort']], 'language' => ['emptyTable' => __('No salaries yet. Press "New month" to start.')]]])
 @endsection

@@ -13,7 +13,7 @@
     </div>
   </div>
   <div class="card-body">
-    <table id="branch-table" class="table table-striped align-middle">
+    <table id="branch-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>

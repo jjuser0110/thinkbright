@@ -13,7 +13,7 @@
       <p class="text-sm text-secondary mb-0">{{ __('No payslip yet.') }}</p>
     @else
     <div class="table-responsive">
-      <table class="table align-middle mb-0">
+      <table id="my-salary-table" class="table table-striped align-middle tb-list mb-0">
         <thead>
           <tr>
             <th>{{ __('Month') }}</th>
@@ -45,6 +45,7 @@
     @endif
   </div>
 </div>
+@include('layouts.partials.datatables', ['table' => '#my-salary-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]]]])
 @endsection
 
 @push('scripts')

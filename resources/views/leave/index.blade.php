@@ -16,7 +16,7 @@
   </div>
   <div class="card-body">
     <div class="table-responsive">
-      <table class="table align-middle mb-0">
+      <table id="leave-table" class="table table-striped align-middle tb-list mb-0">
         <thead>
           <tr>
             <th>{{ __('Teacher') }}</th>
@@ -30,7 +30,7 @@
           </tr>
         </thead>
         <tbody>
-          @forelse ($applications as $a)
+          @foreach ($applications as $a)
             <tr>
               <td class="text-sm">{{ $a->user->name }}</td>
               <td class="text-sm">{{ $a->typeLabel() }}</td>
@@ -77,12 +77,11 @@
                 @endif
               </td>
             </tr>
-          @empty
-            <tr><td colspan="8" class="text-sm text-secondary">{{ __('No applications.') }}</td></tr>
-          @endforelse
+          @endforeach
         </tbody>
       </table>
     </div>
   </div>
 </div>
+@include('layouts.partials.datatables', ['table' => '#leave-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No applications.')]]])
 @endsection

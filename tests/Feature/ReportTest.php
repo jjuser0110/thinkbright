@@ -102,6 +102,6 @@ class ReportTest extends TestCase
 
         // A range: one column per month and a total; the boss on all branches also gets a per-branch table.
         $this->actingAs($this->boss)->get(route('report.index', ['from' => '2026-11', 'to' => '2026-12']))->assertOk()
-            ->assertSeeInOrder(['Nov 2026', 'Dec 2026', 'Total'])->assertSee('By branch')->assertSee('Second branch')->assertSee('999.00');
+            ->assertSeeInOrder(['Nov 2026', 'Dec 2026', 'Total'])->assertSee('Compare branches')->assertSee('Money in')->assertSee('Second branch')->assertSee('999.00');
     }
 }

@@ -90,7 +90,8 @@ class StudentOneToOneFormTest extends TestCase
         $this->post(route('student.store'), ['name' => 'Ali', 'is_active' => 1, 'new_classes' => [$this->row()]]);
         $ali = Student::where('name', 'Ali')->firstOrFail();
 
-        $this->get(route('enrolment.index'))->assertOk()->assertSee('Ali')->assertSee('Maths · Amy', false)->assertSee(route('student.show', $ali));
+        $this->get(route('enrolment.index'))->assertRedirect(route('student.index'));
+        $this->get(route('student.index', ['service' => 'one_to_one']))->assertOk()->assertSee('Ali')->assertSee(route('student.show', $ali));
         $this->get(route('one_to_one.index'))->assertOk()->assertSee(route('student.show', $ali));
     }
 

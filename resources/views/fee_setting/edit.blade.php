@@ -19,6 +19,11 @@
             <label class="form-label" for="bath_lunch_fee">{{ __('Bath & lunch (RM / month)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="bath_lunch_fee" name="bath_lunch_fee" value="{{ old('bath_lunch_fee', $bathLunchFee) }}" required>
           </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="lunch_meal_price">{{ __('Lunch per meal, no Bath & Lunch (RM)') }}</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="lunch_meal_price" name="lunch_meal_price" value="{{ old('lunch_meal_price', $lunchMealPrice) }}">
+            <div class="form-text">{{ __("A student without Bath & Lunch who eats on the Lunch list pays this per meal on that month's bill.") }}</div>
+          </div>
         </div>
       </div>
 

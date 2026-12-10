@@ -14,11 +14,38 @@ use Illuminate\Http\Request;
 
 class StudentController extends Controller
 {
-    public function index()
+    /** All students, with what each takes and pays; tiles on top count and filter by service. */
+    public function index(Request $request)
     {
-        $student = Student::with(['school', 'branch'])->orderByDesc('is_active')->orderBy('name')->get();
+        $student = Student::with(['school', 'branch', 'oneToOneClasses' => fn ($q) => $q->currentlyActive()])->orderByDesc('is_active')->orderBy('name')->get()
+            ->each(fn ($s) => $s->charges = $s->monthlyCharges());
+        $active = $student->where('is_active', true);
+        $service = in_array($request->query('service'), ['daycare', 'bath_lunch', 'transport', 'one_to_one'], true) ? $request->query('service') : null;
 
-        return view('student.index')->with('student', $student);
+        return view('student.index', [
+            'student' => $service ? $active->filter(fn ($s) => $service === 'one_to_one' ? $s->oneToOneClasses->isNotEmpty() : $s->{$service}) : $student,
+            'service' => $service,
+            'totals' => [
+                'daycare' => $active->where('daycare', true)->count(),
+                'bath_lunch' => $active->where('bath_lunch', true)->count(),
+                'transport' => $active->where('transport', true)->count(),
+                'one_to_one' => $active->filter(fn ($s) => $s->oneToOneClasses->isNotEmpty())->count(),
+                'amount' => $active->sum(fn ($s) => $s->charges['total']),
+            ],
+        ]);
+    }
+
+    /** Quick switch on the Students list: Daycare, Bath & Lunch or Transport on / off (custom amounts kept). */
+    public function toggleService(Request $request, Student $student)
+    {
+        $service = $request->validate(['service' => ['required', 'in:daycare,bath_lunch,transport']])['service'];
+        $student->{$service} = ! $student->{$service};
+        $student->save();
+        \App\Support\BillRefresh::student($student);
+
+        return back()->with('success', __(':name: :service :state.', ['name' => $student->name,
+            'service' => __(['daycare' => 'Daycare', 'bath_lunch' => 'Bath & lunch', 'transport' => 'Transport'][$service]),
+            'state' => $student->{$service} ? __('on') : __('off')]));
     }
 
     public function create()

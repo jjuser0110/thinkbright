@@ -3,7 +3,6 @@
 @section('title', __('Lunch'))
 
 @section('body')
-@include('enrolment._tabs')
 <form method="GET" action="{{ route('lunch.index') }}" class="card mb-4">
   <div class="card-body py-3 d-flex gap-2 align-items-end">
     <div>
@@ -30,12 +29,31 @@
       <div class="card h-100">
         <div class="card-header pb-0"><h6 class="mb-0">{{ __('Students (paid)') }} <span class="text-sm text-secondary" id="count-students"></span></h6></div>
         <div class="card-body">
-          @foreach ($students as $s)
+          {{-- Bath & Lunch students first; anyone else eating is charged per meal on their bill. --}}
+          @php
+            [$withBL, $others] = $students->partition(fn ($s) => $s->bath_lunch);
+            [$othersIn, $othersOut] = $others->partition(fn ($s) => $pickedStudents->contains($s->id));
+          @endphp
+          @foreach ($withBL->concat($othersIn) as $s)
             <div class="form-check">
               <input class="form-check-input tb-lunch" type="checkbox" name="student_ids[]" value="{{ $s->id }}" id="s{{ $s->id }}" data-group="students" @checked($pickedStudents->contains($s->id))>
-              <label class="form-check-label" for="s{{ $s->id }}">{{ $s->name }}@unless ($s->bath_lunch) <span class="text-xs text-secondary">({{ __('no Bath & Lunch') }})</span>@endunless</label>
+              <label class="form-check-label" for="s{{ $s->id }}">{{ $s->name }}@unless ($s->bath_lunch) <span class="badge bg-gradient-warning ms-1">RM {{ number_format($mealPrice, 2) }} {{ __('per meal') }}</span>@endunless</label>
             </div>
           @endforeach
+          @if ($withBL->concat($othersIn)->isEmpty())<p class="text-sm text-secondary mb-0">{{ __('No students with Bath & Lunch.') }}</p>@endif
+          @if ($othersOut->isNotEmpty())
+            <details class="mt-3">
+              <summary class="text-sm text-primary">+ {{ __('Someone else eats today') }} <span class="text-xs text-secondary">({{ __('no Bath & Lunch: RM :price a meal, added to their bill', ['price' => number_format($mealPrice, 2)]) }})</span></summary>
+              <div class="mt-2">
+                @foreach ($othersOut as $s)
+                  <div class="form-check">
+                    <input class="form-check-input tb-lunch" type="checkbox" name="student_ids[]" value="{{ $s->id }}" id="s{{ $s->id }}" data-group="students">
+                    <label class="form-check-label" for="s{{ $s->id }}">{{ $s->name }}</label>
+                  </div>
+                @endforeach
+              </div>
+            </details>
+          @endif
         </div>
       </div>
     </div>

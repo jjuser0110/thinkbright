@@ -3,7 +3,6 @@
 @section('title', __('Transport assignments'))
 
 @section('body')
-@include('enrolment._tabs')
 <div class="card mb-4">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="mb-0">{{ __('Assignments') }}</h6>

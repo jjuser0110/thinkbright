@@ -47,6 +47,14 @@ class Setting extends Model
         return (float) static::get('bath_lunch_fee');
     }
 
+    /** Charged per lunch eaten by a student who does not take Bath & Lunch. */
+    public static function lunchMealPrice(): float
+    {
+        $v = static::get('lunch_meal_price');
+
+        return $v === null || $v === '' ? 6.0 : (float) $v;
+    }
+
     public static function daysPerMonth(): int
     {
         return max(1, (int) static::get('days_per_month'));

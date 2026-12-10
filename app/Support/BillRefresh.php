@@ -25,7 +25,8 @@ class BillRefresh
 
         return [
             'tuition' => $student->daycare ? $charges['daycare'] : null,
-            'food' => $student->bath_lunch ? $charges['bath_lunch'] : null,
+            // Bath & Lunch, or lunches eaten without it (charged per meal).
+            'food' => $student->bath_lunch || $charges['bath_lunch'] > 0 ? $charges['bath_lunch'] : null,
             'transport' => $student->transport ? $charges['transport'] : null,
             'one_to_one' => $charges['one_to_one'] > 0 ? $charges['one_to_one'] : null,
         ];

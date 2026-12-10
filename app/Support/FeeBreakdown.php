@@ -49,9 +49,23 @@ class FeeBreakdown
 
         return [
             'daycare' => $perDay((bool) $student->daycare, (float) ($student->daycare_fee ?? Setting::daycareFee())),
-            'bath_lunch' => $perDay((bool) $student->bath_lunch, (float) ($student->bath_lunch_fee ?? Setting::bathLunchFee())),
+            'bath_lunch' => $student->bath_lunch
+                ? $perDay(true, (float) ($student->bath_lunch_fee ?? Setting::bathLunchFee()))
+                : self::meals($student, $start, $end),
             'one_to_one' => self::oneToOne($student, $start, $end, $byAttendance),
         ];
+    }
+
+    /** No Bath & Lunch, but on the Lunch list some days: price per meal x meals (null when none). */
+    private static function meals(Student $student, Carbon $start, Carbon $end): ?array
+    {
+        $meals = \App\Support\LunchList::mealsOf($student->id, $start, $end);
+        if (! $meals) {
+            return null;
+        }
+        $price = Setting::lunchMealPrice();
+
+        return ['amount' => round($price * $meals, 2), 'daily' => $price, 'days' => $meals, 'meals' => true];
     }
 
     /** One line per 1-to-1 class running in the month. */

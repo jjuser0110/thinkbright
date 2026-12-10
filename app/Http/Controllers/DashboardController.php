@@ -30,9 +30,9 @@ class DashboardController extends Controller
 
         $stats = [
             ['fa-user-graduate', __('Active students'), (clone $active)->count(), route('student.index')],
-            ['fa-child-reaching', __('Daycare'), (clone $active)->where('daycare', true)->count(), route('enrolment.index')],
-            ['fa-utensils', __('Bath & lunch'), (clone $active)->where('bath_lunch', true)->count(), route('enrolment.index')],
-            ['fa-van-shuttle', __('Transport'), (clone $active)->where('transport', true)->count(), route('enrolment.index')],
+            ['fa-child-reaching', __('Daycare'), (clone $active)->where('daycare', true)->count(), route('student.index', ['service' => 'daycare'])],
+            ['fa-utensils', __('Bath & lunch'), (clone $active)->where('bath_lunch', true)->count(), route('lunch.index')],
+            ['fa-van-shuttle', __('Transport'), (clone $active)->where('transport', true)->count(), route('transport.daily')],
             ['fa-chalkboard-user', __('1-to-1 classes'), OneToOneClass::currentlyActive()->count(), route('one_to_one.index')],
             ['fa-users', __('Teachers'), User::teachers()->where('is_active', 1)->count(), route('user.index')],
         ];

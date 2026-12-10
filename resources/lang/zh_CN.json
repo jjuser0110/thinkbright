@@ -1220,5 +1220,18 @@
     "Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in from Fee Setting; change them if this class is different.": "每堂课 1 小时 30 分。每选一天，每月 :n 堂。学费和佣金已从收费设定带入；这堂课不一样就直接改。",
     "Teacher commission": "老师佣金",
     "Change classes": "修改课程",
-    "Total for running classes": "进行中课程合计"
+    "Total for running classes": "进行中课程合计",
+    "Lunch per meal, no Bath & Lunch (RM)": "没有洗澡午餐的学生，每餐 (RM)",
+    "A student without Bath & Lunch who eats on the Lunch list pays this per meal on that month's bill.": "没报洗澡午餐的学生，如果在午餐名单上有吃，每餐会加到那个月的账单。",
+    "per meal": "每餐",
+    "No students with Bath & Lunch.": "没有报洗澡午餐的学生。",
+    "Someone else eats today": "今天还有别人吃",
+    "no Bath & Lunch: RM :price a meal, added to their bill": "没报洗澡午餐：每餐 RM :price，加到他们的账单",
+    "Show all": "显示全部",
+    "Click to switch on / off": "点一下开 / 关",
+    "Stop :service for :name? Unpaid bills update.": "停止 :name 的:service？未付的账单会更新。",
+    "Start :service for :name? Unpaid bills update.": "开始 :name 的:service？未付的账单会更新。",
+    ":name: :service :state.": ":name：:service 已:state。",
+    "on": "开",
+    "off": "关"
 }

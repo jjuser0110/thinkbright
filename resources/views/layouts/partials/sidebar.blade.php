@@ -32,8 +32,9 @@
     ['heading' => 'Students', 'admin' => true],
     ['label' => 'Students', 'icon' => 'fa-user-graduate', 'route' => 'student.index', 'pattern' => ['student.*'], 'admin' => true],
     ['label' => 'Daycare', 'icon' => 'fa-child-reaching', 'admin' => true, 'children' => [
-      ['label' => 'Enrolments', 'route' => 'enrolment.index', 'pattern' => ['enrolment.*', 'lunch.*', 'transport.*']],
       ['label' => 'Attendance', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*']],
+      ['label' => 'Lunch', 'route' => 'lunch.index', 'pattern' => ['lunch.*']],
+      ['label' => 'Transport', 'route' => 'transport.daily', 'pattern' => ['transport.*']],
       ['label' => 'Timetable', 'route' => 'timetable.index', 'pattern' => ['timetable.*']],
     ]],
     ['label' => '1-to-1 Classes', 'icon' => 'fa-chalkboard-user', 'admin' => true, 'children' => [

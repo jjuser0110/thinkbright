@@ -1220,5 +1220,18 @@
     "Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in from Fee Setting; change them if this class is different.": "Setiap kelas 1j30m. :n kelas sebulan bagi setiap hari dipilih. Yuran dan komisen diisi dari Tetapan Yuran; ubah jika kelas ini berbeza.",
     "Teacher commission": "Komisen guru",
     "Change classes": "Ubah kelas",
-    "Total for running classes": "Jumlah kelas berjalan"
+    "Total for running classes": "Jumlah kelas berjalan",
+    "Lunch per meal, no Bath & Lunch (RM)": "Makan tengah hari setiap hidangan, tanpa Mandi & Makan (RM)",
+    "A student without Bath & Lunch who eats on the Lunch list pays this per meal on that month's bill.": "Pelajar tanpa Mandi & Makan yang makan dalam senarai makan tengah hari dikenakan bayaran ini setiap hidangan pada bil bulan itu.",
+    "per meal": "setiap hidangan",
+    "No students with Bath & Lunch.": "Tiada pelajar dengan Mandi & Makan.",
+    "Someone else eats today": "Orang lain makan hari ini",
+    "no Bath & Lunch: RM :price a meal, added to their bill": "tiada Mandi & Makan: RM :price sehidang, ditambah ke bil mereka",
+    "Show all": "Tunjuk semua",
+    "Click to switch on / off": "Klik untuk hidup / mati",
+    "Stop :service for :name? Unpaid bills update.": "Hentikan :service untuk :name? Bil belum bayar dikemas kini.",
+    "Start :service for :name? Unpaid bills update.": "Mulakan :service untuk :name? Bil belum bayar dikemas kini.",
+    ":name: :service :state.": ":name: :service :state.",
+    "on": "hidup",
+    "off": "mati"
 }

@@ -103,9 +103,17 @@ class LunchList
     }
 
     /** $items: what was bought [{name, sets, price}]; none = everyone ticked x $price. */
+    /** Lunches a student was on the list for between two dates (any branch). */
+    public static function mealsOf(int $studentId, Carbon $from, Carbon $to): int
+    {
+        return LunchDay::allBranches()->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get(['student_ids'])
+            ->filter(fn ($d) => in_array($studentId, array_map('intval', $d->student_ids ?? []), true))->count();
+    }
+
     public static function save(Carbon $date, array $studentIds, array $teacherIds, int $extra, float $price, ?string $note, array $items = [], bool $auto = false): LunchDay
     {
-        return DB::transaction(function () use ($date, $studentIds, $teacherIds, $extra, $price, $note, $items, $auto) {
+        $before = self::forDate($date)?->student_ids ?? [];
+        $day = DB::transaction(function () use ($date, $studentIds, $teacherIds, $extra, $price, $note, $items, $auto) {
             $day = self::forDate($date) ?? new LunchDay(['date' => $date->toDateString()]);
             $day->fill(['student_ids' => array_values(array_map('intval', $studentIds)), 'teacher_ids' => array_values(array_map('intval', $teacherIds)),
                 'extra_sets' => $extra, 'price_per_set' => $price, 'note' => $note]);
@@ -123,5 +131,11 @@ class LunchList
 
             return $day;
         });
+
+        // Students without Bath & Lunch pay per meal: their unpaid bill follows the list.
+        $changed = array_unique(array_merge(array_map('intval', $before), array_map('intval', $studentIds)));
+        Student::allBranches()->whereIn('id', $changed)->where('bath_lunch', false)->get()->each(fn ($s) => BillRefresh::student($s));
+
+        return $day;
     }
 }

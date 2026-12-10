@@ -13,6 +13,7 @@ class FeeSettingController extends Controller
         return view('fee_setting.edit', [
             'daycareFee' => Setting::daycareFee(),
             'bathLunchFee' => Setting::bathLunchFee(),
+            'lunchMealPrice' => Setting::lunchMealPrice(),
             'daysPerMonth' => Setting::daysPerMonth(),
             'oneToOneLessons' => Setting::oneToOneLessons(),
             'oneToOneFee' => Setting::oneToOneFee(),
@@ -25,10 +26,14 @@ class FeeSettingController extends Controller
         $data = $request->validate([
             'daycare_fee' => ['required', 'numeric', 'min:0'],
             'bath_lunch_fee' => ['required', 'numeric', 'min:0'],
+            'lunch_meal_price' => ['nullable', 'numeric', 'min:0'],
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
             'one_to_one_lessons' => ['required', 'integer', 'min:1', 'max:10'],
             'one_to_one_fee' => ['nullable', 'numeric', 'min:0'],
         ]);
+        if (($data['lunch_meal_price'] ?? null) === null) {
+            unset($data['lunch_meal_price']);
+        }
         if (($data['one_to_one_fee'] ?? null) === null) {
             unset($data['one_to_one_fee']);
         }

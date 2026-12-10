@@ -3,7 +3,6 @@
 @section('title', __('Transport today'))
 
 @section('body')
-@include('enrolment._tabs')
 <form method="GET" action="{{ route('transport.daily') }}" class="card mb-4">
   <div class="card-body py-3 d-flex gap-2 align-items-end flex-wrap">
     <div>

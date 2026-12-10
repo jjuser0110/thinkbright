@@ -85,6 +85,9 @@ class ActivityRecorder
             if ($before === null && $after === null) {
                 continue;
             }
+            // Lists (e.g. a lunch day's students) are compared as JSON.
+            $before = is_array($before) ? json_encode($before) : $before;
+            $after = is_array($after) ? json_encode($after) : $after;
             if ($before !== null && $after !== null && (string) $before === (string) $after) {
                 continue;
             }

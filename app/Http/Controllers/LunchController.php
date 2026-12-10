@@ -27,6 +27,7 @@ class LunchController extends Controller
             'pickedStudents' => $day ? collect($day->student_ids) : $suggested['students']->pluck('id'),
             'pickedTeachers' => $day ? collect($day->teacher_ids) : $suggested['teachers']->pluck('id'),
             'price' => $day?->price_per_set ?? LunchDay::pricePerSet(),
+            'mealPrice' => \App\Models\Setting::lunchMealPrice(),
             'recent' => LunchDay::orderByDesc('date')->take(10)->get(),
             // Lines to show: this day's, else last time's items (sets left empty), else one empty line.
             'lines' => $day ? $day->lines() : $this->lastItems(),

@@ -37,7 +37,14 @@
   <main class="main-content position-relative max-height-vh-100 h-100 mt-1 border-radius-lg">
     @include('layouts.partials.topbar')
 
+    @superadmin
+      {{-- The superadmin always sees whose data is on screen. --}}
+      <div class="tb-viewing no-print"><i class="fa-solid fa-code-branch"></i><span>{{ __('Viewing') }}:</span> <strong>{{ \App\Support\BranchContext::current()?->name ?? __('All branches') }}</strong></div>
+    @endsuperadmin
+
     <div class="container-fluid py-4">
+      {{-- Tabs for pages that share one sidebar entry (see App\Support\Ui::tabGroups). --}}
+      <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />
       @include('layouts.flash-message')
       @yield('body')
     </div>
@@ -67,6 +74,24 @@
     document.addEventListener('submit', function (e) {
       var form = e.target;
       if (form.hasAttribute('data-confirm') && !confirm(form.getAttribute('data-confirm'))) { e.preventDefault(); }
+    });
+    // Stop double saves: after a form is sent, its submit buttons wait until the next page loads.
+    // Runs after every other submit handler, and skips forms that were cancelled, GET searches and new-tab forms.
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      setTimeout(function () {
+        if (e.defaultPrevented || (form.getAttribute('method') || 'get').toLowerCase() === 'get' || form.target === '_blank' || form.hasAttribute('data-no-busy')) return;
+        form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach(function (btn) {
+          btn.disabled = true;
+          btn.classList.add('tb-busy');
+          // A form that downloads a file (PDF) does not leave the page: free the button again after a while.
+          setTimeout(function () { btn.disabled = false; btn.classList.remove('tb-busy'); }, 8000);
+        });
+      }, 0);
+    });
+    // Coming back with the browser's Back button shows the page from cache: make the buttons usable again.
+    window.addEventListener('pageshow', function () {
+      document.querySelectorAll('.tb-busy').forEach(function (btn) { btn.disabled = false; btn.classList.remove('tb-busy'); });
     });
     if (navigator.platform.indexOf('Win') > -1 && document.querySelector('#sidenav-scrollbar')) {
       Scrollbar.init(document.querySelector('#sidenav-scrollbar'), { damping: '0.5' });

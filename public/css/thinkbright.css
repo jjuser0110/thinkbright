@@ -1,3 +1,193 @@
+/* =====================================================================
+   Think Bright design system (Stage 1 foundation)
+   One set of colours, type sizes and components for all four logins.
+   Same meaning = same look. Existing helpers follow further down, unchanged.
+   ===================================================================== */
+:root {
+  /* Brand */
+  --tb-primary: #cb0c9f;
+  --tb-primary-soft: #f8e8f5;
+  --tb-primary-gradient: linear-gradient(310deg, #7928ca 0%, #ff0080 100%);
+  /* Surfaces and text */
+  --tb-bg: #f8f9fa;
+  --tb-surface: #ffffff;
+  --tb-surface-2: #f8f9fa;
+  --tb-border: #e9ecef;
+  --tb-border-strong: #d2d6da;
+  --tb-text: #344767;
+  --tb-text-muted: #67748e;
+  --tb-text-faint: #8392ab;
+  /* Meaning colours (status, alerts, badges) */
+  --tb-success: #17ad37;  --tb-success-soft: #dcf7e3;  --tb-success-text: #17803d;
+  --tb-warning: #f59e0b;  --tb-warning-soft: #fff4de;  --tb-warning-text: #b26b00;
+  --tb-danger:  #ea0606;  --tb-danger-soft:  #fde2e2;  --tb-danger-text:  #b42318;
+  --tb-info:    #17c1e8;  --tb-info-soft:    #e0ecff;  --tb-info-text:    #1d4ed8;
+  --tb-neutral: #c4c4c4;  --tb-neutral-soft: #eceef1;  --tb-neutral-text: #5b6470;
+  /* Service toggles (student/index pattern): on = green, off = grey */
+  --tb-service-on: #17ad37;
+  --tb-service-off: #c4c4c4;
+  /* Type scale */
+  --tb-fs-title: 1.25rem;
+  --tb-fs-section: 1rem;
+  --tb-fs-overline: .6875rem;
+  --tb-fs-body: .875rem;
+  --tb-fs-table: .8125rem;
+  --tb-fs-label: .8125rem;
+  --tb-fs-button: .8125rem;
+  --tb-fs-help: .75rem;
+  /* Spacing, radius, shadow, control height */
+  --tb-space-1: .25rem; --tb-space-2: .5rem; --tb-space-3: .75rem; --tb-space-4: 1rem; --tb-space-5: 1.5rem; --tb-space-6: 2rem;
+  --tb-radius-sm: .375rem; --tb-radius: .5rem; --tb-radius-lg: 1rem; --tb-radius-pill: 2rem;
+  --tb-shadow: 0 20px 27px 0 rgba(0, 0, 0, .05);
+  --tb-shadow-sm: 0 .25rem .375rem -.0625rem rgba(20, 20, 20, .12);
+  --tb-control-h: 40px;
+  --tb-control-h-sm: 32px;
+}
+[data-theme="dark"] {
+  --tb-primary-soft: rgba(203, 12, 159, .18);
+  --tb-bg: #111827;
+  --tb-surface: #1f2937;
+  --tb-surface-2: #273449;
+  --tb-border: #374151;
+  --tb-border-strong: #4b5563;
+  --tb-text: #e5e7eb;
+  --tb-text-muted: #9ca3af;
+  --tb-text-faint: #9ca3af;
+  --tb-success-soft: #14532d; --tb-success-text: #bbf7d0;
+  --tb-warning-soft: #4a3410; --tb-warning-text: #fde68a;
+  --tb-danger-soft:  #4c1d1d; --tb-danger-text:  #fecaca;
+  --tb-info-soft:    #1e3a5f; --tb-info-text:    #bfdbfe;
+  --tb-neutral-soft: #374151; --tb-neutral-text: #d1d5db;
+}
+
+/* ---------- Base: buttons, labels, focus ---------- */
+.btn { text-transform: none; letter-spacing: 0; font-size: var(--tb-fs-button); font-weight: 600; }
+.btn-sm { font-size: .75rem; }
+.form-control:focus, .form-select:focus { border-color: #e293d3; box-shadow: 0 0 0 2px #e9aede; }
+.form-label, .tb-label { font-size: var(--tb-fs-label); font-weight: 600; color: var(--tb-text); margin-bottom: .35rem; }
+.tb-help { font-size: var(--tb-fs-help); color: var(--tb-text-faint); margin-top: .25rem; }
+.tb-required::after { content: ' *'; color: var(--tb-danger); }
+.tb-overline { font-size: var(--tb-fs-overline); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tb-text-faint); }
+
+/* ---------- Page header and breadcrumb ---------- */
+.tb-page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--tb-space-3); margin-bottom: var(--tb-space-4); }
+.tb-page-title { font-size: var(--tb-fs-title); font-weight: 700; color: var(--tb-text); margin: 0; line-height: 1.3; }
+.tb-page-subtitle { font-size: var(--tb-fs-body); color: var(--tb-text-muted); margin: .15rem 0 0; }
+.tb-page-actions { display: flex; flex-wrap: wrap; gap: var(--tb-space-2); align-items: center; }
+.tb-page-actions .btn { margin-bottom: 0; }
+.tb-breadcrumb { font-size: var(--tb-fs-help); color: var(--tb-text-faint); margin-bottom: .15rem; }
+.tb-breadcrumb a { color: var(--tb-text-faint); }
+.tb-breadcrumb a:hover { color: var(--tb-primary); }
+
+/* ---------- Page tabs (replace sidebar sub-menus) ---------- */
+.tb-page-tabs { display: flex; flex-wrap: nowrap; gap: .25rem; overflow-x: auto; padding: .25rem; margin-bottom: var(--tb-space-4); background: var(--tb-surface); border-radius: var(--tb-radius); box-shadow: var(--tb-shadow-sm); -webkit-overflow-scrolling: touch; }
+.tb-page-tabs a { flex: 0 0 auto; padding: .45rem .9rem; border-radius: var(--tb-radius-sm); font-size: var(--tb-fs-label); font-weight: 600; color: var(--tb-text-muted); white-space: nowrap; text-decoration: none; }
+.tb-page-tabs a:hover { color: var(--tb-primary); background: var(--tb-primary-soft); }
+.tb-page-tabs a.active { color: #fff; background-image: var(--tb-primary-gradient); }
+
+/* ---------- Cards ---------- */
+.tb-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--tb-space-2); padding: var(--tb-space-4) var(--tb-space-4) 0; }
+.tb-card-title { font-size: var(--tb-fs-section); font-weight: 700; color: var(--tb-text); margin: 0; }
+.tb-card-scroll { max-height: 60vh; overflow: auto; }
+
+/* ---------- Stat cards ---------- */
+.tb-stat { display: block; padding: var(--tb-space-4); background: var(--tb-surface); border-radius: var(--tb-radius-lg); box-shadow: var(--tb-shadow); color: var(--tb-text); height: 100%; }
+.tb-stat-label { font-size: var(--tb-fs-overline); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tb-text-faint); }
+.tb-stat-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.tb-stat-sub { font-size: var(--tb-fs-help); color: var(--tb-text-muted); margin-top: .15rem; }
+a.tb-stat-link { text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
+a.tb-stat-link:hover { transform: translateY(-2px); color: var(--tb-text); }
+
+/* ---------- Service icons (same as student/index: shared gradient tiles, green/grey toggles) ---------- */
+.tb-service-on { color: var(--tb-service-on); }
+.tb-service-off { color: var(--tb-service-off); }
+
+/* ---------- Status (one look for one meaning) ---------- */
+.tb-status { display: inline-flex; align-items: center; gap: .3rem; padding: .2em .65em; border-radius: var(--tb-radius-pill); font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.tb-status-success { background: var(--tb-success-soft); color: var(--tb-success-text); }
+.tb-status-warning { background: var(--tb-warning-soft); color: var(--tb-warning-text); }
+.tb-status-danger  { background: var(--tb-danger-soft);  color: var(--tb-danger-text); }
+.tb-status-info    { background: var(--tb-info-soft);    color: var(--tb-info-text); }
+.tb-status-neutral { background: var(--tb-neutral-soft); color: var(--tb-neutral-text); }
+
+/* ---------- Row actions ---------- */
+.tb-actions { display: inline-flex; align-items: center; gap: .75rem; white-space: nowrap; }
+.tb-actions a, .tb-actions button { background: none; border: 0; padding: 0; color: var(--tb-text-muted); text-decoration: none; }
+.tb-actions a:hover, .tb-actions button:hover { color: var(--tb-primary); }
+.tb-actions .tb-act-danger:hover { color: var(--tb-danger); }
+
+/* ---------- Empty state ---------- */
+.tb-empty { text-align: center; padding: var(--tb-space-6) var(--tb-space-4); color: var(--tb-text-muted); font-size: var(--tb-fs-body); }
+.tb-empty i { display: block; font-size: 1.5rem; color: var(--tb-text-faint); margin-bottom: .5rem; }
+
+/* ---------- Alerts (flash messages) ---------- */
+.tb-alert { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem 1rem; border: 0; border-left: 4px solid; border-radius: var(--tb-radius); font-size: var(--tb-fs-body); background-image: none; }
+.tb-alert .btn-close { margin-left: auto; padding: .25rem; font-size: .7rem; }
+.tb-alert-success { background-color: var(--tb-success-soft); border-color: var(--tb-success); color: var(--tb-success-text); }
+.tb-alert-warning { background-color: var(--tb-warning-soft); border-color: var(--tb-warning); color: var(--tb-warning-text); }
+.tb-alert-danger  { background-color: var(--tb-danger-soft);  border-color: var(--tb-danger);  color: var(--tb-danger-text); }
+.tb-alert-info    { background-color: var(--tb-info-soft);    border-color: var(--tb-info);    color: var(--tb-info-text); }
+.tb-alert .btn-close, .modal-header .btn-close { background: none; color: inherit; opacity: .6; font-size: 1.25rem; line-height: 1; width: auto; height: auto; }
+.tb-alert .btn-close:hover, .modal-header .btn-close:hover { opacity: 1; }
+
+/* ---------- Forms ---------- */
+.tb-field { margin-bottom: var(--tb-space-4); }
+.tb-form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--tb-space-2); justify-content: flex-end; padding: var(--tb-space-3) 0; margin-top: var(--tb-space-4); background: var(--tb-surface); border-top: 1px solid var(--tb-border); }
+.tb-form-actions .btn { margin-bottom: 0; }
+.tb-filter-bar { display: flex; flex-wrap: wrap; gap: var(--tb-space-2); align-items: flex-end; margin-bottom: var(--tb-space-4); }
+.tb-filter-bar > * { margin-bottom: 0; }
+.tb-month-nav { display: inline-flex; align-items: center; gap: .5rem; }
+.tb-month-nav .tb-month-label { font-weight: 700; min-width: 8rem; text-align: center; }
+.tb-month-nav .btn { margin-bottom: 0; }
+
+/* ---------- Busy button (double-submit guard) ---------- */
+.btn.tb-busy { position: relative; pointer-events: none; opacity: .75; }
+.btn.tb-busy::after { content: ''; display: inline-block; width: .8em; height: .8em; margin-left: .45rem; vertical-align: -.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: tb-spin .7s linear infinite; }
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Layout: branch strip, nav badge, wide tables ---------- */
+.tb-viewing { display: flex; align-items: center; gap: .5rem; padding: .4rem .9rem; margin: 0 1.5rem .75rem; border-radius: var(--tb-radius); background: var(--tb-primary-soft); color: var(--tb-text); font-size: var(--tb-fs-label); }
+.tb-viewing strong { color: var(--tb-primary); }
+.tb-nav-badge { margin-left: auto; min-width: 1.35rem; padding: .15em .45em; border-radius: var(--tb-radius-pill); background: var(--tb-danger); color: #fff; font-size: .65rem; font-weight: 700; text-align: center; }
+.tb-nav-heading { padding: 1rem 1.5rem .35rem !important; margin: 0; font-size: var(--tb-fs-overline); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tb-text-faint); opacity: 1 !important; }
+.tb-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ---------- Tables that stack on phones (one row = one block, e.g. attendance lists) ---------- */
+@media (max-width: 575.98px) {
+  table.tb-stack-sm thead { display: none; }
+  table.tb-stack-sm, table.tb-stack-sm tbody, table.tb-stack-sm tr, table.tb-stack-sm td { display: block; width: 100%; }
+  table.tb-stack-sm tr { padding: .6rem 0; border-bottom: 1px solid var(--tb-border); }
+  table.tb-stack-sm td { border: 0 !important; padding: .2rem 0 !important; }
+}
+
+/* ---------- Responsive ---------- */
+/* Tablets in landscape and small laptops (992 to 1199px): keep the sidebar open instead of hiding it behind the menu button. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .g-sidenav-show .sidenav { transform: translateX(0) !important; }
+  .g-sidenav-show .main-content { margin-left: 17.125rem; }
+  .tb-hamburger { display: none !important; }
+}
+/* Phones */
+@media (max-width: 575.98px) {
+  .main-content .container-fluid { padding-left: .75rem !important; padding-right: .75rem !important; }
+  .tb-page-header { align-items: stretch; }
+  .tb-page-actions { width: 100%; }
+  .tb-page-actions .btn { flex: 1 1 auto; }
+  .tb-filter-bar > * { flex: 1 1 100%; }
+  .tb-viewing { margin: 0 .75rem .75rem; }
+  .modal-dialog { margin: 0; max-width: none; min-height: 100%; }
+  .modal-content { min-height: 100vh; border-radius: 0; }
+  .tb-topbar .navbar-nav { gap: .25rem; }
+}
+
+@media print {
+  .tb-breadcrumb, .tb-page-actions, .tb-page-tabs, .tb-viewing, .tb-form-actions { display: none !important; }
+}
+
+/* =====================================================================
+   Existing helpers and patterns (kept)
+   ===================================================================== */
+
 /* Think Bright: app-wide helpers and dark theme on top of Soft UI Dashboard */
 
 /* Helpers used by existing views */

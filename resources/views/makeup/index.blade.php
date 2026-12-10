@@ -3,13 +3,11 @@
 @section('title', __('Make-up Classes'))
 
 @section('body')
+<x-page-header :title="__('Make-up Classes')" :subtitle="__('Lessons missed because the teacher is on leave, or the student was marked Absent / On leave, are listed here by themselves.')" />
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <div>
-      <h6 class="mb-0">{{ __('Make-up Classes') }}</h6>
-      <p class="text-xs text-secondary mb-0">{{ __('Lessons missed because the teacher is on leave, or the student was marked Absent / On leave, are listed here by themselves.') }}</p>
-    </div>
-    <div class="btn-group" role="group" aria-label="{{ __('Status') }}">
+    <h6 class="tb-card-title">{{ __('Make-up Classes') }}</h6>
+    <div class="btn-group flex-wrap" role="group" aria-label="{{ __('Status') }}">
       @foreach (\App\Models\MakeupLesson::STATUSES + ['all' => 'All'] as $key => $label)
         <a href="{{ route('makeup.index', ['status' => $key]) }}" class="btn btn-sm mb-0 {{ $status === $key ? 'bg-gradient-primary text-white' : 'btn-outline-secondary' }}">
           {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) ({{ $counts[$key] }})@endif

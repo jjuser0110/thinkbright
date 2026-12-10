@@ -1,10 +1,12 @@
 @extends('layouts.app')
 
+@section('title', isset($bank) ? __('Edit Bank') : __('Add Bank'))
+
 @section('body')
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
+<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" :back="route('bank.index')" />
 <div>
   <div class="card">
-    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Add/Edit Bank') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
 
@@ -12,8 +14,8 @@
               @csrf
               <div class="form-group row">
                 <div class="col-sm-6 margin_top">
-                <label for="name">Bank Name</label>
-                <input type="text" class="form-control" id="name" name="name" placeholder="Bank Name...." @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
+                <label class="form-label tb-required" for="name">{{ __('Bank Name') }}</label>
+                <input type="text" class="form-control" id="name" name="name" placeholder="{{ __('Bank Name') }}" @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
                 </div>
               </div>
               <div class="form-group row">

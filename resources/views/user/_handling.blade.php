@@ -1,7 +1,7 @@
 {{-- Handled teachers table. Expects $handled (Commission::handlingSummary), $month, $title and $url (page to reload with ?month=). --}}
 @php $rm = fn ($v) => number_format((float) $v, 2); @endphp
 <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-  <h6 class="mb-0">{{ $title }}</h6>
+  <h6 class="tb-card-title">{{ $title }}</h6>
   <form method="GET" action="{{ $url }}" class="d-flex gap-2 align-items-center">
     <input type="month" name="month" value="{{ $month->format('Y-m') }}" class="form-control form-control-sm" style="width:auto">
     <button type="submit" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Show') }}</button>

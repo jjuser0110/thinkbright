@@ -12,15 +12,16 @@
 
 @section('body')
 @php $sym = ['present' => ['✓', 'text-success'], 'absent' => ['✗', 'text-danger'], 'leave' => ['L', 'text-secondary']]; @endphp
-<form method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<x-page-header :title="__('Daycare Attendance')" :subtitle="__($month->format('F')).' '.$month->format('Y')">
+<form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
   <input type="month" name="month" class="form-control form-control-sm" style="max-width:11rem" value="{{ $month->format('Y-m') }}" onchange="this.form.submit()" aria-label="{{ __('Month') }}">
-  <a href="{{ route('daycare_attendance.index') }}" class="btn btn-sm btn-outline-primary mb-0 ms-auto">{{ __('Mark today') }}</a>
 </form>
+</x-page-header>
 
 <div class="card">
   <div class="card-header pb-0">
-    <h6 class="mb-0">{{ __('Daycare Attendance') }} · {{ __($month->format('F')) }} {{ $month->format('Y') }}</h6>
-    <p class="text-sm text-secondary mb-0">{{ __('✓ attended, ✗ absent, L on leave. "Days" is what the bill uses. Click a day to change it.') }}</p>
+    <h6 class="tb-card-title">{{ __('Daycare Attendance') }} · {{ __($month->format('F')) }} {{ $month->format('Y') }}</h6>
+    <p class="tb-help mb-0">{{ __('✓ attended, ✗ absent, L on leave. "Days" is what the bill uses. Click a day to change it.') }}</p>
   </div>
   <div class="card-body table-responsive">
     <table class="table table-bordered tb-month mb-0">
@@ -48,7 +49,7 @@
             <td class="font-weight-bold">{{ $row->where('status', 'present')->count() }}</td>
           </tr>
         @empty
-          <tr><td colspan="{{ $days->count() + 2 }}" class="text-sm text-secondary">{{ __('No daycare students.') }}</td></tr>
+          <tr><td colspan="{{ $days->count() + 2 }}"><x-empty :message="__('No daycare students.')" icon="daycare" /></td></tr>
         @endforelse
       </tbody>
     </table>

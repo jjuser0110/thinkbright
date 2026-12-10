@@ -4,9 +4,10 @@
 
 @section('body')
 @php($r = $extra_received ?? $copy)
+<x-page-header :title="$extra_received ? __('Edit income') : __('Add income')" :back="route('extra_received.index')" />
 <div class="card">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ $extra_received ? __('Edit income') : __('Add income') }}</h6>
-    <p class="text-sm text-secondary mb-0">{{ __('Money received besides school fees, e.g. room rent. It counts in the month you received it.') }}</p>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ $extra_received ? __('Edit income') : __('Add income') }}</h6>
+    <p class="tb-help mb-0">{{ __('Money received besides school fees, e.g. room rent. It counts in the month you received it.') }}</p>
   </div>
   <div class="card-body">
     <form method="POST" action="{{ $extra_received ? route('extra_received.update', $extra_received) : route('extra_received.store') }}" class="row g-3">

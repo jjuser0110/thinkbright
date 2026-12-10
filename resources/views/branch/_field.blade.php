@@ -6,10 +6,10 @@
 @superadmin
   @php $record = $record ?? null; @endphp
   <div class="{{ $class ?? 'col-md-6' }}">
-    <label class="form-label" for="branch_id">{{ __('Branch') }} *</label>
+    <label class="form-label tb-required" for="branch_id">{{ __('Branch') }}</label>
     @if ($record && $record->exists)
       <input type="text" class="form-control" value="{{ $record->branch?->name }}" readonly>
-      @isset($hint)<div class="form-text">{{ $hint }}</div>@endisset
+      @isset($hint)<div class="tb-help">{{ $hint }}</div>@endisset
     @else
       <select class="form-select form-control" id="branch_id" name="branch_id" required>
         @foreach (\App\Models\Branch::options() as $b)

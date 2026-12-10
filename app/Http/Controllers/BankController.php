@@ -39,7 +39,7 @@ class BankController extends Controller
     {
         Bank::create($request->all());
 
-        return redirect()->route('bank.index');
+        return redirect()->route('bank.index')->with('success', __('Bank saved.'));
     }
 
     /**
@@ -75,7 +75,7 @@ class BankController extends Controller
     {
         $bank->update($request->all());
 
-        return redirect()->route('bank.index');
+        return redirect()->route('bank.index')->with('success', __('Bank saved.'));
     }
 
     /**
@@ -88,6 +88,6 @@ class BankController extends Controller
     {
         $bank->delete();
 
-        return redirect()->route('bank.index');
+        return redirect()->route('bank.index')->with('success', __('Bank deleted.'));
     }
 }

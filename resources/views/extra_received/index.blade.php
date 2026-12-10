@@ -9,18 +9,15 @@
   $toBank = $rows->filter(fn ($r) => $r->bank_tx)->sum('amount');
 @endphp
 {{-- 1. Which month and branch --}}
-<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-  <div>
-    <h4 class="font-weight-bolder mb-0">{{ __('Other income') }} {{ $date->format('m/Y') }}</h4>
-  </div>
+<x-page-header :title="__('Other income').' '.$date->format('m/Y')">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('extra_received.index', ['month' => $date->copy()->subMonth()->format('Y-m')]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Previous month') }}">&lsaquo;</a>
     <form method="GET" action="{{ route('extra_received.index') }}"><input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Month received') }}"></form>
     <a href="{{ route('extra_received.index', ['month' => $date->copy()->addMonth()->format('Y-m')]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Next month') }}">&rsaquo;</a>
     <a href="{{ route('extra_received.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add income') }}</a>
   </div>
-</div>
-<p class="text-sm text-secondary mb-3"><i class="fa-solid fa-circle-info me-1"></i>{{ __('School fees are on Monthly Account; this page is for other money received, e.g. room rent.') }}</p>
+</x-page-header>
+<p class="tb-help mb-3"><i class="fa-solid fa-circle-info me-1"></i>{{ __('School fees are on Monthly Account; this page is for other money received, e.g. room rent.') }}</p>
 
 {{-- 2. The month at a glance --}}
 <div class="row g-3 mb-3">
@@ -31,7 +28,7 @@
   ] as [$label, $value, $sub, $icon, $color])
     <div class="col-12 col-md-4">
       <div class="card h-100"><div class="card-body p-3">
-        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
         <h5 class="mb-0 {{ $color }}">{{ $value }}</h5>
         @if ($sub)<p class="text-xs text-secondary mb-0">{{ $sub }}</p>@endif
       </div></div>
@@ -42,7 +39,7 @@
 {{-- 3. Everything received this month --}}
 <div class="card">
   <div class="card-header pb-0">
-    <h6 class="mb-1">{{ __('All income this month') }}</h6>
+    <h6 class="tb-card-title mb-1">{{ __('All income this month') }}</h6>
     @if ($byCategory->isNotEmpty())
       <p class="mb-0">@foreach ($byCategory as $label => $sum)<span class="badge bg-light text-dark me-1 mb-1">{{ $label }} · RM {{ $rm($sum) }}</span>@endforeach</p>
     @endif

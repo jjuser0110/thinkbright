@@ -49,11 +49,7 @@
 @endpush
 
 @section('body')
-<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-  <div>
-    <h4 class="font-weight-bolder mb-0">{{ __('Account') }} {{ $account_month->month }}/{{ $account_month->year }}</h4>
-    @allbranches<p class="text-sm text-secondary mb-0">{{ $account_month->branch?->name }}</p>@endallbranches
-  </div>
+<x-page-header :title="__('Account').' '.$account_month->month.'/'.$account_month->year" :subtitle="\App\Support\BranchContext::viewingAll() ? $account_month->branch?->name : null" :back="route('account_month.index')">
   <div class="d-flex flex-wrap gap-2">
     <button type="button" class="btn btn-sm btn-outline-secondary mb-0" id="toggle-cols"
       data-show="{{ __('Show all columns') }}" data-hide="{{ __('Hide empty columns') }}">{{ __('Hide empty columns') }}</button>
@@ -64,13 +60,13 @@
     </form>
     @endif
   </div>
-</div>
+</x-page-header>
 
 <div class="row g-3 mb-3" id="summary">
   @foreach ([['students', __('Students'), 'fa-users', ''], ['billed', __('Billed'), 'fa-file-invoice', ''], ['paid', __('Paid'), 'fa-check', 'text-success'], ['unpaid', __('Unpaid'), 'fa-hourglass-half', 'text-danger'], ['notsent', __('Not sent yet'), 'fa-paper-plane', 'text-warning']] as [$key, $label, $icon, $color])
     <div class="col-6 col-md">
       <div class="card h-100"><div class="card-body p-3">
-        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
         <h6 class="mb-0 {{ $color }}" data-sum="{{ $key }}">-</h6>
       </div></div>
     </div>

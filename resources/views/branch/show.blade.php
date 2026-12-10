@@ -9,22 +9,17 @@
 @endpush
 
 @section('body')
+<x-page-header :title="$branch->name" :subtitle="$branch->displayName()" :back="route('branch.index')">
+  <a href="{{ route('branch.performance', ['branch' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
+  <a href="{{ route('branch.transfer', ['to' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-user-plus me-1"></i>{{ __('Add people from other branches') }}</a>
+  <a href="{{ route('branch.edit', $branch) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
+</x-page-header>
 <div class="card mb-4">
-  <div class="card-body d-flex justify-content-between align-items-start flex-wrap gap-3">
-    <div>
-      <h5 class="mb-1">{{ $branch->name }} @if ($branch->code)<span class="badge bg-gradient-secondary ms-1">{{ $branch->code }}</span>@endif
-        @unless ($branch->is_active)<span class="badge bg-gradient-danger ms-1">{{ __('Inactive') }}</span>@endunless</h5>
-      <p class="text-sm mb-1">{{ $branch->displayName() }}</p>
-      <p class="text-sm text-secondary mb-0">
-        @if ($branch->address)<i class="fa-solid fa-location-dot me-1"></i>{{ collect(explode(chr(10), $branch->address))->map(fn ($l) => trim($l))->filter()->implode(', ') }}@endif
-        @if ($branch->phone)<span class="ms-3"><i class="fa-solid fa-phone me-1"></i>{{ $branch->phone }}</span>@endif
-      </p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a href="{{ route('branch.performance', ['branch' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
-      <a href="{{ route('branch.transfer', ['to' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-user-plus me-1"></i>{{ __('Add people from other branches') }}</a>
-      <a href="{{ route('branch.edit', $branch) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
-    </div>
+  <div class="card-body py-3 d-flex flex-wrap align-items-center gap-3 text-sm">
+    @if ($branch->code)<span class="tb-status tb-status-neutral">{{ $branch->code }}</span>@endif
+    <x-status :value="$branch->is_active ? 'active' : 'inactive'" :label="$branch->is_active ? __('Active') : __('Inactive')" />
+    @if ($branch->address)<span class="text-secondary"><i class="fa-solid fa-location-dot me-1"></i>{{ collect(explode(chr(10), $branch->address))->map(fn ($l) => trim($l))->filter()->implode(', ') }}</span>@endif
+    @if ($branch->phone)<span class="text-secondary"><i class="fa-solid fa-phone me-1"></i>{{ $branch->phone }}</span>@endif
   </div>
 </div>
 
@@ -36,7 +31,7 @@
   <div class="row g-4">
     <div class="col-xl-5">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Staff') }} <span class="text-secondary text-sm">({{ $staff->count() }})</span></h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Staff') }} <span class="text-secondary text-sm">({{ $staff->count() }})</span></h6></div>
         <div class="card-body">
           <table id="staff-table" class="table table-striped align-middle">
             <thead>
@@ -53,7 +48,7 @@
                   <td><input type="checkbox" class="form-check-input" name="people[]" value="user:{{ $u->id }}" data-group="staff"></td>
                   <td><a href="{{ route('user.edit', $u) }}" class="text-body">{{ $u->name }}</a><div class="text-xs text-secondary">{{ $u->username }}</div></td>
                   <td>{{ __(ucfirst($u->role)) }}</td>
-                  <td>{!! $u->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
+                  <td><x-status :value="$u->is_active ? 'active' : 'inactive'" :label="$u->is_active ? __('Active') : __('Inactive')" /></td>
                 </tr>
               @endforeach
             </tbody>
@@ -64,7 +59,7 @@
 
     <div class="col-xl-7">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Students') }} <span class="text-secondary text-sm">({{ $students->count() }})</span></h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students') }} <span class="text-secondary text-sm">({{ $students->count() }})</span></h6></div>
         <div class="card-body">
           <table id="students-table" class="table table-striped align-middle">
             <thead>
@@ -83,7 +78,7 @@
                   <td>{{ $s->displayName() }}</td>
                   <td>{{ $s->school->name ?? '' }}</td>
                   <td>{{ $s->level }}</td>
-                  <td data-order="{{ $s->is_active ? 0 : 1 }}">{!! $s->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
+                  <td data-order="{{ $s->is_active ? 0 : 1 }}"><x-status :value="$s->is_active ? 'active' : 'inactive'" :label="$s->is_active ? __('Active') : __('Inactive')" /></td>
                 </tr>
               @endforeach
             </tbody>
@@ -95,13 +90,13 @@
 
   <div class="card mt-4">
     <div class="card-body">
-      <h6 class="mb-3">{{ __('Move selected people to another branch') }}</h6>
+      <h6 class="tb-card-title mb-3">{{ __('Move selected people to another branch') }}</h6>
       @if ($otherBranches->isEmpty())
         <p class="text-sm text-secondary mb-0">{{ __('Add another branch first.') }}</p>
       @else
         <div class="row g-3 align-items-end">
           <div class="col-md-4">
-            <label class="form-label" for="to_branch_id">{{ __('Move to') }} *</label>
+            <label class="form-label tb-required" for="to_branch_id">{{ __('Move to') }}</label>
             <select class="form-select" id="to_branch_id" name="to_branch_id" required>
               @foreach ($otherBranches as $b)
                 <option value="{{ $b->id }}">{{ $b->name }}</option>

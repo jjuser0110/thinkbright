@@ -13,17 +13,33 @@
 @endpush
 
 @section('body')
-{{-- 1. Head counts: same card as the other pages --}}
-<div class="row g-3 mb-4">
-  @foreach ($stats as [$icon, $label, $value, $link])
-    <div class="col-6 col-md-4 col-xl-2">
-      <a href="{{ $link }}" class="card h-100 text-decoration-none">
-        <div class="card-body p-3">
-          <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-          <h5 class="font-weight-bolder mb-0 text-dark">{{ $value }}</h5>
-        </div>
-      </a>
+<x-page-header :title="__('Dashboard')" :subtitle="__(now()->format('l')).', '.now()->format('d M Y')" />
+
+{{-- 0. Needs attention: only items with something waiting, each one click from the page that settles it. --}}
+@php
+  $leaveWaiting = \App\Models\LeaveApplication::where('status', 'pending')->count();
+  $attention = array_filter([
+    $leaveWaiting ? [route('leave.index'), 'fa-plane-departure', __(':n leave application(s) waiting for approval', ['n' => $leaveWaiting])] : null,
+    $waitingMakeups ? [route('makeup.index'), 'fa-rotate', __(':n lesson(s) waiting for make-up', ['n' => $waitingMakeups])] : null,
+    (! $lunch['saved'] && now()->isWeekday()) ? [route('lunch.index'), 'fa-utensils', __('Lunch list not saved')] : null,
+  ]);
+@endphp
+@if ($attention)
+  <div class="card mb-4">
+    <div class="card-body py-3 d-flex flex-wrap gap-2 align-items-center">
+      <span class="tb-overline me-1"><i class="fa-solid fa-bell me-1"></i>{{ __('Needs attention') }}</span>
+      @foreach ($attention as [$url, $icon, $text])
+        <a href="{{ $url }}" class="tb-status tb-status-warning text-decoration-none"><i class="fa-solid {{ $icon }}"></i>{{ $text }}</a>
+      @endforeach
     </div>
+  </div>
+@endif
+
+{{-- 1. Head counts: the same tiles as the Students page (gradient icon, label, number). --}}
+<div class="d-flex flex-wrap gap-3 mb-4">
+  @foreach ($stats as [$icon, $label, $value, $link])
+    {{-- 1-to-1 uses the same icon as on the Students page. --}}
+    <x-service-tile :icon="$icon === 'fa-chalkboard-user' ? \App\Support\Ui::icon('one_to_one') : $icon" :label="$label" :value="$value" :href="$link" />
   @endforeach
 </div>
 
@@ -32,7 +48,7 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Today') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('d/m') }}</span></h6>
+        <h6 class="tb-card-title">{{ __('Today') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('d/m') }}</span></h6>
         <a href="{{ route('daycare_attendance.index') }}" class="text-sm">{{ __('Attendance') }}</a>
       </div>
       <div class="card-body">
@@ -60,7 +76,7 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Lunch today') }} <span class="text-sm text-secondary font-weight-normal">· {{ __(':n set(s)', ['n' => $lunch['sets']]) }}</span></h6>
+        <h6 class="tb-card-title">{{ __('Lunch today') }} <span class="text-sm text-secondary font-weight-normal">· {{ __(':n set(s)', ['n' => $lunch['sets']]) }}</span></h6>
         <a href="{{ route('lunch.index') }}" class="text-sm">{{ $lunch['saved'] ? __('Change') : __('Save list') }}</a>
       </div>
       <div class="card-body">
@@ -84,7 +100,7 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Leave & make-up') }}</h6>
+        <h6 class="tb-card-title">{{ __('Leave & make-up') }}</h6>
         <a href="{{ route('leave.index') }}" class="text-sm">{{ __('View all') }}</a>
       </div>
       <div class="card-body">
@@ -104,7 +120,7 @@
             </form>
           </div>
         @empty
-          <p class="text-sm text-secondary mb-0">{{ __('No pending applications.') }}</p>
+          <p class="text-sm text-secondary mb-0"><i class="fa-solid fa-check text-success me-1"></i>{{ __('No pending applications.') }}</p>
         @endforelse
 
         @if ($onLeaveToday->isNotEmpty())
@@ -154,7 +170,7 @@
   <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Upcoming 1-to-1 classes') }}</h6>
+        <h6 class="tb-card-title">{{ __('Upcoming 1-to-1 classes') }}</h6>
         <a href="{{ route('one_to_one_timetable') }}" class="text-sm">{{ __('Timetable') }}</a>
       </div>
       <div class="card-body">

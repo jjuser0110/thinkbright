@@ -1,25 +1,26 @@
 @extends('layouts.app')
 
-@section('title', __('Transport today'))
+@section('title', __('Transport'))
 
 @section('body')
-<form method="GET" action="{{ route('transport.daily') }}" class="card mb-4">
+<x-page-header :title="__('Transport')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')">
+  <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
+</x-page-header>
+<form method="GET" action="{{ route('transport.daily') }}" class="card mb-4 no-print">
   <div class="card-body py-3 d-flex gap-2 align-items-end flex-wrap">
     <div>
       <label class="form-label" for="date-pick">{{ __('Date') }}</label>
       <input type="date" class="form-control" id="date-pick" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()">
     </div>
-    <a href="{{ route('transport.index') }}" class="btn btn-outline-secondary mb-0 ms-auto">{{ __('Assignments & drivers') }}</a>
-    <button type="button" class="btn btn-outline-secondary mb-0" onclick="window.print()">{{ __('Print') }}</button>
   </div>
 </form>
-<p class="text-sm text-secondary no-print">{{ __('Each student is picked up once a day. "Change" affects this date only; the usual plan stays the same.') }}</p>
+<p class="tb-help no-print mb-3">{{ __('Each student is picked up once a day. "Change" affects this date only; the usual plan stays the same.') }}</p>
 
 @forelse (\App\Support\TransportList::trips($rows) as $person => $trips)
   @php $all = $trips->flatten(1); @endphp
   <div class="card mb-3">
-    <div class="card-header pb-0 d-flex justify-content-between">
-      <h6 class="mb-0">{{ $person }} @if ($all->first()['is_teacher'])<span class="badge bg-gradient-info ms-1">{{ __('Teacher') }}</span>@endif</h6>
+    <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <h6 class="tb-card-title">{{ $person }} @if ($all->first()['is_teacher'])<span class="badge bg-gradient-info ms-1">{{ __('Teacher') }}</span>@endif</h6>
       <span class="text-sm text-secondary">{{ __(':count student(s)', ['count' => $all->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()]) }} · {{ __(':count trip(s)', ['count' => $trips->count()]) }}</span>
     </div>
     <div class="card-body pt-2">
@@ -48,9 +49,9 @@
                 <tr class="{{ $r['cancelled'] || $r['on_leave'] ? 'text-secondary' : '' }}">
                   <td class="text-sm" style="width:30%">{{ $r['student'] }}@if ($r['note'])<span class="d-block text-xs text-secondary">{{ $r['note'] }}</span>@endif</td>
                   <td class="text-xs">
-                    @if ($r['on_leave'])<span class="badge bg-gradient-secondary">{{ __('On leave') }}</span>@endif
+                    @if ($r['on_leave'])<x-status tone="info" :label="__('On leave')" />@endif
                     @if ($adj)
-                      <span class="badge bg-gradient-warning">{{ __('Today only') }}</span>
+                      <x-status tone="warning" :label="__('Today only')" />
                       @if ($r['cancelled'])
                         <strong>{{ __('No pickup') }}</strong>
                       @else
@@ -82,6 +83,6 @@
     </div>
   </div>
 @empty
-  <div class="card"><div class="card-body text-sm text-secondary">{{ __('No pickups on this day.') }}</div></div>
+  <div class="card"><div class="card-body"><x-empty :message="__('No pickups on this day.')" icon="transport" /></div></div>
 @endforelse
 @endsection

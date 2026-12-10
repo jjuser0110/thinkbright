@@ -3,13 +3,13 @@
 @section('title', __('Fee Setting'))
 
 @section('body')
+<x-page-header :title="__('Fee Setting')" :subtitle="__('Default prices for everyone. A student can have their own amount on the student form. Unpaid bills of this month update after saving.')" />
 <form method="POST" action="{{ route('fee_setting.update') }}">
   @csrf
-  <p class="text-sm text-secondary">{{ __('Default prices for everyone. A student can have their own amount on the student form. Unpaid bills of this month update after saving.') }}</p>
   <div class="row g-4">
     <div class="col-xl-8 d-flex flex-column gap-4">
       <div class="card">
-        <div class="card-header pb-0"><h6 class="mb-0"><i class="fa-solid fa-child-reaching me-1"></i>{{ __('Daycare') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title"><i class="fa-solid fa-child-reaching me-1"></i>{{ __('Daycare') }}</h6></div>
         <div class="card-body row g-3">
           <div class="col-sm-6">
             <label class="form-label" for="daycare_fee">{{ __('Daycare (RM / month)') }}</label>
@@ -28,7 +28,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header pb-0"><h6 class="mb-0"><i class="fa-solid fa-chalkboard-user me-1"></i>{{ __('1-to-1 classes') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title"><i class="fa-solid fa-chalkboard-user me-1"></i>{{ __('1-to-1 classes') }}</h6></div>
         <div class="card-body row g-3">
           <div class="col-sm-6">
             <label class="form-label" for="one_to_one_fee">{{ __('Fee for a new class (RM / month)') }}</label>
@@ -43,7 +43,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header pb-0"><h6 class="mb-0"><i class="fa-solid fa-calculator me-1"></i>{{ __('How the monthly bill is worked out') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title"><i class="fa-solid fa-calculator me-1"></i>{{ __('How the monthly bill is worked out') }}</h6></div>
         <div class="card-body">
           <div class="form-check form-switch mb-1">
             <input class="form-check-input" type="checkbox" id="bill_by_attendance" name="bill_by_attendance" value="1" @checked(old('bill_by_attendance', $billByAttendance))>
@@ -62,9 +62,9 @@
   </div>
 
   <p class="text-xs text-secondary mt-3 mb-0">{{ __('Transport fee is set on each school in') }} <a href="{{ route('school.index') }}">{{ __('School Setting') }}</a>. {{ __('Handling teacher commission is on the Teachers page.') }}</p>
-  <div class="mt-3">
+  <x-form-actions>
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-  </div>
+  </x-form-actions>
 </form>
 @push('scripts')
 <script>

@@ -3,6 +3,7 @@
 @section('title', $class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class'))
 
 @section('body')
+<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" :back="request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index')" />
 <form method="POST" action="{{ $class->exists ? route('one_to_one.update', $class) : route('one_to_one.store') }}">
   @csrf
   @if (request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
@@ -10,11 +11,11 @@
   <div class="row g-4">
     <div class="col-lg-7">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Class') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Class') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label" for="student_id">{{ __('Student') }} *</label>
+              <label class="form-label tb-required" for="student_id">{{ __('Student') }}</label>
               <select class="form-select tb-select2" id="student_id" name="student_id" required>
                 <option value="">{{ __('-- Select Student --') }}</option>
                 @foreach ($students as $s)
@@ -23,7 +24,7 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="teacher_id">{{ __('Teacher') }} *</label>
+              <label class="form-label tb-required" for="teacher_id">{{ __('Teacher') }}</label>
               <select class="form-select tb-select2" id="teacher_id" name="teacher_id" required>
                 <option value="">{{ __('-- Select Teacher --') }}</option>
                 @foreach ($teachers as $t)
@@ -32,7 +33,7 @@
               </select>
             </div>
             <div class="col-md-12">
-              <label class="form-label" for="subject">{{ __('Subject') }} *</label>
+              <label class="form-label tb-required" for="subject">{{ __('Subject') }}</label>
               @php $subject = old('subject', $class->subject); @endphp
               <select class="form-select" id="subject" name="subject" required>
                 <option value="">{{ __('-- Select Subject --') }}</option>
@@ -46,7 +47,7 @@
             </div>
             @if ($class->exists)
             <div class="col-md-4">
-              <label class="form-label" for="day">{{ __('Day') }} *</label>
+              <label class="form-label tb-required" for="day">{{ __('Day') }}</label>
               <select class="form-select" id="day" name="day" required>
                 @foreach (\App\Models\OneToOneClass::DAYS as $num => $name)
                   <option value="{{ $num }}" @selected(old('day', $class->day) == $num)>{{ __($name) }}</option>
@@ -56,7 +57,7 @@
             @else
             {{-- New class: tick every day it runs (2 ticks = 2 times a week, same time). --}}
             <div class="col-md-12">
-              <label class="form-label mb-1">{{ __('Days (tick every day of the week)') }} *</label>
+              <label class="form-label tb-required mb-1">{{ __('Days (tick every day of the week)') }}</label>
               @php $oldDays = array_map('intval', (array) old('days', [now()->dayOfWeekIso <= 5 ? now()->dayOfWeekIso : 1])); @endphp
               <div class="d-flex flex-wrap gap-3">
                 @foreach (\App\Models\OneToOneClass::DAYS as $num => $name)
@@ -70,15 +71,15 @@
               <span class="text-xs text-secondary ms-2">{{ __('See when the teacher and the student are free, then click a time.') }}</span>
             </div>
             <div class="col-md-4">
-              <label class="form-label" for="start_time">{{ __('Start') }} *</label>
+              <label class="form-label tb-required" for="start_time">{{ __('Start') }}</label>
               <input type="time" class="form-control" id="start_time" name="start_time" value="{{ old('start_time', substr((string) $class->start_time, 0, 5)) }}" required>
             </div>
             <div class="col-md-4">
-              <label class="form-label" for="end_time">{{ __('End') }} *</label>
+              <label class="form-label tb-required" for="end_time">{{ __('End') }}</label>
               <input type="time" class="form-control" id="end_time" name="end_time" value="{{ old('end_time', substr((string) $class->end_time, 0, 5)) }}" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="start_date">{{ __('Start date') }} *</label>
+              <label class="form-label tb-required" for="start_date">{{ __('Start date') }}</label>
               <input type="date" class="form-control" id="start_date" name="start_date" value="{{ old('start_date', $class->start_date?->format('Y-m-d')) }}" required>
             </div>
             <div class="col-md-6">
@@ -97,7 +98,7 @@
 
     <div class="col-lg-5">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Fee & commission') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Fee & commission') }}</h6></div>
         <div class="card-body">
           <div class="mb-3">
             <label class="form-label" for="per_lesson">{{ __('Fee per lesson (RM)') }}</label>
@@ -105,12 +106,12 @@
             <div class="form-text">{{ __('Monthly fee = per lesson × :n lessons (Fee Setting).', ['n' => $lessons]) }}</div>
           </div>
           <div class="mb-3">
-            <label class="form-label" for="monthly_fee">{{ __('Fee (RM / month)') }} *</label>
+            <label class="form-label tb-required" for="monthly_fee">{{ __('Fee (RM / month)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="monthly_fee" name="monthly_fee" value="{{ old('monthly_fee', $class->monthly_fee) }}" required>
             <div class="form-text">{{ __("Added to the student's monthly bill (1-to-1 column).") }}</div>
           </div>
           <div class="mb-3">
-            <label class="form-label" for="commission_percent">{{ __('Teacher commission (%)') }} *</label>
+            <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
             <input type="number" step="0.01" min="0" max="100" class="form-control" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent ?? 50) }}" required>
           </div>
           <div class="border-top pt-3 text-sm">
@@ -130,7 +131,7 @@
   </div>
 
   <div class="mt-4">@include('layouts.partials.class_clash')</div>
-  <div class="d-flex gap-2 mt-2">
+  <div class="tb-form-actions">
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
     <a href="{{ request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
   </div>

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', __('Add/Edit Salary'))
+
 @section('body')
 <style>
   /* .dateformat {
@@ -25,7 +27,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.10.3/moment.min.js"></script>
 <div>
   <div class="card">
-    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Add/Edit Salary') }}</h6></div>
+    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Add/Edit Salary') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
               
@@ -55,7 +57,7 @@
                   <span class="text-xs text-secondary ms-2" id="prefill-info">{{ __('Uses the teacher\'s basic salary and the commission from 1-to-1 classes in the payment month.') }}</span>
                 </div>
                 <div class="col-sm-3 margin_top">
-                  <h5><b>Earnings</b></h5>
+                  <p class="tb-overline mb-2">{{ __('Earnings') }}</p>
                     </hr>
                     <div class="col-sm-12 margin_top">
                       <label for="name">Basic</label>
@@ -79,7 +81,7 @@
                     </div>
                 </div>
                 <div class="col-sm-3 margin_top">
-                  <h5><b>Deductions</b></h5>
+                  <p class="tb-overline mb-2">{{ __('Deductions') }}</p>
                     <div class="col-sm-12 margin_top">
                       <label for="name">EPF</label>
                       <input type="number" min="0" step="0.01" class="form-control" id="epf" name="epf"  @if(isset($salary)) value="{{$salary->epf}}" @endif autocomplete="off" onchange="calculateDeduction()">
@@ -102,7 +104,7 @@
                     </div>
                 </div>
                 <div class="col-sm-3 margin_top">
-                  <h5><b>Additions</b></h5>
+                  <p class="tb-overline mb-2">{{ __('Additions') }}</p>
                     <div class="col-sm-12 margin_top">
                       <label for="name">Reimbursement</label>
                       <input type="number" min="0" step="0.01" class="form-control" id="reimbursement" name="reimbursement"  @if(isset($salary)) value="{{$salary->reimbursement}}" @endif autocomplete="off" onchange="calculateAddition()">
@@ -113,7 +115,7 @@
                     </div>
                 </div>
                 <div class="col-sm-3 margin_top">
-                  <h5><b>Employer</b></h5>
+                  <p class="tb-overline mb-2">{{ __('Employer') }}</p>
                     <div class="col-sm-12 margin_top">
                       <label for="name">EPF</label>
                       <input type="number" min="0" step="0.01" class="form-control" id="employer_epf" name="employer_epf"  @if(isset($salary)) value="{{$salary->employer_epf}}" @endif autocomplete="off" onchange="calculateContribution()">

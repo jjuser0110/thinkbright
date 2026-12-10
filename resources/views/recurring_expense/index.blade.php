@@ -3,18 +3,18 @@
 @section('title', __('Monthly bills'))
 
 @section('body')
+<x-page-header :title="__('Monthly bills')">
+  <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add monthly bill') }}</a>
+</x-page-header>
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
-      <a href="{{ route('payment.index') }}" class="text-sm"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Expenses') }}</a>
-      <h5 class="mb-0 mt-1">{{ __('Monthly bills') }}</h5>
       <ol class="text-sm text-secondary mb-0 mt-1 ps-3">
         <li>{{ __('Add each bill you pay regularly once: rent, internet, electricity, driver pay.') }}</li>
         <li>{{ __('Every month it waits on the Expenses page as "to pay".') }}</li>
         <li>{{ __('When you pay, check the amount and press Paid. It is recorded as an expense (and taken from the bank account).') }}</li>
       </ol>
     </div>
-    <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add monthly bill') }}</a>
   </div>
   <div class="card-body">
     <div class="table-responsive">
@@ -27,7 +27,7 @@
           @foreach ($items as $r)
             <tr class="{{ $r->is_active ? '' : 'text-secondary' }}">
               @allbranches<td>{{ $r->branch?->name }}</td>@endallbranches
-              <td>{{ $r->title }}@unless ($r->is_active) <span class="badge bg-secondary">{{ __('Paused') }}</span>@endunless</td>
+              <td>{{ $r->title }}@unless ($r->is_active) <x-status tone="neutral" :label="__('Paused')" />@endunless</td>
               <td>{{ $r->categoryLabel() }}</td>
               <td class="text-end">{{ $r->amount !== null ? number_format((float) $r->amount, 2) : '-' }}@if ($r->amount_varies)<div class="text-xs text-secondary">{{ __('changes each time') }}</div>@endif</td>
               <td>{{ $r->everyLabel() }} · {{ __('day :d', ['d' => $r->day]) }}</td>

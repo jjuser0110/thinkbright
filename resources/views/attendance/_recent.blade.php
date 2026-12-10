@@ -15,7 +15,7 @@
 @endphp
 <div class="card h-100">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Attendance') }}</h6>
+    <h6 class="tb-card-title">{{ __('Attendance') }}</h6>
     @if ($todo)
       <span class="badge bg-gradient-warning">{{ __(':count not marked', ['count' => $todo]) }}</span>
     @endif

@@ -1,10 +1,13 @@
 @extends('layouts.app')
 
+@section('title', __('Add Account Month'))
+
 @section('body')
+<x-page-header :title="__('Add Account Month')" :back="route('account_month.index')" />
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
 <div>
   <div class="card">
-    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Add Account Month') }}</h6></div>
+    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Add Account Month') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
               

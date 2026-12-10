@@ -3,6 +3,7 @@
 @section('title', isset($school) ? __('Edit School') : __('Add School'))
 
 @section('body')
+<x-page-header :title="isset($school) ? __('Edit School') : __('Add School')" :back="route('school.index')" />
 <div class="row">
   <div class="col-lg-6">
     <div class="card">
@@ -10,7 +11,7 @@
         <form method="POST" action="{{ isset($school) ? route('school.update', $school) : route('school.store') }}">
           @csrf
           <div class="mb-3">
-            <label class="form-label" for="name">{{ __('School Name') }} *</label>
+            <label class="form-label tb-required" for="name">{{ __('School Name') }}</label>
             <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $school->name ?? '') }}" required autocomplete="off">
           </div>
           <div class="mb-3">

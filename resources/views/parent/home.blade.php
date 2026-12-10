@@ -3,8 +3,9 @@
 @section('title', __('My children'))
 
 @section('body')
+<x-page-header :title="__('My children')" />
 @if (! $child)
-  <div class="card"><div class="card-body text-sm text-secondary">{{ __('No children are linked to this login yet. Please contact the centre.') }}</div></div>
+  <div class="card"><div class="card-body"><x-empty :message="__('No children are linked to this login yet. Please contact the centre.')" icon="students" /></div></div>
 @else
 @if ($children->count() > 1)
   <div class="btn-group mb-4 flex-wrap" role="group" aria-label="{{ __('Child') }}">
@@ -14,12 +15,33 @@
   </div>
 @endif
 
+{{-- Child header: name, the services the child takes (same gradient icons as the Students page), and links to each section below. --}}
 <div class="card mb-4">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-start">
-    <div>
+  <div class="card-body p-3 d-flex flex-wrap align-items-center gap-3">
+    <x-service-icon service="students" />
+    <div class="me-auto">
       <h5 class="mb-0">{{ $child->name }}@if ($child->c_name) <span class="text-secondary">{{ $child->c_name }}</span>@endif</h5>
-      <p class="text-sm text-secondary mb-0">{{ __('Weekly timetable') }}</p>
+      <div class="d-flex flex-wrap gap-3 text-sm text-secondary mt-1">
+        @foreach ([['daycare', __('Daycare'), $child->daycare], ['bath_lunch', __('Bath & lunch'), $child->bath_lunch], ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
+          @if ($taken)<span><i class="fa-solid {{ \App\Support\Ui::icon($key) }} tb-yes me-1"></i>{{ $label }}</span>@endif
+        @endforeach
+      </div>
     </div>
+  </div>
+  <div class="card-footer pt-0 pb-3 px-3">
+    <nav class="tb-page-tabs mb-0" aria-label="{{ __('My children') }}">
+      <a href="#timetable"><i class="fa-solid {{ \App\Support\Ui::icon('timetable') }} me-1"></i>{{ __('Timetable') }}</a>
+      <a href="#leave"><i class="fa-solid {{ \App\Support\Ui::icon('leave') }} me-1"></i>{{ __('Apply leave') }}</a>
+      <a href="#comments"><i class="fa-solid fa-comment me-1"></i>{{ __('Teacher comments') }}</a>
+      <a href="#fees"><i class="fa-solid {{ \App\Support\Ui::icon('fees') }} me-1"></i>{{ __('Monthly fees') }}</a>
+      <a href="#attendance"><i class="fa-solid {{ \App\Support\Ui::icon('attendance') }} me-1"></i>{{ __('Attendance') }}</a>
+    </nav>
+  </div>
+</div>
+
+<div class="card mb-4" id="timetable">
+  <div class="card-header pb-0 d-flex justify-content-between align-items-start">
+    <h6 class="tb-card-title">{{ __('Weekly timetable') }}</h6>
     <a href="{{ route('parent.timetable', $child->id) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</a>
   </div>
   <div class="card-body">
@@ -36,22 +58,22 @@
 <div class="row g-4">
   <div class="col-lg-5">
     {{-- Leave --}}
-    <div class="card mb-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Apply leave for :name', ['name' => $child->name]) }}</h6></div>
+    <div class="card mb-4" id="leave">
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Apply leave for :name', ['name' => $child->name]) }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('parent.leave.store', $child->id) }}">
           @csrf
           <div class="row g-2">
             <div class="col-6">
-              <label class="form-label" for="start_date">{{ __('From') }}</label>
+              <label class="form-label tb-required" for="start_date">{{ __('From') }}</label>
               <input type="date" class="form-control" id="start_date" name="start_date" min="{{ now()->toDateString() }}" value="{{ old('start_date', now()->toDateString()) }}" required>
             </div>
             <div class="col-6">
-              <label class="form-label" for="end_date">{{ __('To') }}</label>
+              <label class="form-label tb-required" for="end_date">{{ __('To') }}</label>
               <input type="date" class="form-control" id="end_date" name="end_date" min="{{ now()->toDateString() }}" value="{{ old('end_date', now()->toDateString()) }}" required>
             </div>
             <div class="col-12">
-              <label class="form-label" for="reason">{{ __('Reason') }}</label>
+              <label class="form-label tb-required" for="reason">{{ __('Reason') }}</label>
               <input type="text" class="form-control" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="{{ __('e.g. Sick, family trip') }}" required>
             </div>
           </div>
@@ -64,7 +86,7 @@
             <div class="d-flex justify-content-between align-items-center text-sm mb-2">
               <div>{{ $l->dateRange() }}<br><span class="text-xs text-secondary">{{ $l->reason }}</span></div>
               @if ($l->start_date->gt(today()))
-                <form method="POST" action="{{ route('parent.leave.destroy', $l->id) }}" onsubmit="return confirm('{{ __('Cancel this leave?') }}')">
+                <form method="POST" action="{{ route('parent.leave.destroy', $l->id) }}" onsubmit="return confirm(@js(__('Cancel this leave?')))">
                   @csrf
                   @method('DELETE')
                   <button type="submit" class="btn btn-sm btn-outline-danger mb-0">{{ __('Cancel') }}</button>
@@ -78,11 +100,11 @@
   </div>
 
   <div class="col-lg-7">
-    @include('student._comments')
+    <div id="comments">@include('student._comments')</div>
 
     {{-- Bills --}}
-    <div class="card mb-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Monthly fees') }}</h6></div>
+    <div class="card mb-4" id="fees">
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Monthly fees') }}</h6></div>
       <div class="card-body">
         @forelse ($bills as $b)
           <div class="d-flex justify-content-between align-items-center text-sm py-1 border-bottom">
@@ -94,15 +116,15 @@
             </span>
           </div>
         @empty
-          <p class="text-sm text-secondary mb-0">{{ __('No bills yet.') }}</p>
+          <x-empty :message="__('No bills yet.')" icon="fees" class="py-3" />
         @endforelse
       </div>
     </div>
 
     {{-- Attendance --}}
-    <div class="card mb-4">
+    <div class="card mb-4" id="attendance">
       <div class="card-header pb-0">
-        <h6 class="mb-0">{{ __('Attendance') }}</h6>
+        <h6 class="tb-card-title">{{ __('Attendance') }}</h6>
         <p class="text-xs text-secondary mb-0">{{ __('Last 2 months') }}</p>
       </div>
       <div class="card-body" style="max-height:420px;overflow-y:auto">
@@ -112,7 +134,7 @@
             <span class="badge bg-gradient-{{ $a['color'] }}">{{ $a['label'] }}</span>
           </div>
         @empty
-          <p class="text-sm text-secondary mb-0">{{ __('No attendance marked yet.') }}</p>
+          <x-empty :message="__('No attendance marked yet.')" icon="attendance" class="py-3" />
         @endforelse
       </div>
     </div>

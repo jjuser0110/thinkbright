@@ -16,12 +16,8 @@
   $unpaid = $salaries->reject->isPaid();
 @endphp
 @include('layouts.partials.sheet_css')
-<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-  <div>
-    <h4 class="font-weight-bolder mb-0">{{ __('Payroll') }} {{ substr($ym, 5, 2) }}/{{ substr($ym, 0, 4) }}</h4>
-  </div>
+<x-page-header :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)" :back="route('salary.index')">
   <div class="d-flex flex-wrap gap-2 align-items-center">
-    <a href="{{ route('salary.index') }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('All months') }}</a>
     <form method="GET" action="{{ route('salary.run') }}">
       <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Salary for month') }}">
     </form>
@@ -29,7 +25,7 @@
       <button type="button" class="btn btn-sm bg-gradient-success mb-0" data-pay-all>{{ __('Pay all not paid (:count)', ['count' => $unpaid->count()]) }}</button>
     @endif
   </div>
-</div>
+</x-page-header>
 
 <div class="row g-3 mb-3">
   @foreach ([
@@ -40,7 +36,7 @@
   ] as [$label, $icon, $color, $value])
     <div class="col-6 col-md">
       <div class="card h-100"><div class="card-body p-3">
-        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
         <h6 class="mb-0 {{ $color }}">{{ $value }}</h6>
       </div></div>
     </div>
@@ -56,7 +52,7 @@
         <option value="paid">{{ __('Paid') }}</option>
         <option value="unpaid">{{ __('Not paid yet') }}</option>
       </select>
-      <span class="text-xs text-secondary align-self-center">{{ __('Basic, commission and EPF / SOCSO / SIP / tax are worked out for you. Click an amount to change it. Tick Paid when the money is sent.') }}</span>
+      <span class="tb-help mt-0 align-self-center">{{ __('Basic, commission and EPF / SOCSO / SIP / tax are worked out for you. Click an amount to change it. Tick Paid when the money is sent.') }}</span>
     </div>
     <div class="tb-bill-wrap">
       <table class="table tb-bill mb-0" id="salary-sheet">

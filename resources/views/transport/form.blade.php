@@ -10,7 +10,7 @@
   $picked = array_map('intval', old('student_ids', $a->student_id ? [$a->student_id] : []));
 @endphp
 <div class="card">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ $a->exists ? __('Edit transport assignment') : __('Add transport assignment') }}</h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ $a->exists ? __('Edit transport assignment') : __('Add transport assignment') }}</h6></div>
   <div class="card-body">
     <form method="POST" action="{{ $a->exists ? route('transport.update', $a) : route('transport.store') }}" class="row g-3">
       @csrf

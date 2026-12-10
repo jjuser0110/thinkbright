@@ -58,7 +58,7 @@ class PaymentController extends Controller
         $payment = Payment::create($request->only('month', 'year', 'title', 'description', 'amount') + ['category' => $this->category($request)]);
         $this->syncBank($request, $payment);
         
-        return redirect()->route('payment.index');
+        return redirect()->route('payment.index')->with('success', __('Expense saved.'));
     }
 
     public function edit(Payment $payment)
@@ -78,7 +78,7 @@ class PaymentController extends Controller
         $payment->update($request->only('month', 'year', 'title', 'description', 'amount') + ['category' => $this->category($request, $payment->category)]);
         $this->syncBank($request, $payment);
         
-        return redirect()->route('payment.index');
+        return redirect()->route('payment.index')->with('success', __('Expense saved.'));
     }
 
     public function destroy(Payment $payment)
@@ -87,7 +87,7 @@ class PaymentController extends Controller
         \App\Support\BankLedger::remove($payment);
         $payment->delete();
 
-        return redirect()->route('payment.index');
+        return redirect()->route('payment.index')->with('success', __('Expense deleted.'));
     }
 
     /** Expense category from the form; unknown or missing keeps the current one (default Other). */

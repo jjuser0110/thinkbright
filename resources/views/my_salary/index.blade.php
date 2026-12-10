@@ -3,14 +3,11 @@
 @section('title', __('My Payslips'))
 
 @section('body')
+<x-page-header :title="__('My Payslips')" :subtitle="__('Your payslips. Press the PDF button to download one.')" />
 <div class="card">
-  <div class="card-header pb-0">
-    <h6 class="mb-0">{{ __('My Payslips') }}</h6>
-    <p class="text-sm text-secondary mb-0">{{ __('Your payslips. Press the PDF button to download one.') }}</p>
-  </div>
   <div class="card-body">
     @if ($salaries->isEmpty())
-      <p class="text-sm text-secondary mb-0">{{ __('No payslip yet.') }}</p>
+      <x-empty :message="__('No payslip yet.')" icon="fa-file-invoice-dollar" />
     @else
     <div class="table-responsive">
       <table id="my-salary-table" class="table table-striped align-middle tb-list mb-0">

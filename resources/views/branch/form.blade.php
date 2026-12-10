@@ -3,6 +3,7 @@
 @section('title', $branch->exists ? __('Edit Branch') : __('Add Branch'))
 
 @section('body')
+<x-page-header :title="$branch->exists ? __('Edit Branch') : __('Add Branch')" :back="$branch->exists ? route('branch.show', $branch) : route('branch.index')" />
 <div class="row">
   <div class="col-lg-7">
     <div class="card">
@@ -11,7 +12,7 @@
           @csrf
           <div class="row g-3">
             <div class="col-md-8">
-              <label class="form-label" for="name">{{ __('Branch name') }} *</label>
+              <label class="form-label tb-required" for="name">{{ __('Branch name') }}</label>
               <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $branch->name) }}" required autocomplete="off">
             </div>
             <div class="col-md-4">

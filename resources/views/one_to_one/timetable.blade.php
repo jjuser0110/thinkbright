@@ -9,6 +9,7 @@
 @endphp
 
 @section('body')
+<x-page-header :title="__('1-to-1 Timetable')" :subtitle="$weekStart->format('d M').' – '.$weekStart->copy()->addDays(6)->format('d M Y')" />
 <div class="row g-3 mb-3">
   @foreach ([
     [__('This week'), __(':n lesson(s)', ['n' => $weekLessons]), 'fa-calendar-week', ''],
@@ -26,7 +27,7 @@
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
-      <h6 class="mb-0">{{ __('1-to-1 weekly timetable') }}@if ($teacherName) · {{ $teacherName }}@endif</h6>
+      <h6 class="tb-card-title">{{ __('1-to-1 weekly timetable') }}@if ($teacherName) · {{ $teacherName }}@endif</h6>
       <p class="text-sm text-secondary mb-0">{{ $weekStart->format('d M') }} – {{ $weekStart->copy()->addDays(6)->format('d M Y') }} · {{ __('always up to date') }}</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center no-print">

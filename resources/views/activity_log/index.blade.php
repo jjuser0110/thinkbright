@@ -22,6 +22,7 @@
 @endpush
 
 @section('body')
+<x-page-header :title="__('Activity Log')" />
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('activity_log.index') }}" class="row g-3 align-items-end">
@@ -83,7 +84,7 @@
         <input type="date" class="form-control" id="to" name="to" value="{{ $filters['to'] ?? '' }}">
       </div>
       <div class="col-md-2">
-        <button type="submit" class="btn btn-primary mb-0">{{ __('Filter') }}</button>
+        <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Filter') }}</button>
         <a href="{{ route('activity_log.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Clear') }}</a>
       </div>
     </form>
@@ -125,7 +126,7 @@
               </td>
             </tr>
           @empty
-            <tr><td colspan="6" class="text-center text-muted py-4">{{ __('No activity found.') }}</td></tr>
+            <tr><td colspan="6"><x-empty :message="__('No activity found.')" icon="fa-clock-rotate-left" /></td></tr>
           @endforelse
         </tbody>
       </table>

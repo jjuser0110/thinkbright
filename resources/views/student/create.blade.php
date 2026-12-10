@@ -4,18 +4,20 @@
 
 @section('body')
 @php $s = $student ?? null; @endphp
+<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name : null" :back="$s ? route('student.show', $s) : route('student.index')" />
 <form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
   <div class="row g-4">
     <div class="col-xl-7">
       <div class="card mb-4" id="details">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Student details') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Student details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
             @include('branch._field', ['record' => $s, 'class' => 'col-md-12', 'hint' => __('To move this student to another branch, use Branches > Transfer.')])
             <div class="col-md-6">
-              <label class="form-label" for="name">{{ __('Student Name') }} *</label>
-              <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $s->name ?? '') }}" required autocomplete="off">
+              <label class="form-label tb-required" for="name">{{ __('Student Name') }}</label>
+              <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name" value="{{ old('name', $s->name ?? '') }}" required autocomplete="off">
+              @error('name')<div class="text-danger text-xs mt-1">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6">
               <label class="form-label" for="c_name">{{ __('Chinese Name') }}</label>
@@ -62,10 +64,10 @@
       </div>
 
       <div class="card" id="parents">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parents') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Parents') }}</h6></div>
         <div class="card-body">
           @foreach (['' => __('Parent 1'), '_2' => __('Parent 2')] as $sfx => $title)
-            <p class="text-sm font-weight-bold mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
+            <p class="tb-overline mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
             <div class="row g-3">
               <div class="col-md-5">
                 <label class="form-label" for="parent_name{{ $sfx }}">{{ __('Name') }}</label>
@@ -88,8 +90,8 @@
     <div class="col-xl-5">
       <div class="card" id="services">
         <div class="card-header pb-0">
-          <h6 class="mb-0">{{ __('Daycare services') }}</h6>
-          <p class="text-sm text-secondary mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
+          <h6 class="tb-card-title">{{ __('Daycare services') }}</h6>
+          <p class="tb-help mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
         </div>
         <div class="card-body">
           @php
@@ -103,7 +105,7 @@
             <div class="border rounded-3 p-3 mb-3">
               <div class="form-check form-switch ps-0 d-flex align-items-center">
                 <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" data-service="{{ $key }}" @checked(old($key, $s->{$key} ?? false))>
-                <label class="form-check-label mb-0 font-weight-bold" for="{{ $key }}">{{ $label }}</label>
+                <label class="form-check-label mb-0 font-weight-bold d-flex align-items-center" for="{{ $key }}"><x-service-icon :service="$key" class="icon-sm me-2" />{{ $label }}</label>
               </div>
               <div class="mt-2">
                 <label class="form-label text-xs mb-1" for="{{ $key }}_fee">{{ __('Custom amount (RM / month)') }}</label>
@@ -112,11 +114,11 @@
             </div>
           @endforeach
           <div class="border-top pt-3 text-sm" data-summary>
-            <p class="text-xs text-uppercase font-weight-bold text-secondary mb-2">{{ __('Monthly fee') }}</p>
+            <p class="tb-overline mb-2">{{ __('Monthly fee') }}</p>
             <div class="d-flex justify-content-between"><span>{{ __('Daycare services') }}</span><span>RM <span data-sum-services>0.00</span></span></div>
             <div class="d-flex justify-content-between"><span>{{ __('1-to-1 classes') }}</span><span>RM <span data-sum-classes>0.00</span></span></div>
             <div class="d-flex justify-content-between border-top mt-2 pt-2"><strong>{{ __('Total') }}</strong><strong>RM <span data-sum-total>0.00</span></strong></div>
-            <p class="text-xs text-secondary mb-0 mt-1">{{ __('Updates as you fill in the form. Before cancelled lessons and days off.') }}</p>
+            <p class="tb-help mb-0">{{ __('Updates as you fill in the form. Before cancelled lessons and days off.') }}</p>
           </div>
           @if ($s)
             @if ($s->transportFeeMissing())

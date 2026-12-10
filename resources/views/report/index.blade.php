@@ -36,6 +36,7 @@
 @endpush
 
 @section('body')
+<x-page-header :title="__('Reports')" />
 @php
   $branchName = $branchId ? $branches->firstWhere('id', $branchId)?->name : ($canChoose ? __('All branches') : \App\Support\BranchContext::current()?->name);
   $period = $from === $to ? \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y') : \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y').' – '.\Carbon\Carbon::createFromFormat('Y-m', $to)->format('M Y');
@@ -90,7 +91,7 @@
   </div>
 </div>
 
-<h6 class="mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ $period }}</span></h6>
+<h6 class="tb-card-title mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ $period }}</span></h6>
 @if ($type === 'summary')
   <div class="row g-3 mb-4">
     @foreach ([
@@ -101,7 +102,7 @@
     ] as [$label, $value, $icon, $color])
       <div class="col-6 col-xl-3">
         <div class="card h-100"><div class="card-body p-3">
-          <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+          <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
           <h5 class="font-weight-bolder mb-0 {{ $color }}">RM {{ $rm($value) }}</h5>
         </div></div>
       </div>
@@ -109,7 +110,7 @@
   </div>
 @endif
 <div class="card mb-4">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __(\App\Http\Controllers\ReportController::TYPES[$type]) }}</h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __(\App\Http\Controllers\ReportController::TYPES[$type]) }}</h6></div>
   <div class="card-body">
     <div class="table-responsive">
     @switch($type)
@@ -294,7 +295,7 @@
 </div>
 @if ($type === 'summary' && $byBranch->isNotEmpty())
   <div class="card mb-4">
-    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Compare branches') }} <span class="text-sm text-secondary font-weight-normal">· {{ $period }}</span></h6></div>
+    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Compare branches') }} <span class="text-sm text-secondary font-weight-normal">· {{ $period }}</span></h6></div>
     <div class="card-body table-responsive">
       <table class="table table-striped align-middle tb-rep mb-0">
         <thead><tr><th>{{ __('Branch') }}</th><th class="num">{{ __('Money in') }}</th><th class="num">{{ __('Money out') }}</th><th class="num">{{ __('Net profit') }}</th><th class="num">{{ __('Fees not collected yet') }}</th></tr></thead>

@@ -3,21 +3,22 @@
 @section('title', isset($user) ? __('Edit Teacher') : __('Add Teacher'))
 
 @section('body')
+<x-page-header :title="isset($user) ? __('Edit Teacher') : __('Add Teacher')" :subtitle="isset($user) ? $user->name : null" :back="route('user.index')" />
 <form method="POST" action="{{ isset($user) ? route('user.update', $user) : route('user.store') }}">
   @csrf
   <div class="row g-4">
     <div class="col-lg-6">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Personal details') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Personal details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
             @include('branch._field', ['record' => $user ?? null, 'hint' => __('To move this person to another branch, use Branches > Transfer.')])
             <div class="col-md-6">
-              <label class="form-label" for="name">{{ __('Name') }} *</label>
+              <label class="form-label tb-required" for="name">{{ __('Name') }}</label>
               <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $user->name ?? '') }}" required autocomplete="off">
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="username">{{ __('Username') }} *</label>
+              <label class="form-label tb-required" for="username">{{ __('Username') }}</label>
               <input type="text" class="form-control" id="username" name="username" value="{{ old('username', $user->username ?? '') }}" {{ isset($user) ? 'readonly' : 'required' }} autocomplete="off">
               @unless (isset($user))
                 <div class="form-text">{{ __('Used to log in. Default password is :password.', ['password' => \App\Http\Controllers\UserController::DEFAULT_PASSWORD]) }}</div>
@@ -59,7 +60,7 @@
 
     <div class="col-lg-6">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Salary & leave') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Salary & leave') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-12">
@@ -147,7 +148,7 @@
     </div>
   </div>
 
-  <div class="d-flex gap-2 mt-4">
+  <div class="tb-form-actions">
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
     <a href="{{ route('user.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
   </div>

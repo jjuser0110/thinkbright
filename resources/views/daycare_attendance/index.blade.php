@@ -3,18 +3,16 @@
 @section('title', __('Daycare Attendance'))
 
 @section('body')
-<form method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<x-page-header :title="__('Daycare Attendance')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')">
+<form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
   <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Previous day') }}"><i class="fa-solid fa-chevron-left"></i></a>
   <input type="date" name="date" class="form-control form-control-sm" style="max-width:11rem" value="{{ $date->toDateString() }}" max="{{ today()->toDateString() }}" onchange="this.form.submit()" aria-label="{{ __('Date') }}">
   @if ($date->lt(today()))
     <a href="{{ route('daycare_attendance.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0" title="{{ __('Next day') }}"><i class="fa-solid fa-chevron-right"></i></a>
     <a href="{{ route('daycare_attendance.index') }}" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Today') }}</a>
   @endif
-  <h6 class="mb-0 ms-2">{{ __($date->format('l')) }}, {{ $date->format('d M Y') }}</h6>
-  @if (auth()->user()->isAdmin())
-    <a href="{{ route('daycare_attendance.month', ['month' => $date->format('Y-m')]) }}" class="btn btn-sm btn-outline-primary mb-0 ms-auto"><i class="fa-solid fa-calendar-days me-1"></i>{{ __('Whole month') }}</a>
-  @endif
 </form>
+</x-page-header>
 
 <form method="POST" action="{{ route('daycare_attendance.save', $date->toDateString()) }}" id="att-form">
   @csrf
@@ -31,7 +29,7 @@
       @endif
     </div>
     <div class="card-body table-responsive">
-      <table class="table align-middle mb-0">
+      <table class="table align-middle mb-0 tb-stack-sm">
         <thead>
           <tr>
             <th>{{ __('Student') }}</th>
@@ -47,7 +45,7 @@
               <td class="text-sm">{{ $s->displayName() }}@unless ($s->bath_lunch)<span class="text-xs text-secondary d-block">{{ __('no lunch') }}</span>@endunless</td>
               @allbranches<td class="text-sm">{{ $s->branch?->name }}</td>@endallbranches
               <td>
-                <div class="btn-group btn-group-sm" role="group" aria-label="{{ __('Status') }}">
+                <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="{{ __('Status') }}">
                   @foreach (\App\Models\DaycareAttendance::STATUSES as $value => $label)
                     @php $color = \App\Models\ClassAttendance::COLORS[$value]; @endphp
                     <input type="radio" class="btn-check" name="status[{{ $s->id }}]" id="d{{ $s->id }}{{ $value }}" value="{{ $value }}" @checked($current === $value)>
@@ -59,18 +57,18 @@
               <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
             </tr>
           @empty
-            <tr><td colspan="4" class="text-sm text-secondary">{{ __('No daycare students.') }}</td></tr>
+            <tr><td colspan="4"><x-empty :message="__('No daycare students.')" icon="daycare" /></td></tr>
           @endforelse
         </tbody>
       </table>
       @if ($marks->isNotEmpty())
         @php $last = $marks->sortByDesc('updated_at')->first(); @endphp
-        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Last saved by :name on :time.', ['name' => $last->markedBy?->name ?? '-', 'time' => $last->updated_at->format('d M Y H:i')]) }}</p>
+        <p class="tb-help mt-3 mb-0">{{ __('Last saved by :name on :time.', ['name' => $last->markedBy?->name ?? '-', 'time' => $last->updated_at->format('d M Y H:i')]) }}</p>
       @endif
     </div>
   </div>
   @if ($students->isNotEmpty())
-    <div class="mt-3"><button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save attendance') }}</button></div>
+    <x-form-actions><button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save attendance') }}</button></x-form-actions>
   @endif
 </form>
 

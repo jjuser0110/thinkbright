@@ -3,6 +3,7 @@
 @section('title', __('Lunch'))
 
 @section('body')
+<x-page-header :title="__('Lunch')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')" />
 <form method="GET" action="{{ route('lunch.index') }}" class="card mb-4">
   <div class="card-body py-3 d-flex gap-2 align-items-end">
     <div>
@@ -15,7 +16,7 @@
         @if ($day->items)<div class="text-xs text-secondary">{{ $day->linesText() }}</div>@endif
         <span class="text-xs text-secondary">{{ __('Saved') }}: {{ count($day->student_ids) }} {{ __('students') }}, {{ count($day->teacher_ids) }} {{ __('teachers') }}@if ($day->extra_sets), {{ $day->extra_sets }} {{ __('extra') }}@endif</span>
       @else
-        <span class="badge bg-gradient-warning">{{ __('Not saved yet: suggested list below') }}</span>
+        <x-status tone="warning" :label="__('Not saved yet: suggested list below')" />
       @endif
     </div>
   </div>
@@ -27,7 +28,7 @@
   <div class="row g-4">
     <div class="col-lg-6">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Students (paid)') }} <span class="text-sm text-secondary" id="count-students"></span></h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students (paid)') }} <span class="text-sm text-secondary" id="count-students"></span></h6></div>
         <div class="card-body">
           {{-- Bath & Lunch students first; anyone else eating is charged per meal on their bill. --}}
           @php
@@ -40,7 +41,7 @@
               <label class="form-check-label" for="s{{ $s->id }}">{{ $s->name }}@unless ($s->bath_lunch) <span class="badge bg-gradient-warning ms-1">RM {{ number_format($mealPrice, 2) }} {{ __('per meal') }}</span>@endunless</label>
             </div>
           @endforeach
-          @if ($withBL->concat($othersIn)->isEmpty())<p class="text-sm text-secondary mb-0">{{ __('No students with Bath & Lunch.') }}</p>@endif
+          @if ($withBL->concat($othersIn)->isEmpty())<x-empty :message="__('No students with Bath & Lunch.')" icon="bath_lunch" class="py-3" />@endif
           @if ($othersOut->isNotEmpty())
             <details class="mt-3">
               <summary class="text-sm text-primary">+ {{ __('Someone else eats today') }} <span class="text-xs text-secondary">({{ __('no Bath & Lunch: RM :price a meal, added to their bill', ['price' => number_format($mealPrice, 2)]) }})</span></summary>
@@ -59,7 +60,7 @@
     </div>
     <div class="col-lg-6">
       <div class="card mb-4">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Teachers (free)') }} <span class="text-sm text-secondary" id="count-teachers"></span></h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Teachers (free)') }} <span class="text-sm text-secondary" id="count-teachers"></span></h6></div>
         <div class="card-body">
           @foreach ($teachers as $t)
             <div class="form-check">
@@ -112,7 +113,7 @@
           </div>
           <div class="col-12 d-flex justify-content-between align-items-center">
             <strong id="lunch-total"></strong>
-            <button class="btn btn-primary mb-0">{{ __('Save lunch & expense') }}</button>
+            <button class="btn bg-gradient-primary mb-0">{{ __('Save lunch & expense') }}</button>
           </div>
         </div>
       </div>
@@ -134,7 +135,7 @@
 
 @if ($recent->isNotEmpty())
 <div class="card mt-4">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __('Recent days') }}</h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Recent days') }}</h6></div>
   <div class="card-body">
     @foreach ($recent as $r)
       <a href="{{ route('lunch.index', ['date' => $r->date->toDateString()]) }}" class="d-flex justify-content-between text-sm border-bottom py-1">

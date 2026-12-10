@@ -2,11 +2,13 @@
 @section('title', __('Monthly Account'))
 
 @section('body')
+<x-page-header :title="__('Monthly Account')" :subtitle="__('Open a month to bill every student.')">
+  <a href="{{ route('account_month.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }}</a>
+</x-page-header>
 {{-- One row per month. Open a month to bill every student (new students are added when it opens). --}}
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Monthly Account') }}</h6>
-    <a href="{{ route('account_month.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }}</a>
+    <h6 class="tb-card-title">{{ __('Months') }}</h6>
   </div>
   <div class="card-body p-3">
     <div class="table-responsive">

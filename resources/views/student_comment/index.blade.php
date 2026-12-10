@@ -3,19 +3,15 @@
 @section('title', __('Student Comments'))
 
 @section('body')
+<x-page-header :title="__('Student Comments')" :subtitle="__('A few lines for each student this month: progress, and what to work on. Add a note any time something is worth telling the parent. Parents see both in their login.')">
+  <form method="GET" class="d-flex gap-2 align-items-center">
+    <input type="month" class="form-control form-control-sm" name="month" value="{{ sprintf('%04d-%02d', $year, $month) }}" max="{{ now()->format('Y-m') }}" aria-label="{{ __('Month') }}" onchange="this.form.submit()">
+  </form>
+</x-page-header>
 <div class="card">
-  <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <div>
-      <h6 class="mb-0">{{ __('Student Comments') }}</h6>
-      <p class="text-xs text-secondary mb-0">{{ __('A few lines for each student this month: progress, and what to work on. Add a note any time something is worth telling the parent. Parents see both in their login.') }}</p>
-    </div>
-    <form method="GET" class="d-flex gap-2 align-items-center">
-      <input type="month" class="form-control form-control-sm" name="month" value="{{ sprintf('%04d-%02d', $year, $month) }}" max="{{ now()->format('Y-m') }}" aria-label="{{ __('Month') }}" onchange="this.form.submit()">
-    </form>
-  </div>
   <div class="card-body">
     @if ($students->isEmpty())
-      <p class="text-sm text-secondary mb-0">{{ __('No 1-to-1 students this month.') }}</p>
+      <x-empty :message="__('No 1-to-1 students this month.')" icon="students" />
     @else
       {{-- The monthly boxes below belong to this form (form="monthly-form"); each note has its own small form. --}}
       <form id="monthly-form" method="POST" action="{{ route('student_comment.store') }}">
@@ -35,10 +31,10 @@
           @foreach ($notes[$s->student->id] ?? [] as $n)
             <div class="d-flex justify-content-between align-items-start text-sm mt-2">
               <span><span class="text-xs text-secondary"><i class="fa-solid fa-note-sticky me-1"></i>{{ $n->created_at->format('d M') }}</span> {{ $n->note }}</span>
-              <form method="POST" action="{{ route('student_comment.note_destroy', $n->id) }}" onsubmit="return confirm('{{ __('Delete this note?') }}')">
+              <form method="POST" action="{{ route('student_comment.note_destroy', $n->id) }}" onsubmit="return confirm(@js(__('Delete this note?')))">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="btn btn-link text-danger p-0 m-0 text-xs" title="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
+                <button type="submit" class="btn btn-link text-danger p-0 m-0 text-xs" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
               </form>
             </div>
           @endforeach
@@ -52,7 +48,9 @@
           @endif
         </div>
       @endforeach
-      <button type="submit" form="monthly-form" class="btn bg-gradient-primary mb-0">{{ __('Save monthly comments') }}</button>
+      <x-form-actions>
+        <button type="submit" form="monthly-form" class="btn bg-gradient-primary mb-0">{{ __('Save monthly comments') }}</button>
+      </x-form-actions>
     @endif
   </div>
 </div>

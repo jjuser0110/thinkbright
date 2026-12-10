@@ -12,6 +12,9 @@
 @endpush
 
 @section('body')
+<x-page-header :title="__('Students')" :subtitle="__('Tap a tile to show only those students. Tap a service icon in the list to switch it on or off.')">
+  <a href="{{ route('student.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Student') }}</a>
+</x-page-header>
 {{-- Tiles count active students per service; clicking one shows only those students. --}}
 <div class="d-flex flex-wrap gap-3 mb-4">
   @foreach ([
@@ -30,9 +33,8 @@
   @endforeach
 </div>
 <div class="card">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Students') }}@if ($service) <span class="badge bg-gradient-primary ms-1">{{ ['daycare' => __('Daycare'), 'bath_lunch' => __('Bath & lunch'), 'transport' => __('Transport'), 'one_to_one' => __('1-to-1')][$service] }}</span> <a href="{{ route('student.index') }}" class="text-xs">{{ __('Show all') }}</a>@endif</h6>
-    <a href="{{ route('student.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Student') }}</a>
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Students') }}@if ($service) <span class="badge bg-gradient-primary ms-1">{{ ['daycare' => __('Daycare'), 'bath_lunch' => __('Bath & lunch'), 'transport' => __('Transport'), 'one_to_one' => __('1-to-1')][$service] }}</span> <a href="{{ route('student.index') }}" class="text-xs">{{ __('Show all') }}</a>@endif</h2>
   </div>
   <div class="card-body">
     <table id="student-table" class="table table-striped align-middle tb-list mb-0">
@@ -73,8 +75,8 @@
               @if ($s->oneToOneClasses->isNotEmpty())<i class="fa-solid fa-user tb-yes ms-1" title="{{ __('1-to-1') }}: {{ $s->oneToOneClasses->count() }}"></i>@endif
             </td>
             <td class="text-end" data-order="{{ $s->charges['total'] }}">{{ $s->charges['total'] ? number_format($s->charges['total'], 2) : '-' }}</td>
-            <td data-order="{{ $s->is_active ? 0 : 1 }}">{!! $s->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
-            <td class="text-end text-nowrap"><a href="{{ route('student.show', $s) }}" class="text-body me-3" title="{{ __('View') }}"><i class="fas fa-eye"></i></a><a href="{{ route('student.edit', $s) }}" class="text-body" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a></td>
+            <td data-order="{{ $s->is_active ? 0 : 1 }}"><x-status :value="$s->is_active ? 'active' : 'inactive'" :label="$s->is_active ? __('Active') : __('Inactive')" /></td>
+            <td class="text-end"><x-actions><a href="{{ route('student.show', $s) }}" title="{{ __('View') }}" aria-label="{{ __('View') }} {{ $s->name }}"><i class="fas fa-eye"></i></a><a href="{{ route('student.edit', $s) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} {{ $s->name }}"><i class="fas fa-pencil-alt"></i></a></x-actions></td>
           </tr>
         @endforeach
       </tbody>

@@ -1,22 +1,23 @@
 @extends('layouts.app')
 
+@section('title', __('Bank Accounts'))
+
 @section('body')
+<x-page-header :title="__('Bank Accounts')">
+  <a href="{{ route('bank_account.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Bank Account') }}</a>
+</x-page-header>
 <div>
   <div class="card">
-    <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-      <h6 class="mb-0">{{ __('Bank Accounts') }}</h6>
-      <a href="{{ route('bank_account.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Bank Account') }}</a>
-    </div>
       <div class="card-body p-3">
 
-        <div class="row">
+        <div class="table-responsive">
             <table id="example1" class="table table-striped align-middle tb-list">
               <thead>
                 <tr>
-                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th>Bank Name</th>
-                  <th>Account Name</th>
-                  <th>Account No</th>
-                  <th>Amount</th>
+                  @allbranches<th>{{ __('Branch') }}</th>@endallbranches<th>{{ __('Bank Name') }}</th>
+                  <th>{{ __('Account Name') }}</th>
+                  <th>{{ __('Account No') }}</th>
+                  <th class="text-end">{{ __('Amount') }}</th>
                   <th></th>
                   <th></th>
                 </tr>
@@ -28,24 +29,19 @@
                     <td>{{ $bankAccount->bank->name ?? "" }}</td>
                     <td>{{ $bankAccount->account_name ?? "" }}</td>
                     <td>{{ $bankAccount->account_no ?? "" }}</td>
-                    <td>{{ $bankAccount->amount ?? "" }}</td>
-                    <td>
-                        <button class="btn btn-sm btn-success" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')">
-                            Deposit
-                        </button>
-                        <button class="btn btn-sm btn-danger" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')">
-                            Withdraw
-                        </button>
-                        <button class="btn btn-sm btn-primary" onclick="window.location.href='{{ route('bank_account.transaction', $bankAccount) }}'">View Log</button>
+                    <td class="text-end">{{ $bankAccount->amount ?? "" }}</td>
+                    <td class="text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
+                        <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ route('bank_account.transaction', $bankAccount) }}"><i class="fa-solid fa-list me-1"></i>{{ __('View Log') }}</a>
                     </td>
-                    <td>
-                      <a style="text-decoration: none; color: inherit;" href="{{ route('bank_account.edit', $bankAccount) }}" title="Edit">
-                        <i class="fas fa-pencil-alt"></i>
-                      </a>
-                      &nbsp;&nbsp;
-                      @if(Auth::user()->role == "superadmin")
-                        <button type="button" style="background: none; padding: 0px; border: none; color: inherit;" onclick="if(confirm('Are you sure you want to delete?')){ window.location.href='{{ route('bank_account.destroy', $bankAccount) }}' }"><i class="fas fa-trash-alt"></i></button>
-                      @endif
+                    <td class="text-end">
+                      <x-actions>
+                        <a href="{{ route('bank_account.edit', $bankAccount) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                        @if(Auth::user()->role == "superadmin")
+                          <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Are you sure you want to delete?')))){ window.location.href='{{ route('bank_account.destroy', $bankAccount) }}' }"><i class="fas fa-trash-alt"></i></button>
+                        @endif
+                      </x-actions>
                     </td>
                   </tr>
                   @endforeach
@@ -80,7 +76,7 @@
         let actionUrl = type === 'deposit' ? "{{ route('bank_account.transaction.deposit') }}" : "{{ route('bank_account.transaction.withdraw') }}";
         $('#transactionForm').attr('action', actionUrl);
 
-        let buttonLabel = type === 'deposit' ? 'Deposit' : 'Withdraw';
+        let buttonLabel = type === 'deposit' ? @json(__('Deposit')) : @json(__('Withdraw'));
         $('#transactionSubmitBtn').text(buttonLabel);
 
         $('#transactionModalLabel').text(buttonLabel);

@@ -3,16 +3,17 @@
 @section('title', __('Transfer between branches'))
 
 @section('body')
+<x-page-header :title="__('Transfer between branches')" :back="route('branch.index')" />
 <div class="row g-4">
   <div class="col-xl-6">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Move students or staff to another branch') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Move students or staff to another branch') }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('branch.transfer.store') }}">
           @csrf
           <div class="row g-3">
             <div class="col-md-12">
-              <label class="form-label" for="people">{{ __('Who') }} *</label>
+              <label class="form-label tb-required" for="people">{{ __('Who') }}</label>
               <select class="form-select tb-select2" id="people" name="people[]" multiple required data-placeholder="{{ __('Type a name...') }}">
                 @foreach ($branches as $b)
                   @if ($students->has($b->id))
@@ -34,7 +35,7 @@
               <div class="form-text">{{ __('You can pick many people at once.') }}</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="to_branch_id">{{ __('Move to') }} *</label>
+              <label class="form-label tb-required" for="to_branch_id">{{ __('Move to') }}</label>
               <select class="form-select" id="to_branch_id" name="to_branch_id" required>
                 <option value="">{{ __('-- Select Branch --') }}</option>
                 @foreach ($activeBranches as $b)
@@ -59,7 +60,7 @@
   <div class="col-xl-6">
     <div class="card">
       <div class="card-body text-sm">
-        <h6>{{ __('What moves?') }}</h6>
+        <h6 class="tb-card-title mb-2">{{ __('What moves?') }}</h6>
         <ul class="mb-0 ps-3">
           <li>{{ __('Student: the student and their running 1-to-1 classes. From next billing month, the new branch bills them.') }}</li>
           <li>{{ __('Teacher or admin: the person and their pending leave. They now see only the new branch.') }}</li>
@@ -71,7 +72,7 @@
 </div>
 
 <div class="card mt-4">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __('Transfer history') }}</h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Transfer history') }}</h6></div>
   <div class="card-body">
     <table id="transfer-table" class="table table-striped align-middle">
       <thead>

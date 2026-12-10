@@ -3,15 +3,12 @@
 @section('title', __('Branches'))
 
 @section('body')
+<x-page-header :title="__('Branches')">
+  <a href="{{ route('branch.performance') }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
+  <a href="{{ route('branch.transfer') }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-right-left me-1"></i>{{ __('Transfer') }}</a>
+  <a href="{{ route('branch.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Branch') }}</a>
+</x-page-header>
 <div class="card">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <h6 class="mb-0">{{ __('Branches') }}</h6>
-    <div class="d-flex gap-2">
-      <a href="{{ route('branch.performance') }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
-      <a href="{{ route('branch.transfer') }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-right-left me-1"></i>{{ __('Transfer') }}</a>
-      <a href="{{ route('branch.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Branch') }}</a>
-    </div>
-  </div>
   <div class="card-body">
     <table id="branch-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
@@ -36,10 +33,12 @@
             <td class="text-center">{{ $counts[$b->id]['admins'] }}</td>
             <td class="text-center">{{ $counts[$b->id]['teachers'] }}</td>
             <td class="text-center">{{ $counts[$b->id]['students'] }}</td>
-            <td>{!! $b->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
-            <td class="text-end text-nowrap">
-              <a href="{{ route('branch.show', $b) }}" class="text-body me-2" title="{{ __('Open') }}"><i class="fa-solid fa-eye"></i></a>
-              <a href="{{ route('branch.edit', $b) }}" class="text-body" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+            <td><x-status :value="$b->is_active ? 'active' : 'inactive'" :label="$b->is_active ? __('Active') : __('Inactive')" /></td>
+            <td class="text-end">
+              <x-actions>
+                <a href="{{ route('branch.show', $b) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fa-solid fa-eye"></i></a>
+                <a href="{{ route('branch.edit', $b) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+              </x-actions>
             </td>
           </tr>
         @endforeach

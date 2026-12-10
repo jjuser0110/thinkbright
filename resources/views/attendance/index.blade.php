@@ -7,6 +7,7 @@
 @endphp
 
 @section('body')
+<x-page-header :title="__('Attendance')" :subtitle="__('1-to-1 classes').' · '.__($month->format('F')).' '.$month->format('Y')" />
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" class="row g-3 align-items-end">
@@ -41,7 +42,7 @@
   <div class="col-xl-7">
     <div class="card">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">{{ __('Classes') }} <span class="text-secondary text-sm font-weight-normal">· {{ __($month->format('F')) }} {{ $month->format('Y') }}</span></h6>
+        <h6 class="tb-card-title">{{ __('Classes') }} <span class="text-secondary text-sm font-weight-normal">· {{ __($month->format('F')) }} {{ $month->format('Y') }}</span></h6>
         @if ($notMarked)
           <span class="badge bg-gradient-warning">{{ __(':count not marked', ['count' => $notMarked]) }}</span>
         @endif
@@ -75,7 +76,7 @@
 
   <div class="col-xl-5">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Students') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('attendance rate') }}</span></h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('attendance rate') }}</span></h6></div>
       <div class="card-body table-responsive">
         <table class="table align-middle mb-0" id="att-students">
           <thead>
@@ -100,7 +101,7 @@
             @endforeach
           </tbody>
         </table>
-        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
+        <p class="tb-help mt-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
       </div>
     </div>
   </div>

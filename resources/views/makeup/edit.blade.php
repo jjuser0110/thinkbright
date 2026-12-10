@@ -10,7 +10,7 @@
 <div class="row justify-content-center">
   <div class="col-lg-7">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Arrange make-up') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Arrange make-up') }}</h6></div>
       <div class="card-body">
         <div class="p-3 mb-3 rounded bg-gray-100 text-sm">
           <strong>{{ $lesson->student?->name }}</strong> · {{ $class->subject }}<br>

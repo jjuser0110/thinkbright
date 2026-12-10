@@ -2,11 +2,13 @@
 @section('title', __('Payroll'))
 
 @section('body')
+<x-page-header :title="__('Payroll')">
+  <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
+</x-page-header>
 {{-- Salary: one row per month, like Monthly Account. "Open" shows that month's sheet (every teacher, pay, payslips). --}}
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Payroll') }}</h6>
-    <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
+    <h6 class="tb-card-title">{{ __('Months') }}</h6>
   </div>
   <div class="card-body p-3">
     <div class="table-responsive">

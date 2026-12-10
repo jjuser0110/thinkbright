@@ -22,6 +22,7 @@
 @endpush
 
 @section('body')
+<x-page-header :title="__('Branch Performance')" />
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('branch.performance') }}" class="row g-3 align-items-end">
@@ -51,14 +52,14 @@
   </div>
 </div>
 
-<h6 class="mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $from)) }} – {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $to)) }}</span></h6>
+<h6 class="tb-card-title mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $from)) }} – {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $to)) }}</span></h6>
 
 <div class="row g-3 mb-4">
   @foreach ($cards as [$label, $value, $icon, $color])
     <div class="col-6 col-md-4 col-xl">
       <div class="card h-100">
         <div class="card-body p-3">
-          <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+          <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
           <h5 class="font-weight-bolder mb-0 {{ $color }}">RM {{ $rm($value) }}</h5>
         </div>
       </div>
@@ -67,7 +68,7 @@
   <div class="col-6 col-md-4 col-xl">
     <div class="card h-100">
       <div class="card-body p-3">
-        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid fa-users me-1"></i>{{ __('People now') }}</p>
+        <p class="tb-stat-label mb-1"><i class="fa-solid fa-users me-1"></i>{{ __('People now') }}</p>
         <h5 class="font-weight-bolder mb-0">{{ $chosenHeads['students'] }} <span class="text-sm font-weight-normal">{{ __('students') }}</span></h5>
         <p class="text-sm mb-0">{{ $chosenHeads['teachers'] }} {{ __('teachers') }}</p>
       </div>
@@ -77,7 +78,7 @@
 
 @if ($canChoose && $branches->count() > 1)
   <div class="card mb-4">
-    <div class="card-header pb-0"><h6 class="mb-0">{{ __('Compare branches') }}</h6></div>
+    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Compare branches') }}</h6></div>
     <div class="card-body table-responsive">
       <table class="table table-striped align-middle tb-perf mb-0">
         <thead>
@@ -134,7 +135,7 @@
 @endif
 
 <div class="card mb-4">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __('Month by month') }} <span class="text-secondary text-sm font-weight-normal">· {{ $branchName }}</span></h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Month by month') }} <span class="text-secondary text-sm font-weight-normal">· {{ $branchName }}</span></h6></div>
   <div class="card-body">
     <div style="height: 280px"><canvas id="perf-chart"></canvas></div>
     <div class="table-responsive mt-4">

@@ -3,10 +3,11 @@
 @section('title', __('Leave Applications'))
 
 @section('body')
+<x-page-header :title="__('Leave Applications')" :subtitle="__('Approve or reject teachers\' leave. Approved leave moves their 1-to-1 lessons to the make-up list.')" />
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Leave Applications') }}</h6>
-    <div class="btn-group" role="group" aria-label="{{ __('Status') }}">
+    <h6 class="tb-card-title">{{ __('Leave Applications') }}</h6>
+    <div class="btn-group flex-wrap" role="group" aria-label="{{ __('Status') }}">
       @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled', 'all' => 'All'] as $key => $label)
         <a href="{{ route('leave.index', ['status' => $key]) }}" class="btn btn-sm mb-0 {{ $status === $key ? 'bg-gradient-primary text-white' : 'btn-outline-secondary' }}">
           {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) ({{ $counts[$key] }})@endif

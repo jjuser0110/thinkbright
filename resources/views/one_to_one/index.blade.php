@@ -3,10 +3,13 @@
 @section('title', __('1-to-1 Classes'))
 
 @section('body')
+<x-page-header :title="__('1-to-1 Classes')">
+  <a href="{{ route('one_to_one.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add class') }}</a>
+</x-page-header>
 @if ($load->isNotEmpty())
 <div class="card mb-3">
   <div class="card-header pb-0">
-    <h6 class="mb-0">{{ __('Teachers: 1-to-1 classes a week') }}</h6>
+    <h6 class="tb-card-title">{{ __('Teachers: 1-to-1 classes a week') }}</h6>
   </div>
   <div class="card-body pt-3">
     <div class="d-flex flex-wrap gap-2">
@@ -25,7 +28,7 @@
 @endif
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('1-to-1 Classes') }}</h6>
+    <h6 class="tb-card-title">{{ __('1-to-1 Classes') }}</h6>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <form method="GET" class="d-flex gap-2">
         <select name="teacher_id" class="form-select form-select-sm tb-filter-select2" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
@@ -40,7 +43,6 @@
           <option value="all" @selected($status === 'all')>{{ __('All') }}</option>
         </select>
       </form>
-      <a href="{{ route('one_to_one.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add class') }}</a>
     </div>
   </div>
   <div class="card-body">
@@ -68,14 +70,16 @@
             <td class="text-end">{{ number_format($c->commissionAmount(), 2) }} <span class="text-xs text-secondary">({{ rtrim(rtrim(number_format($c->commission_percent, 2), '0'), '.') }}%)</span></td>
             <td class="text-sm">
               {{ $c->start_date->format('d M Y') }} – {{ $c->end_date?->format('d M Y') ?? __('ongoing') }}
-              @unless ($c->is_active)<span class="tb-pill tb-pill-cancelled ms-1">{{ __('Inactive') }}</span>@endunless
+              @unless ($c->is_active)<x-status value="inactive" :label="__('Inactive')" class="ms-1" />@endunless
             </td>
-            <td class="text-end text-nowrap">
-              <a href="{{ route('one_to_one.edit', $c) }}" class="text-body me-3" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
-              <form method="POST" action="{{ route('one_to_one.destroy', $c) }}" class="d-inline" data-confirm="{{ __('Delete this class?') }}">
-                @csrf @method('DELETE')
-                <button type="submit" class="btn btn-link text-danger p-0 m-0" title="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
-              </form>
+            <td class="text-end">
+              <x-actions>
+                <a href="{{ route('one_to_one.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                <form method="POST" action="{{ route('one_to_one.destroy', $c) }}" class="d-inline" data-confirm="{{ __('Delete this class?') }}">
+                  @csrf @method('DELETE')
+                  <button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
+                </form>
+              </x-actions>
             </td>
           </tr>
         @endforeach

@@ -1,15 +1,14 @@
 @extends('layouts.app')
 
-@section('title', __('Transport assignments'))
+@section('title', __('Transport'))
 
 @section('body')
+<x-page-header :title="__('Transport')" :subtitle="__('Assignments & drivers')">
+  <a href="{{ route('transport.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add assignment') }}</a>
+</x-page-header>
 <div class="card mb-4">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Assignments') }}</h6>
-    <div>
-      <a href="{{ route('transport.daily') }}" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Daily list') }}</a>
-      <a href="{{ route('transport.create') }}" class="btn btn-sm btn-primary mb-0">{{ __('Add assignment') }}</a>
-    </div>
+  <div class="card-header pb-0">
+    <h6 class="tb-card-title">{{ __('Assignments') }}</h6>
   </div>
   <div class="card-body">
     <div class="table-responsive">
@@ -24,12 +23,14 @@
               <td class="text-sm">{{ $a->student?->name }}</td>
               <td class="text-sm">{{ $a->daysLabel() }}</td>
               <td class="text-sm">{{ $a->week_start ? $a->week_start->format('d M Y') : __('Every week') }}</td>
-              <td class="text-end text-nowrap">
-                <a href="{{ route('transport.edit', $a) }}" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Edit') }}</a>
-                <form method="POST" action="{{ route('transport.destroy', $a) }}" class="d-inline" onsubmit="return confirm('{{ __('Delete this assignment?') }}')">
-                  @csrf @method('DELETE')
-                  <button class="btn btn-sm btn-outline-danger mb-0">{{ __('Delete') }}</button>
-                </form>
+              <td class="text-end">
+                <x-actions>
+                  <a href="{{ route('transport.edit', $a) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                  <form method="POST" action="{{ route('transport.destroy', $a) }}" class="d-inline" onsubmit="return confirm('{{ __('Delete this assignment?') }}')">
+                    @csrf @method('DELETE')
+                    <button class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fa-solid fa-trash"></i></button>
+                  </form>
+                </x-actions>
               </td>
             </tr>
           @endforeach
@@ -40,7 +41,7 @@
 </div>
 
 <div class="card">
-  <div class="card-header pb-0"><h6 class="mb-0">{{ __('Drivers') }} <span class="text-xs text-secondary">({{ __('no login') }})</span></h6></div>
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Drivers') }} <span class="text-xs text-secondary">({{ __('no login') }})</span></h6></div>
   <div class="card-body">
     @foreach ($drivers as $d)
       <form method="POST" action="{{ route('transport.driver.update', $d) }}" class="row g-2 align-items-center mb-2">
@@ -59,7 +60,7 @@
       <div class="col-md-2"><input class="form-control form-control-sm" name="phone" placeholder="{{ __('Phone') }}"></div>
       <div class="col-md-2"><input class="form-control form-control-sm" name="vehicle" placeholder="{{ __('Vehicle') }}"></div>
       <div class="col-md-3"><input class="form-control form-control-sm" name="note" placeholder="{{ __('Note') }}"></div>
-      <div class="col-md-2"><button class="btn btn-sm btn-primary mb-0">{{ __('Add driver') }}</button></div>
+      <div class="col-md-2"><button class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add driver') }}</button></div>
     </form>
   </div>
 </div>

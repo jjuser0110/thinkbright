@@ -3,18 +3,18 @@
 @section('title', __('Pay salary'))
 
 @section('body')
+<x-page-header :title="__('Pay salary')" :subtitle="($salary->user?->name).' · '.$salary->year_month" :back="route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)])" />
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ $salary->user?->name }} · {{ $salary->year_month }}</h6>
-    <a href="{{ route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)]) }}" class="text-sm">{{ __('Back') }}</a>
+    <h6 class="tb-card-title">{{ $salary->user?->name }} · {{ $salary->year_month }}</h6>
   </div>
   <div class="card-body">
     <div class="row text-sm mb-3">
       <div class="col-md-3"><span class="text-secondary">{{ __('Net pay') }}</span><br><strong>RM {{ number_format((float) $salary->net_pay, 2) }}</strong></div>
       <div class="col-md-3"><span class="text-secondary">{{ __('Employer total paid') }}</span><br><strong>RM {{ number_format(\App\Support\Payroll::cost($salary), 2) }}</strong></div>
       <div class="col-md-3"><span class="text-secondary">{{ __('Status') }}</span><br>
-        @if ($salary->isPaid())<span class="badge bg-gradient-success">{{ __('Paid') }} {{ $salary->paid_at->format('d/m/Y') }}</span>
-        @else<span class="badge bg-gradient-warning">{{ __('Not paid') }}</span>@endif
+        @if ($salary->isPaid())<x-status tone="success" :label="__('Paid').' '.$salary->paid_at->format('d/m/Y')" />
+        @else<x-status tone="warning" :label="__('Not paid')" />@endif
       </div>
     </div>
 
@@ -45,7 +45,7 @@
           </select>
         </div>
         <div class="col-md-3">
-          <button class="btn btn-primary mb-0">{{ __('Mark as paid') }}</button>
+          <button class="btn bg-gradient-primary mb-0">{{ __('Mark as paid') }}</button>
         </div>
       </form>
     @endif

@@ -3,18 +3,19 @@
 @section('title', __('My Leave'))
 
 @section('body')
+<x-page-header :title="__('My Leave')" />
 <div class="row g-4">
   <div class="col-lg-5">
     @include('my_leave._balances')
 
     <div class="card mt-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Apply for leave') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Apply for leave') }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('my_leave.store') }}" enctype="multipart/form-data">
           @csrf
           <div class="row g-3">
             <div class="col-12">
-              <label class="form-label" for="type">{{ __('Leave type') }} *</label>
+              <label class="form-label tb-required" for="type">{{ __('Leave type') }}</label>
               <select class="form-select" id="type" name="type" required>
                 @foreach (\App\Models\LeaveApplication::TYPES as $key => $label)
                   <option value="{{ $key }}" @selected(old('type') === $key)>{{ __($label) }}</option>
@@ -22,11 +23,11 @@
               </select>
             </div>
             <div class="col-6">
-              <label class="form-label" for="start_date">{{ __('From') }} *</label>
+              <label class="form-label tb-required" for="start_date">{{ __('From') }}</label>
               <input type="date" class="form-control" id="start_date" name="start_date" value="{{ old('start_date') }}" required>
             </div>
             <div class="col-6">
-              <label class="form-label" for="end_date">{{ __('To') }} *</label>
+              <label class="form-label tb-required" for="end_date">{{ __('To') }}</label>
               <input type="date" class="form-control" id="end_date" name="end_date" value="{{ old('end_date') }}" required>
             </div>
             <div class="col-12">
@@ -55,7 +56,7 @@
 
   <div class="col-lg-7">
     <div class="card h-100">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('My applications') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('My applications') }}</h6></div>
       <div class="card-body">
         <div class="table-responsive">
           <table id="my-leave-table" class="table table-striped align-middle tb-list mb-0">

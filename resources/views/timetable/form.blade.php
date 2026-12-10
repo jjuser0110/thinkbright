@@ -5,6 +5,7 @@
 
 
 @section('body')
+<x-page-header :title="$slot->exists ? __('Edit timetable slot') : __('Add timetable slot')" :back="route('timetable.index')" />
 <div class="row">
   <div class="col-lg-6">
     <div class="card">
@@ -15,7 +16,7 @@
           <div class="row g-3">
             @include('branch._field', ['record' => $slot, 'class' => 'col-md-12'])
             <div class="col-md-4">
-              <label class="form-label" for="day">{{ __('Day') }} *</label>
+              <label class="form-label tb-required" for="day">{{ __('Day') }}</label>
               <select class="form-select" id="day" name="day" required>
                 @foreach (\App\Models\DaycareTimetable::DAYS as $num => $name)
                   <option value="{{ $num }}" @selected(old('day', $slot->day) == $num)>{{ __($name) }}</option>
@@ -23,15 +24,15 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label" for="start_time">{{ __('Start') }} *</label>
+              <label class="form-label tb-required" for="start_time">{{ __('Start') }}</label>
               <input type="time" class="form-control" id="start_time" name="start_time" value="{{ old('start_time', substr((string) $slot->start_time, 0, 5)) }}" required>
             </div>
             <div class="col-md-4">
-              <label class="form-label" for="end_time">{{ __('End') }} *</label>
+              <label class="form-label tb-required" for="end_time">{{ __('End') }}</label>
               <input type="time" class="form-control" id="end_time" name="end_time" value="{{ old('end_time', substr((string) $slot->end_time, 0, 5)) }}" required>
             </div>
             <div class="col-md-12">
-              <label class="form-label" for="activity">{{ __('Activity') }} *</label>
+              <label class="form-label tb-required" for="activity">{{ __('Activity') }}</label>
               <input type="text" class="form-control" id="activity" name="activity" value="{{ old('activity', $slot->activity) }}" placeholder="{{ __('e.g. Lunch, Homework, Nap, Bath') }}" required>
             </div>
             <div class="col-md-6">
@@ -49,7 +50,7 @@
             </div>
           </div>
           <div class="mt-4">@include('layouts.partials.class_clash')</div>
-          <div class="d-flex gap-2 mt-2">
+          <div class="tb-form-actions">
             <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
             <a href="{{ route('timetable.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
           </div>

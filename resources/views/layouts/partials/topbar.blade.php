@@ -14,7 +14,7 @@
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">
       {{-- Mobile sidebar toggle --}}
-      <li class="nav-item d-xl-none d-flex align-items-center">
+      <li class="nav-item d-xl-none d-flex align-items-center tb-hamburger">
         <a href="javascript:;" class="nav-link text-body p-0" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
           <div class="sidenav-toggler-inner">
             <i class="sidenav-toggler-line"></i>

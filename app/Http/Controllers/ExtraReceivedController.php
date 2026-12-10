@@ -14,6 +14,10 @@ class ExtraReceivedController extends Controller
 {
     public function index(Request $request)
     {
+        // The boss can switch branch right here (same as the top bar).
+        if (\App\Support\BranchContext::canChoose() && $request->filled('branch')) {
+            \App\Support\BranchContext::select($request->query('branch') === 'all' ? null : \App\Models\Branch::findOrFail((int) $request->query('branch'))->id);
+        }
         $ym = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? $request->query('month') : now()->format('Y-m');
         [$year, $month] = array_map('intval', explode('-', $ym));
         $rows = ExtraReceived::with('branch')->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)])

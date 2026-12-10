@@ -88,7 +88,8 @@ class AccountMonthController extends Controller
         if (BillRefresh::isPast($account_month)) {
             return 0;
         }
-        $have = Account::where('account_month_id', $account_month->id)->pluck('student_id')->all();
+        // Rows deleted on purpose count as "have": a student taken off this month is not put back.
+        $have = Account::withTrashed()->where('account_month_id', $account_month->id)->pluck('student_id')->all();
         $added = 0;
         foreach (Student::ofBranch($account_month->branch_id)->active()->whereNotIn('id', $have)->get() as $s) {
             $this->createPrefilled($s, $account_month);

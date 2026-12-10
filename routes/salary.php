@@ -10,6 +10,7 @@ Route::prefix('/salary')->as('salary.')->middleware(['auth', 'admin'])->group(fu
     Route::get('/edit/{salary}', 'SalaryController@edit')->name('edit');
     Route::post('/update/{salary}', 'SalaryController@update')->name('update');
     Route::get('/destroy/{salary}', 'SalaryController@destroy')->name('destroy');
+    Route::post('/month/{ym}/delete', 'SalaryController@destroyMonth')->where('ym', '\d{4}-\d{2}')->name('destroy_month');
     Route::post('/pdfDetails', 'SalaryController@pdfDetails')->name('pdfDetails');
     Route::get('/prefill', 'SalaryController@prefill')->name('prefill');
     Route::get('/run', 'SalaryController@run')->name('run');

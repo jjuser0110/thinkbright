@@ -293,6 +293,23 @@ class SalaryController extends Controller
 
         return redirect()->route('salary.run', ['month' => $ym]);
     }
+    /** Delete a whole month (branch being viewed), only while nobody in it has been paid. */
+    public function destroyMonth(string $ym)
+    {
+        [$y, $m] = array_map('intval', explode('-', $ym));
+        $salaries = Salary::where('year', $y)->where('month', $m)->get()
+            ->merge(Salary::where('year', (string) $y)->where('month', sprintf('%02d', $m))->get())->unique('id');
+        if ($salaries->contains(fn ($s) => $s->isPaid())) {
+            return redirect()->route('salary.index')->with('error', __('Some salaries in this month are already paid. Mark them not paid first, or delete single rows on the month sheet.'));
+        }
+        foreach ($salaries as $s) {
+            \App\Support\Payroll::removeLinks($s);
+            $s->delete();
+        }
+
+        return redirect()->route('salary.index')->with('success', __('Payroll :month deleted.', ['month' => $ym]));
+    }
+
     public function pdfDetails(Request $request){
         $salary = Salary::with(['user', 'branch'])->findOrFail($request->salary_id);
         // Like Monthly Account receipts: a payslip only once the salary is paid.

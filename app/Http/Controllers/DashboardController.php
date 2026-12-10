@@ -67,7 +67,23 @@ class DashboardController extends Controller
             'studentLeaves' => $studentLeaves,
             'sessions' => OneToOneClass::upcomingSessions($classes, 3),
             'todayTimetable' => $todayTimetable,
+            'lunch' => $this->lunchToday(),
         ]);
+    }
+
+    /** Who eats today: the saved lunch day, or (not saved yet) the usual list. */
+    private function lunchToday(): array
+    {
+        $today = now()->startOfDay();
+        if ($day = \App\Support\LunchList::forDate($today)) {
+            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get(['id', 'name', 'bath_lunch']);
+            $teachers = User::whereIn('id', $day->teacher_ids ?? [])->orderBy('name')->get(['id', 'name']);
+
+            return ['saved' => true, 'students' => $students, 'teachers' => $teachers, 'extra' => (int) $day->extra_sets, 'sets' => $day->sets(), 'total' => (float) $day->total];
+        }
+        $s = now()->isWeekday() ? \App\Support\LunchList::suggested($today) : ['students' => collect(), 'teachers' => collect()];
+
+        return ['saved' => false, 'students' => $s['students'], 'teachers' => $s['teachers'], 'extra' => 0, 'sets' => $s['students']->count() + $s['teachers']->count(), 'total' => null];
     }
 
     private function teacher(User $user, $todayTimetable)

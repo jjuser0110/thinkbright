@@ -7,7 +7,7 @@
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
       <a href="{{ route('payment.index') }}" class="text-sm"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Expenses') }}</a>
-      <h5 class="mb-0 mt-1">{{ __('Monthly bills') }} <span class="ms-2 fs-6">@include('branch._switch')</span></h5>
+      <h5 class="mb-0 mt-1">{{ __('Monthly bills') }}</h5>
       <ol class="text-sm text-secondary mb-0 mt-1 ps-3">
         <li>{{ __('Add each bill you pay regularly once: rent, internet, electricity, driver pay.') }}</li>
         <li>{{ __('Every month it waits on the Expenses page as "to pay".') }}</li>

@@ -23,7 +23,7 @@
     ['label' => '1-to-1 Timetable', 'icon' => 'fa-calendar-days', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => false],
     ['heading' => 'Me', 'admin' => false],
     ['label' => 'My Leave', 'icon' => 'fa-plane-departure', 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
-    ['label' => 'My Salary', 'icon' => 'fa-wallet', 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
+    ['label' => 'My Payslips', 'icon' => 'fa-file-invoice-dollar', 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
 
     // Parent menu
     ['label' => 'My children', 'icon' => 'fa-children', 'route' => 'parent.home', 'pattern' => ['parent.*'], 'parent' => true],

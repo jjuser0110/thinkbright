@@ -20,7 +20,7 @@
 
     @if ($salary->isPaid())
       <ul class="text-sm">
-        <li>{{ __('Payslip: visible to the teacher under My Salary.') }}</li>
+        <li>{{ __('Payslip: visible to the teacher under My Payslips.') }}</li>
         <li>{{ __('Expense') }}: {{ $expense?->title ?? '—' }} (RM {{ number_format((float) ($expense?->amount ?? 0), 2) }})</li>
         <li>{{ __('Bank') }}: @if ($transaction)<a href="{{ route('bank_account.transaction', $transaction->bank_account_id) }}">{{ $transaction->bankAccount?->account_name }}</a> (RM {{ number_format((float) $transaction->amount, 2) }})@else{{ __('Not paid from a bank account') }}@endif</li>
       </ul>

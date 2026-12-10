@@ -19,7 +19,6 @@
 <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
   <div>
     <h4 class="font-weight-bolder mb-0">{{ __('Payroll') }} {{ substr($ym, 5, 2) }}/{{ substr($ym, 0, 4) }}</h4>
-    <p class="text-sm text-secondary mb-0"><i class="fa-solid fa-code-branch me-1"></i>{{ \App\Support\BranchContext::current()?->name ?? __('All branches') }}</p>
   </div>
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('salary.index') }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('All months') }}</a>

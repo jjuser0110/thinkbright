@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Expenses page: month + branch on top, summary cards, monthly bills explained; the boss picks a branch. */
+/** Expenses page: month on top (branch from the top bar), summary cards, monthly bills explained; the boss picks a branch. */
 class ExpensesPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -22,7 +22,7 @@ class ExpensesPageTest extends TestCase
         $other = Branch::where('id', '!=', $kepong->id)->first() ?? Branch::create(['name' => 'Cheras']);
 
         $this->get(route('payment.index', ['month' => '2026-12']))->assertOk()
-            ->assertSeeInOrder(['Expenses 12/2026', 'All branches', 'Spent this month', 'Monthly bills', 'Add your first monthly bill', 'All expenses this month']);
+            ->assertSeeInOrder(['Expenses 12/2026', 'Spent this month', 'Monthly bills', 'Add your first monthly bill', 'All expenses this month']);
 
         // A monthly bill saved into the branch chosen on the form.
         $this->get(route('recurring_expense.create'))->assertOk()->assertSee('name="branch_id"', false);

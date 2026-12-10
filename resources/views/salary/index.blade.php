@@ -33,7 +33,13 @@
               <td class="text-end">{{ number_format($m['total'], 2) }}</td>
               <td class="text-end text-success">{{ number_format($m['paid'], 2) }}</td>
               <td class="text-end">@if ($m['unpaidCount'])<span class="text-warning fw-bold">{{ number_format($m['unpaid'], 2) }}</span> <span class="text-xs text-secondary">({{ trans_choice(':count teacher|:count teachers', $m['unpaidCount']) }})</span>@else<span class="text-secondary">0.00</span>@endif</td>
-              <td class="text-end tb-act"><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a></td>
+              <td class="text-end tb-act"><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a>
+                @if ($m['paid'] > 0 || $m['unpaidCount'] < $m['count'])
+                  <button type="button" disabled title="{{ __('Some salaries are paid: cannot delete the whole month') }}" style="opacity:.35"><i class="fas fa-trash-alt"></i></button>
+                @else
+                  <form method="POST" action="{{ route('salary.destroy_month', $m['ym']) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete payroll for this month? Nobody has been paid yet.')))">@csrf<button title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
+                @endif
+              </td>
             </tr>
           @endforeach
         </tbody>

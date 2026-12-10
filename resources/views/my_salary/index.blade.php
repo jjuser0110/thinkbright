@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', __('My Salary'))
+@section('title', __('My Payslips'))
 
 @section('body')
 <div class="card">
   <div class="card-header pb-0">
-    <h6 class="mb-0">{{ __('My Salary') }}</h6>
+    <h6 class="mb-0">{{ __('My Payslips') }}</h6>
     <p class="text-sm text-secondary mb-0">{{ __('Your payslips. Press the PDF button to download one.') }}</p>
   </div>
   <div class="card-body">

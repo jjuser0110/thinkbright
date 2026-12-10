@@ -14,7 +14,6 @@
 <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
   <div>
     <h4 class="font-weight-bolder mb-0">{{ __('Expenses') }} {{ $date->format('m/Y') }}</h4>
-    @include('branch._switch')
   </div>
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('payment.index', ['month' => $date->copy()->subMonth()->format('Y-m'), 'tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Previous month') }}">&lsaquo;</a>

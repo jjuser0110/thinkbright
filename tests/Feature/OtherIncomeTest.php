@@ -32,9 +32,9 @@ class OtherIncomeTest extends TestCase
         $this->assertSame(1500.0, (float) $bank->fresh()->amount);
 
         $this->get(route('extra_received.index', ['month' => '2026-12']))->assertOk()
-            ->assertSee('Total this month: RM 1,500.00')->assertSee('Mr Tan')->assertSee('Dec 2026 – Feb 2027 (3 months)')->assertSee('Centre');
+            ->assertSeeInOrder(['Received this month', 'RM 1,500.00', 'Into bank / cash', 'All income this month'])->assertSee('Mr Tan')->assertSee('Dec 2026 – Feb 2027 (3 months)')->assertSee('Centre');
         $this->post(route('extra_received.store'), ['received_date' => '2026-12-05', 'category' => 'Book sales', 'title' => 'Workbooks', 'amount' => 80, 'bank_account_id' => '']);
-        $this->get(route('extra_received.index', ['month' => '2026-12']))->assertSee('Book sales 80.00');
+        $this->get(route('extra_received.index', ['month' => '2026-12']))->assertSee('Book sales · RM 80.00');
         $this->get(route('extra_received.create'))->assertSee('value="Book sales"', false);   // used before: suggested
 
         // Next payment: same renter, next three months, same bank.

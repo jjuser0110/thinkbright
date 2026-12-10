@@ -1265,5 +1265,18 @@
     "Share": "占比",
     "Total billed": "总账单",
     "Delete this month and all its bills?": "删除这个月和它所有的账单？",
-    "No months yet. Press \"New month\" to start.": "还没有月份。按「新月份」开始。"
+    "No months yet. Press \"New month\" to start.": "还没有月份。按「新月份」开始。",
+    "Some salaries in this month are already paid. Mark them not paid first, or delete single rows on the month sheet.": "这个月有些薪水已经付了。请先改成未付，或在月份表里删除单行。",
+    "Payroll :month deleted.": "已删除 :month 的薪水。",
+    "Some salaries are paid: cannot delete the whole month": "有些薪水已付，不能删除整个月",
+    "Delete payroll for this month? Nobody has been paid yet.": "删除这个月的薪水？还没有人被付款。",
+    "Received this month": "本月收到",
+    "Into bank / cash": "入银行 / 现金",
+    "All income this month": "本月所有收入",
+    ":n set(s)": ":n 份",
+    "Save list": "保存名单",
+    "Not saved yet: this is the usual list.": "还没保存：这是平常的名单。",
+    "No lunch on weekends.": "周末没有午餐。",
+    "My Payslips": "我的工资单",
+    "Payslip: visible to the teacher under My Payslips.": "工资单：老师可以在「我的工资单」看到。"
 }

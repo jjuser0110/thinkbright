@@ -1265,5 +1265,18 @@
     "Share": "Bahagian",
     "Total billed": "Jumlah bil",
     "Delete this month and all its bills?": "Padam bulan ini dan semua bilnya?",
-    "No months yet. Press \"New month\" to start.": "Belum ada bulan. Tekan \"Bulan baru\" untuk mula."
+    "No months yet. Press \"New month\" to start.": "Belum ada bulan. Tekan \"Bulan baru\" untuk mula.",
+    "Some salaries in this month are already paid. Mark them not paid first, or delete single rows on the month sheet.": "Sebahagian gaji bulan ini sudah dibayar. Tandakan belum dibayar dahulu, atau padam baris satu-satu pada helaian bulan.",
+    "Payroll :month deleted.": "Gaji :month dipadam.",
+    "Some salaries are paid: cannot delete the whole month": "Sebahagian gaji sudah dibayar: tidak boleh padam seluruh bulan",
+    "Delete payroll for this month? Nobody has been paid yet.": "Padam gaji bulan ini? Belum ada yang dibayar.",
+    "Received this month": "Diterima bulan ini",
+    "Into bank / cash": "Ke bank / tunai",
+    "All income this month": "Semua pendapatan bulan ini",
+    ":n set(s)": ":n set",
+    "Save list": "Simpan senarai",
+    "Not saved yet: this is the usual list.": "Belum disimpan: ini senarai biasa.",
+    "No lunch on weekends.": "Tiada makan tengah hari pada hujung minggu.",
+    "My Payslips": "Slip Gaji Saya",
+    "Payslip: visible to the teacher under My Payslips.": "Slip gaji: guru boleh lihat di Slip Gaji Saya."
 }

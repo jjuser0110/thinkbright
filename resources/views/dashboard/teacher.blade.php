@@ -3,22 +3,20 @@
 @section('title', __('Dashboard'))
 
 @section('body')
+<p class="text-sm text-secondary mb-2">{{ __('Welcome back') }}, <strong class="text-dark">{{ auth()->user()->name }}</strong></p>
 <div class="row g-3 mb-4">
-  <div class="col-12">
-    <div class="card">
-      <div class="card-body p-3 d-flex flex-wrap gap-3 justify-content-between align-items-center">
-        <div>
-          <p class="text-sm text-secondary mb-0">{{ __('Welcome back') }}</p>
-          <h5 class="font-weight-bolder mb-0">{{ auth()->user()->name }}</h5>
-        </div>
-        <div class="d-flex gap-4 text-center">
-          <div><p class="text-xs text-secondary mb-0">{{ __('My 1-to-1 classes') }}</p><h5 class="mb-0">{{ $classCount }}</h5></div>
-          <div><p class="text-xs text-secondary mb-0">{{ __('Commission this month') }}</p><h5 class="mb-0">RM {{ number_format($commission, 2) }}</h5></div>
-          <div><p class="text-xs text-secondary mb-0">{{ __('Pending leave') }}</p><h5 class="mb-0">{{ $pendingLeave }}</h5></div>
-        </div>
-      </div>
+  @foreach ([
+    ['fa-chalkboard-user', __('My 1-to-1 classes'), $classCount, route('my_classes.index')],
+    ['fa-sack-dollar', __('Commission this month'), 'RM '.number_format($commission, 2), route('my_classes.index')],
+    ['fa-person-walking-luggage', __('Pending leave'), $pendingLeave, route('my_leave.index')],
+  ] as [$icon, $label, $value, $link])
+    <div class="col-12 col-md-4">
+      <a href="{{ $link }}" class="card h-100 text-decoration-none"><div class="card-body p-3">
+        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
+        <h5 class="font-weight-bolder mb-0 text-dark">{{ $value }}</h5>
+      </div></a>
     </div>
-  </div>
+  @endforeach
 </div>
 
 <div class="mb-4">@include('attendance._recent', ['recent' => $recent, 'recentMakeups' => $recentMakeups])</div>

@@ -8,20 +8,18 @@
 
 <nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl tb-topbar" id="navbarBlur" navbar-scroll="true">
   <div class="container-fluid py-1 px-3">
-    {{-- No title here: each page shows its own title in the page header. --}}
-    <div></div>
+    {{-- Left: the menu button on tablets and phones (no title here: each page shows its own in the page header). --}}
+    <div class="d-flex align-items-center">
+      <a href="javascript:;" class="nav-link text-body p-0 d-xl-none tb-hamburger" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
+        <div class="sidenav-toggler-inner">
+          <i class="sidenav-toggler-line"></i>
+          <i class="sidenav-toggler-line"></i>
+          <i class="sidenav-toggler-line"></i>
+        </div>
+      </a>
+    </div>
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">
-      {{-- Mobile sidebar toggle --}}
-      <li class="nav-item d-xl-none d-flex align-items-center tb-hamburger">
-        <a href="javascript:;" class="nav-link text-body p-0" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
-          <div class="sidenav-toggler-inner">
-            <i class="sidenav-toggler-line"></i>
-            <i class="sidenav-toggler-line"></i>
-            <i class="sidenav-toggler-line"></i>
-          </div>
-        </a>
-      </li>
 
       {{-- Branch: the superadmin switches between branches; everyone else just sees theirs --}}
       @if ($user->isSuperadmin())

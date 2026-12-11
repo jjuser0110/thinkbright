@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AccountMonth extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
 	use SoftDeletes;
 	protected $fillable = [

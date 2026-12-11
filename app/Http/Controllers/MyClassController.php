@@ -22,7 +22,13 @@ class MyClassController extends Controller
         return view('my_classes.index', [
             'classes' => $classes,
             'sessions' => OneToOneClass::upcomingSessions($upcomingClasses, 14),
-            'commission' => $user->oneToOneCommission(now()->year, now()->month),
+            'makeups' => \App\Models\MakeupLesson::forTeacher($user->id),
+            'commission' => ($detail = \App\Support\Commission::forTeacher($user, now()->year, now()->month))['total'],
+            'commissionDetail' => $detail,
+            'month' => $month = UserController::month($request),
+            'handled' => \App\Support\Commission::handlingSummary($user, $month->year, $month->month),
+            'recent' => \App\Support\ClassSessions::recentFor($user->id),
+            'recentMakeups' => \App\Models\MakeupLesson::recentForTeacher($user->id),
         ]);
     }
 }

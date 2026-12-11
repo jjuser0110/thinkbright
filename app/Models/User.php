@@ -10,6 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
+    use Concerns\BelongsToBranch;
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -32,6 +33,9 @@ class User extends Authenticatable
         'no_of_annual_leave',
         'no_of_sick_leave',
         'basic_salary',
+        'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis',
+        'handling_teacher_id', 'join_date', 'probation_months', 'company_al_per_month',
+        'al_carry_forward_limit', 'al_carry_forward_expiry_month',
     ];
 
     /**
@@ -52,30 +56,108 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'basic_salary' => 'decimal:2',
+        'must_change_password' => 'boolean',
+        'join_date' => 'date',
+        'last_login_at' => 'datetime',
     ];
 
     /** One-to-one classes this user teaches. */
     public function oneToOneClasses()
     {
-        return $this->hasMany(OneToOneClass::class, 'teacher_id');
+        // A teacher's own classes, in any branch.
+        return $this->hasMany(OneToOneClass::class, 'teacher_id')->allBranches();
     }
 
-    /** Commission earned from one-to-one classes running in the given month. */
+    /** 1-to-1 commission for the month: completed lessons taught + handling (see App\Support\Commission). */
     public function oneToOneCommission(int $year, int $month): float
     {
-        return round($this->oneToOneClasses()->activeInMonth($year, $month)->get()
-            ->sum(fn ($c) => $c->commissionAmount()), 2);
+        return \App\Support\Commission::forTeacher($this, $year, $month)['total'];
+    }
+
+    public function handlingTeacher()
+    {
+        return $this->belongsTo(self::class, 'handling_teacher_id')->withoutGlobalScopes();
+    }
+
+    /** Basic salary for the payslip (0 for a teacher paid by commission only). */
+    public function monthlyBasic(): float
+    {
+        return (float) $this->basic_salary;
+    }
+
+    /** Last day of probation, or null when there is no join date / probation. */
+    public function probationEnds(): ?\Carbon\Carbon
+    {
+        return $this->join_date && $this->probation_months
+            ? $this->join_date->copy()->addMonthsNoOverflow($this->probation_months)->subDay()
+            : null;
     }
 
     public function leaveApplications()
     {
-        return $this->hasMany(LeaveApplication::class);
+        // A person's leave follows them when they move branch.
+        return $this->hasMany(LeaveApplication::class)->allBranches();
     }
 
-    /** Yearly entitlement in days for 'annual' or 'sick' leave. */
-    public function leaveEntitlement(string $type): float
+    /**
+     * Entitlement in days for a year (default: this year).
+     *   sick (MC): no_of_sick_leave, every year.
+     *   annual (AL): no_of_annual_leave (statutory days, always given, also during probation)
+     *     + company AL: company_al_per_month for each month of the year after probation
+     *     + AL carried from last year (at most al_carry_forward_limit), until the end of
+     *       al_carry_forward_expiry_month of this year.
+     */
+    public function leaveEntitlement(string $type, ?int $year = null): float
     {
-        return (float) ($type === 'sick' ? $this->no_of_sick_leave : $this->no_of_annual_leave);
+        if ($type === 'sick') {
+            return (float) $this->no_of_sick_leave;
+        }
+        $year ??= now()->year;
+
+        return $this->baseAnnualLeave($year) + $this->carriedLeave($year);
+    }
+
+    /**
+     * Statutory + company AL for the year, without carry forward. Statutory days are given in
+     * full from the start; company AL is earned month by month after probation (1 a month from
+     * the month after probation up to this month, the whole year for a past year).
+     */
+    public function baseAnnualLeave(int $year): float
+    {
+        $days = (float) $this->no_of_annual_leave;
+        if ($perMonth = (float) $this->company_al_per_month) {
+            $first = \Carbon\Carbon::create($year, 1, 1);
+            if ($ends = $this->probationEnds()) {
+                $first = $first->max($ends->copy()->addDay()->startOfMonth());
+            } elseif ($this->join_date) {
+                $first = $first->max($this->join_date->copy()->startOfMonth());
+            }
+            $last = $year < now()->year ? 12 : ($year === now()->year ? now()->month : 0);
+            $months = $first->year > $year ? 0 : max(0, $last - $first->month + 1);
+            $days += $perMonth * $months;
+        }
+
+        return $days;
+    }
+
+    /** AL carried into $year from last year's unused days (0 after the expiry month). */
+    public function carriedLeave(int $year): float
+    {
+        $limit = (float) $this->al_carry_forward_limit;
+        if ($limit <= 0) {
+            return 0.0;
+        }
+        $expiry = $this->al_carry_forward_expiry_month;
+        if ($expiry && $year === now()->year && now()->month > $expiry) {
+            // Expired: only what was already used from it still counts.
+            $unused = max(0, $this->baseAnnualLeave($year - 1) - $this->leaveUsed('annual', $year - 1));
+            $usedEarly = (float) $this->leaveApplications()->where('type', 'annual')->where('status', 'approved')
+                ->whereYear('start_date', $year)->whereMonth('start_date', '<=', $expiry)->sum('days');
+
+            return min($limit, $unused, $usedEarly);
+        }
+
+        return min($limit, max(0, $this->baseAnnualLeave($year - 1) - $this->leaveUsed('annual', $year - 1)));
     }
 
     /** Approved leave days taken in a year (default: this year), by start date. */
@@ -91,7 +173,7 @@ class User extends Authenticatable
     /** Days still available this year (entitlement minus approved leave). */
     public function leaveBalance(string $type, ?int $year = null): float
     {
-        return $this->leaveEntitlement($type) - $this->leaveUsed($type, $year);
+        return $this->leaveEntitlement($type, $year) - $this->leaveUsed($type, $year);
     }
 
     public function bank()
@@ -102,6 +184,44 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return in_array($this->role, ['admin', 'superadmin'], true);
+    }
+
+    public function isSuperadmin(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
+    /** The superadmin works across all branches and has none of their own. */
+    public function needsBranch(): bool
+    {
+        return ! $this->isSuperadmin();
+    }
+
+    /** A parent login: sees only their own children (see KeepParentsInParentArea). */
+    public function isParent(): bool
+    {
+        return $this->role === 'parent';
+    }
+
+    /** A parent's children. */
+    public function children()
+    {
+        return $this->belongsToMany(Student::class, 'parent_student', 'parent_id', 'student_id')
+            ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->withTimestamps()->orderBy('name');
+    }
+
+    /** Phone number as a login name: digits only, Malaysian "60…" written as "0…". */
+    public static function phoneUsername(?string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        return str_starts_with($digits, '60') ? substr($digits, 1) : $digits;
+    }
+
+    /** A parent's first password: the last 6 digits of their phone number. */
+    public static function initialParentPassword(?string $phone): string
+    {
+        return substr(self::phoneUsername($phone), -6);
     }
 
     public function isTeacher(): bool

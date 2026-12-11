@@ -1,31 +1,14 @@
-@if ($message = Session::get('success'))
-<div class="alert alert-success alert-block">  
-    <strong>{{ $message }}</strong>
-</div>
-@endif
-  
-@if ($message = Session::get('error'))
-<div class="alert alert-danger alert-block" style="color:white">  
-    <strong>{{ $message }}</strong>
-</div>
-@endif
-   
-@if ($message = Session::get('warning'))
-<div class="alert alert-warning alert-block" style="color:white">  
-    <strong>{{ $message }}</strong>
-</div>
-@endif
-   
-@if ($message = Session::get('info'))
-<div class="alert alert-info alert-block">  
-    <strong>{{ $message }}</strong>
-</div>
-@endif
-  
+{{-- Messages after saving: one look for all four logins. Text passes through __() so it follows the chosen language. --}}
+@foreach (['success' => 'success', 'error' => 'danger', 'warning' => 'warning', 'info' => 'info'] as $key => $type)
+  @if ($message = Session::get($key))
+    <x-alert :type="$type" class="alert-block"><strong>{{ is_string($message) ? __($message) : $message }}</strong></x-alert>
+  @endif
+@endforeach
+
 @if ($errors->any())
-<div class="alert alert-danger" style="color:white">  
+  <x-alert type="danger">
     @foreach ($errors->all() as $error)
-         <div>{{$error}}</div>
-     @endforeach
-</div>
+      <div>{{ $error }}</div>
+    @endforeach
+  </x-alert>
 @endif

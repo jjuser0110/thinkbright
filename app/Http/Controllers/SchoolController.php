@@ -50,6 +50,9 @@ class SchoolController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'transport_fee' => ['nullable', 'numeric', 'min:0'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'am_pickup_time' => ['nullable', 'date_format:H:i'],
+            'pm_pickup_time' => ['nullable', 'date_format:H:i'],
         ]);
     }
 }

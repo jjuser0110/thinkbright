@@ -1,21 +1,27 @@
 @extends('layouts.app')
 
-@section('title', __('Teachers'))
+@section('title', __('Staff & Teachers'))
 
 @section('body')
+<x-page-header :title="__('Staff & Teachers')">
+  <a href="{{ route('user.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
+</x-page-header>
+{{-- Handling teacher commission (%) is set on the Fee Setting page. --}}
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Teachers') }}</h6>
-    <a href="{{ route('user.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
+    <h6 class="tb-card-title">{{ __('Teachers') }}</h6>
   </div>
   <div class="card-body">
-    <table id="teacher-table" class="table table-striped align-middle">
+    <table id="teacher-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>
+          @allbranches<th>{{ __('Branch') }}</th>@endallbranches
           <th>{{ __('Username') }}</th>
           <th>{{ __('Contact') }}</th>
-          <th class="text-end">{{ __('Basic salary') }}</th>
+          <th>{{ __('Handling teacher') }}</th>
+          <th>{{ __('Handles') }}</th>
+          @superadmin<th class="text-end">{{ __('Basic salary') }}</th>@endsuperadmin
           <th class="text-center">{{ __('Annual leave') }}</th>
           <th class="text-center">{{ __('Sick leave') }}</th>
           <th>{{ __('Status') }}</th>
@@ -26,12 +32,15 @@
         @foreach ($user as $c)
           <tr>
             <td>{{ $c->name }} @if ($c->role === 'admin')<span class="badge bg-gradient-secondary ms-1">{{ __('Admin') }}</span>@endif</td>
+            @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
             <td>{{ $c->username }}</td>
             <td>{{ $c->contact }}</td>
-            <td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>
+            <td>{{ $c->handlingTeacher?->name }}</td>
+            <td class="text-sm">@if ($names = $handles[$c->id] ?? null)<a href="{{ route('user.handling', $c) }}" title="{{ __('Teachers handled') }}">{{ $names->implode(', ') }}</a>@endif</td>
+            @superadmin<td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>@endsuperadmin
             <td class="text-center">
               @if (method_exists($c, 'leaveBalance'))
-                {{ $c->leaveBalance('annual') }} / {{ (int) $c->no_of_annual_leave }}
+                {{ $c->leaveBalance('annual') }} / {{ $c->leaveEntitlement('annual') }}
               @else
                 {{ $c->no_of_annual_leave }}
               @endif
@@ -43,12 +52,15 @@
                 {{ $c->no_of_sick_leave }}
               @endif
             </td>
-            <td>{!! $c->is_active ? '<span class="tb-yes">'.e(__('Active')).'</span>' : '<span class="text-danger">'.e(__('Inactive')).'</span>' !!}</td>
-            <td class="text-end text-nowrap">
-              <a href="{{ route('user.edit', $c) }}" class="text-body me-3" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
-              @unless ($c->is(auth()->user()))
-                <a href="{{ route('user.destroy', $c) }}" class="text-danger" title="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
-              @endunless
+            <td data-order="{{ $c->is_active ? 0 : 1 }}"><x-status :value="$c->is_active ? 'active' : 'inactive'" :label="$c->is_active ? __('Active') : __('Inactive')" /></td>
+            <td class="text-end">
+              <x-actions>
+                <a href="#" data-teacher-week="{{ $c->id }}" data-name="{{ $c->name }}" title="{{ __('Weekly calendar') }}" aria-label="{{ __('Weekly calendar') }}"><i class="fa-regular fa-calendar"></i></a>
+                <a href="{{ route('user.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                @unless ($c->is(auth()->user()))
+                  <a href="{{ route('user.destroy', $c) }}" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
+                @endunless
+              </x-actions>
             </td>
           </tr>
         @endforeach
@@ -57,4 +69,17 @@
   </div>
 </div>
 @include('layouts.partials.datatables', ['table' => '#teacher-table', 'options' => ['columnDefs' => [['orderable' => false, 'targets' => 'no-sort']]]])
+@include('one_to_one._calendar')
+@push('scripts')
+<script>
+  // Read-only week of one teacher: classes, make-ups and leave; empty cells are free time.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-teacher-week]');
+    if (!a) return;
+    e.preventDefault();
+    tbCalendar.open({ week: true, readOnly: true, teacherId: a.dataset.teacherWeek, teacherName: a.dataset.name, from: '{{ today()->toDateString() }}',
+      chosen: function () { return {}; }, pick: function () {} });
+  });
+</script>
+@endpush
 @endsection

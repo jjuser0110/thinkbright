@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ClassAttendance;
+use App\Models\OneToOneClass;
+use App\Models\User;
+use App\Support\ClassSessions;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/** Attendance for 1-to-1 class sessions. */
+class AttendanceController extends Controller
+{
+    /** Admin: sessions of the month (marked or not) and each student's attendance rate. */
+    public function index(Request $request)
+    {
+        $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'teacher_id' => ['nullable', 'integer']]);
+        $month = Carbon::parse(($request->input('month') ?: now()->format('Y-m')).'-01');
+        $teacherId = $request->integer('teacher_id') ?: null;
+        $show = $request->input('show', 'all');
+
+        $from = $month->copy()->startOfMonth();
+        $to = $month->copy()->endOfMonth()->min(today());
+        $classes = $this->classesOf($teacherId);
+        $sessions = $to->gte($from) ? ClassSessions::between($classes, $from, $to) : collect();
+        $marks = ClassSessions::marks($sessions);
+
+        $rows = $sessions->map(function ($s) use ($marks) {
+            $marked = $marks->get(ClassSessions::key(get_class($s['class']), $s['class']->id, $s['date']), collect());
+
+            return $s + ['marked' => $marked, 'counts' => $marked->countBy('status')];
+        });
+        $notMarked = $rows->filter(fn ($r) => $r['marked']->isEmpty())->count();
+        if ($show === 'not_marked') {
+            $rows = $rows->filter(fn ($r) => $r['marked']->isEmpty());
+        }
+
+        $students = ClassAttendance::with('student')
+            ->whereBetween('date', [$from->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->when($teacherId, fn ($q) => $q->where(function ($w) use ($classes) {
+                foreach ($classes->groupBy(fn ($c) => get_class($c)) as $type => $items) {
+                    $w->orWhere(fn ($x) => $x->where('attendable_type', $type)->whereIn('attendable_id', $items->pluck('id')));
+                }
+            }))
+            ->get()->groupBy('student_id')
+            ->map(function ($marks) {
+                $counts = $marks->countBy('status');
+
+                return ['student' => $marks->first()->student, 'counts' => $counts, 'marked' => $marks->count(),
+                    'rate' => ClassAttendance::rateOf($counts)];
+            })
+            ->sortBy(fn ($r) => [$r['rate'] ?? 101, $r['student']?->name])->values();
+
+        return view('attendance.index', [
+            'month' => $month,
+            'rows' => $rows->sortByDesc(fn ($r) => $r['date']->format('Y-m-d').' '.$r['class']->start_time)->values(),
+            'notMarked' => $notMarked,
+            'students' => $students,
+            'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teacherId' => $teacherId,
+            'show' => $show,
+        ]);
+    }
+
+    public function take(Request $request, string $type, int $id, string $date)
+    {
+        [$class, $day] = $this->session($request, $type, $id, $date);
+        $students = ClassSessions::students($class, $day);
+        $marks = ClassAttendance::where('attendable_type', get_class($class))->where('attendable_id', $class->id)
+            ->whereDate('date', $day)->with('markedBy')->get()->keyBy('student_id');
+
+        // Someone marked earlier but no longer in the class still shows.
+        $missing = $marks->keys()->diff($students->pluck('id'));
+        if ($missing->isNotEmpty()) {
+            $students = $students->concat($marks->only($missing->all())->pluck('student'))->filter()->values();
+        }
+
+        return view('attendance.take', [
+            'class' => $class,
+            'type' => $type,
+            'date' => $day,
+            'students' => $students,
+            'marks' => $marks,
+            'back' => $this->backUrl($request),
+        ]);
+    }
+
+    public function save(Request $request, string $type, int $id, string $date)
+    {
+        [$class, $day] = $this->session($request, $type, $id, $date);
+        $allowed = ClassSessions::students($class, $day)->pluck('id')
+            ->merge(ClassAttendance::where('attendable_type', get_class($class))->where('attendable_id', $class->id)->whereDate('date', $day)->pluck('student_id'))
+            ->unique()->all();
+
+        $data = $request->validate([
+            'status' => ['required', 'array'],
+            'status.*' => ['nullable', Rule::in(array_keys(ClassAttendance::STATUSES))],
+            'note' => ['nullable', 'array'],
+            'note.*' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($data, $allowed, $class, $day, $request) {
+            foreach ($data['status'] as $studentId => $status) {
+                if (! in_array((int) $studentId, $allowed, true)) {
+                    continue;
+                }
+                $keys = ['attendable_type' => get_class($class), 'attendable_id' => $class->id, 'date' => $day->toDateString(), 'student_id' => (int) $studentId];
+                if (! $status) {
+                    ClassAttendance::where($keys)->delete();
+                    continue;
+                }
+                $row = ClassAttendance::firstOrNew($keys);
+                $row->fill(['status' => $status, 'note' => $data['note'][$studentId] ?? null, 'marked_by' => $request->user()->id]);
+                $row->save();
+            }
+        });
+
+        return redirect($this->backUrl($request))->with('success', __('Attendance saved for :class on :date.', [
+            'class' => ClassSessions::title($class), 'date' => $day->format('d M Y'),
+        ]));
+    }
+
+    /** Running 1-to-1 classes (of one teacher, or all), in the current branch. */
+    private function classesOf(?int $teacherId)
+    {
+        return OneToOneClass::with(['teacher', 'student'])->where('is_active', true)
+            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get();
+    }
+
+    /** The class and date in the URL, after checking the user may mark it and it really meets that day. */
+    private function session(Request $request, string $type, int $id, string $date): array
+    {
+        $model = ClassSessions::TYPES[$type];
+        $class = $model::findOrFail($id); // other branches are hidden, so 404
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $class->teacher_id === $user->id, 403);
+
+        $day = Carbon::parse($date)->startOfDay();
+        abort_if($day->isFuture(), 422, __('You cannot take attendance for a future date.'));
+        abort_unless(ClassSessions::meetsOn($class, $day), 404);
+
+        return [$class, $day];
+    }
+
+    private function backUrl(Request $request): string
+    {
+        $back = $request->input('back');
+        if ($back && str_starts_with($back, url('/'))) {
+            return $back;
+        }
+
+        return $request->user()->isAdmin() ? route('attendance.index') : route('my_classes.index');
+    }
+}

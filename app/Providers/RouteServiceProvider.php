@@ -59,10 +59,14 @@ class RouteServiceProvider extends ServiceProvider
             'middleware' => 'web',
             'namespace' => $this->namespace
         ], function ($router) {
+            // Every feature route file (routes/student.php, routes/branch.php, ...).
+            // web.php and api.php are loaded above; channels.php and console.php are not web routes.
+            // "require" (not require_once) so routes are registered again for each test.
+            $skip = ['web.php', 'api.php', 'channels.php', 'console.php'];
             $iterator = new Iterator(new DirectoryIterator(base_path('routes')), Iterator::SELF_FIRST);
             foreach ($iterator as $file) {
-                if ($file->isFile()) {
-                    require_once $file->getPathname();
+                if ($file->isFile() && ! in_array($file->getFilename(), $skip, true)) {
+                    require $file->getPathname();
                 }
             }
         });

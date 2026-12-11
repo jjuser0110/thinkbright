@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Student extends Model
 {
+    use Concerns\BelongsToBranch;
     use HasFactory;
     use SoftDeletes;
 
@@ -31,6 +32,7 @@ class Student extends Model
         'daycare_fee',
         'bath_lunch',
         'bath_lunch_fee',
+        'lunch_days',
         'transport',
         'transport_fee',
     ];
@@ -41,6 +43,7 @@ class Student extends Model
         'transport' => 'boolean',
         'daycare_fee' => 'decimal:2',
         'bath_lunch_fee' => 'decimal:2',
+        'lunch_days' => 'array',
         'transport_fee' => 'decimal:2',
     ];
 
@@ -52,6 +55,20 @@ class Student extends Model
     public function oneToOneClasses()
     {
         return $this->hasMany(OneToOneClass::class);
+    }
+
+    /** Parent logins linked to this student. */
+    public function parents()
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')
+            ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->withTimestamps();
+    }
+
+    /** True when this student usually eats lunch on that weekday (Bath & Lunch, and the day is one of their lunch days). */
+    public function eatsLunchOn(\Carbon\CarbonInterface $date): bool
+    {
+        return (bool) $this->bath_lunch && $date->isWeekday()
+            && ($this->lunch_days === null || $this->lunch_days === [] || in_array($date->dayOfWeekIso, array_map('intval', $this->lunch_days), true));
     }
 
     public function scopeActive($query)
@@ -74,14 +91,20 @@ class Student extends Model
      */
     public function monthlyCharges(?int $year = null, ?int $month = null): array
     {
-        $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
-        $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;
         $transport = $this->transport ? (float) ($this->transport_fee ?? $this->school?->transport_fee ?? 0) : 0.0;
-        $classes = $this->oneToOneClasses();
-        $oneToOne = (float) (($year && $month)
-            ? $classes->activeInMonth($year, $month)
-            : $classes->currentlyActive()
-        )->sum('monthly_fee');
+        if ($year && $month) {
+            // A real month: daycare and bath & lunch by days present, 1-to-1 by lessons (see FeeBreakdown).
+            $breakdown = \App\Support\FeeBreakdown::for($this, $year, $month);
+            $daycare = (float) ($breakdown['daycare']['amount'] ?? 0);
+            $bathLunch = (float) ($breakdown['bath_lunch']['amount'] ?? 0);
+            $oneToOne = (float) collect($breakdown['one_to_one'])->sum('amount');
+            // Lessons cancelled earlier (already paid) come off this month's 1-to-1 fee.
+            $oneToOne = max(0.0, round($oneToOne - MakeupLesson::deductionsFor($this->id, $year, $month), 2));
+        } else {
+            $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
+            $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;
+            $oneToOne = (float) $this->oneToOneClasses()->currentlyActive()->sum('monthly_fee');
+        }
 
         return [
             'daycare' => $daycare,

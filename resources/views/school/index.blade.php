@@ -3,13 +3,12 @@
 @section('title', __('School Setting'))
 
 @section('body')
+<x-page-header :title="__('School Setting')">
+  <a href="{{ route('school.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add School') }}</a>
+</x-page-header>
 <div class="card">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0">{{ __('Schools') }}</h6>
-    <a href="{{ route('school.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add School') }}</a>
-  </div>
   <div class="card-body">
-    <table id="school-table" class="table table-striped align-middle">
+    <table id="school-table" class="table table-striped align-middle tb-list mb-0">
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>
@@ -24,11 +23,13 @@
             <td>{{ $c->name }}</td>
             <td class="text-end">{!! is_null($c->transport_fee) ? '<span class="text-warning">'.e(__('Not set')).'</span>' : number_format($c->transport_fee, 2) !!}</td>
             <td class="text-end">{{ $c->students()->where('is_active', 1)->count() }}</td>
-            <td class="text-end text-nowrap">
-              <a href="{{ route('school.edit', $c) }}" class="text-body me-3" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
-              @if (Auth::user()->role === 'superadmin')
-                <a href="{{ route('school.destroy', $c) }}" class="text-danger" title="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
-              @endif
+            <td class="text-end">
+              <x-actions>
+                <a href="{{ route('school.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
+                @if (Auth::user()->role === 'superadmin')
+                  <a href="{{ route('school.destroy', $c) }}" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
+                @endif
+              </x-actions>
             </td>
           </tr>
         @endforeach

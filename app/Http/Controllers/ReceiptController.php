@@ -13,48 +13,68 @@ use \NumberFormatter;
 
 class ReceiptController extends Controller
 {
+    /** Bill items that can go on a receipt, with the name shown when choosing them. */
+    public const ITEMS = [
+        'tuition' => 'Tuition',
+        'tuition_extra' => 'Additional Tuition Fees',
+        'one_to_one' => '1-to-1 Class',
+        'food' => 'Bath & Lunch',
+        'transport' => 'Transport',
+        'transport_extra' => 'Transport Extra',
+        'deposit' => 'Deposit',
+        'material' => 'Material',
+        'registration' => 'Registration',
+        'extra' => 'Extra',
+        'extra_2' => 'Extra 2',
+    ];
+
+    /** Receipts now live on the monthly account page: open that month (old links keep working). */
     public function index(Request $request)
     {
-        $now=Carbon::now();
-        $month_filter = Carbon::now()->format('Y-m');
-        $month = $now->month;
-        $year = $now->year;
-        if(isset($request->month_filter)){
-            $now=Carbon::parse($request->month_filter);
-            $month_filter = Carbon::parse($request->month_filter)->format('Y-m');
-            $month = $now->month;
-            $year = $now->year;
-        }
-        $account = Account::where('paid', '!=', null)
-        ->whereHas('month', function ($query) use($month,$year){
-            $query->where('is_active', 1)->where('month',$month)->where('year',$year);
-        })
-        ->get();
-        
-        return view('receipt.index')->with('account',$account)->with('month_filter',$month_filter);
+        $when = Carbon::parse($request->input('month_filter') ?: now()->format('Y-m').'-01');
+        $month = \App\Models\AccountMonth::where('month', $when->month)->where('year', $when->year)->orderByDesc('id')->first();
+
+        return $month ? redirect()->route('account_month.edit', $month) : redirect()->route('account_month.index');
     }
 
     public function pdfDetails(Request $request){
-        $now=Carbon::now();
         $account = Account::find($request->account_id);
-        if(isset($account->receipt_no)){
-            $receipt_no = $account->receipt_no;
-        }else{
-            $running_no =RunningNo::where('year',$now->year)->where('month',$now->month)->first();
-            if(isset($running_no)){
-                $receipt_no = $running_no->year.''.sprintf('%02d',$running_no->month).''.sprintf('%04d',$running_no->increment_no);
-            }else{
-                $running_no =RunningNo::create(['year'=>$now->year,'month'=>$now->month,'increment_no'=>1]);
-                $receipt_no = $running_no->year.''.sprintf('%02d',$running_no->month).''.sprintf('%04d',$running_no->increment_no);
-            }
-            $account->update(['receipt_no'=>$receipt_no]);
-            $running_no->update(['increment_no'=>$running_no->increment_no+1]);
+        [$invoice_data, $field] = self::receiptData($account, (array) $request->selected_field, $request->extra_desc, $request->extra_desc_2);
+
+        PrintRecord::create(['account_id'=>$account->id,'content'=>$field]);
+
+        return $invoice_data;
+    }
+
+    /**
+     * What goes on a receipt for these bill items (also used for parents' downloads). Gives the
+     * receipt a number the first time. Returns [receipt data, "Item,Item," for the print record].
+     */
+    /** Give a bill its receipt number the first time (YYYYMM + running number). It keeps it after that. */
+    public static function assignNumber(Account $account): string
+    {
+        if (isset($account->receipt_no)) {
+            return $account->receipt_no;
         }
+        $now = Carbon::now();
+        $running_no = RunningNo::where('year', $now->year)->where('month', $now->month)->first()
+            ?? RunningNo::create(['year' => $now->year, 'month' => $now->month, 'increment_no' => 1]);
+        $receipt_no = $running_no->year.sprintf('%02d', $running_no->month).sprintf('%04d', $running_no->increment_no);
+        $account->update(['receipt_no' => $receipt_no]);
+        $running_no->update(['increment_no' => $running_no->increment_no + 1]);
+
+        return $receipt_no;
+    }
+
+    public static function receiptData(Account $account, array $fields, ?string $extraDesc = null, ?string $extraDesc2 = null): array
+    {
+        $now=Carbon::now();
+        self::assignNumber($account);
         
         $item = [];
         $total = 0;
         $field = "";
-        foreach($request->selected_field as $row){
+        foreach($fields as $row){
             switch ($row) {
                 case "tuition":
                   $item_name= "Tuition Fees";
@@ -85,14 +105,14 @@ class ReceiptController extends Controller
                   break;
                 case "extra":
                     $item_name = "Extra";
-                    if($request->extra_desc!=''){
-                        $item_name = $request->extra_desc;
+                    if($extraDesc!=''){
+                        $item_name = $extraDesc;
                     }
                   break;
                 case "extra_2":
                     $item_name = "Extra 2";
-                    if($request->extra_desc_2!=''){
-                        $item_name = $request->extra_desc_2;
+                    if($extraDesc2!=''){
+                        $item_name = $extraDesc2;
                     }
                   break;
                 default:
@@ -112,6 +132,7 @@ class ReceiptController extends Controller
         $invoice_data = [
             'student_name'=>$account->student->name,
             'receipt_no'=>$account->receipt_no,
+            'header'=>($account->branch ?? new \App\Models\Branch)->documentHeader(),
             'for'=>$getMonthWord." ".$account->month->year,
             'date_print'=>$now->format('Y-m-d'),
             'item'=>$item,
@@ -119,9 +140,7 @@ class ReceiptController extends Controller
             'total_english' =>'RINGGIT MALAYSIA '.strtoupper($f->format($total)).' ONLY',
         ];
 
-        PrintRecord::create(['account_id'=>$account->id,'content'=>$field]);
-
-        return $invoice_data;
+        return [$invoice_data, $field];
     }
 
     public function create()

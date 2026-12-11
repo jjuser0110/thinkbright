@@ -3,25 +3,50 @@
   $unread = $user->unreadNotifications()->latest()->take(5)->get();
   $unreadCount = $user->unreadNotifications()->count();
   $locales = \App\Http\Middleware\SetLocale::LOCALES;
+  $currentBranch = \App\Support\BranchContext::current();
 @endphp
 
 <nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl tb-topbar" id="navbarBlur" navbar-scroll="true">
   <div class="container-fluid py-1 px-3">
-    <div>
-      <h6 class="font-weight-bolder mb-0">@yield('title', __('Pusat Tuisyen Think Bright'))</h6>
+    {{-- Left: the menu button on tablets and phones (no title here: each page shows its own in the page header). --}}
+    <div class="d-flex align-items-center">
+      <a href="javascript:;" class="nav-link text-body p-0 d-xl-none tb-hamburger" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
+        <div class="sidenav-toggler-inner">
+          <i class="sidenav-toggler-line"></i>
+          <i class="sidenav-toggler-line"></i>
+          <i class="sidenav-toggler-line"></i>
+        </div>
+      </a>
     </div>
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">
-      {{-- Mobile sidebar toggle --}}
-      <li class="nav-item d-xl-none d-flex align-items-center">
-        <a href="javascript:;" class="nav-link text-body p-0" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
-          <div class="sidenav-toggler-inner">
-            <i class="sidenav-toggler-line"></i>
-            <i class="sidenav-toggler-line"></i>
-            <i class="sidenav-toggler-line"></i>
-          </div>
-        </a>
-      </li>
+
+      {{-- Branch: the superadmin switches between branches; everyone else just sees theirs --}}
+      @if ($user->isSuperadmin())
+        <li class="nav-item dropdown d-flex align-items-center">
+          <a href="javascript:;" class="nav-link text-body p-0" id="branchDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Branch') }}">
+            <i class="fa-solid fa-code-branch fa-lg"></i>
+            <span class="text-sm ms-1 font-weight-bold">{{ $currentBranch?->name ?? __('All branches') }}</span>
+            <i class="fa-solid fa-caret-down text-xs ms-1"></i>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="branchDropdown">
+            <li class="px-2 pb-1 text-xs text-secondary">{{ __('Show data for') }}</li>
+            @foreach ([null => __('All branches')] + \App\Models\Branch::options($currentBranch?->id)->pluck('name', 'id')->all() as $id => $name)
+              <li>
+                <form method="POST" action="{{ route('branch.switch') }}">
+                  @csrf
+                  <input type="hidden" name="branch_id" value="{{ $id }}">
+                  <button type="submit" class="dropdown-item border-radius-md {{ ($currentBranch?->id) == $id ? 'active' : '' }}">{{ $name }}</button>
+                </form>
+              </li>
+            @endforeach
+          </ul>
+        </li>
+      @elseif ($user->branch)
+        <li class="nav-item d-flex align-items-center">
+          <span class="text-sm text-body" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch me-1"></i>{{ $user->branch->name }}</span>
+        </li>
+      @endif
 
       {{-- Notifications --}}
       <li class="nav-item dropdown d-flex align-items-center">
@@ -89,7 +114,9 @@
         </a>
         <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="userDropdown">
           <li class="px-2 pb-2 text-xs text-secondary">{{ $user->username }} · {{ __(ucfirst($user->role ?? 'user')) }}</li>
-          <li><a class="dropdown-item border-radius-md" href="{{ route('profile.edit') }}"><i class="fa-solid fa-user me-2"></i>{{ __('Profile') }}</a></li>
+          @unless ($user->isParent())
+            <li><a class="dropdown-item border-radius-md" href="{{ route('profile.edit') }}"><i class="fa-solid fa-user me-2"></i>{{ __('Profile') }}</a></li>
+          @endunless
           <li><a class="dropdown-item border-radius-md" href="{{ route('user.change_password') }}"><i class="fa-solid fa-lock me-2"></i>{{ __('Change Password') }}</a></li>
           <li><hr class="dropdown-divider my-1"></li>
           <li>

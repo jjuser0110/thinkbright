@@ -9,27 +9,31 @@ use App\Models\Food;
 use App\Models\Payment;
 use App\Models\Salary;
 use App\Models\Student;
+use App\Models\BankAccount;
+use App\Support\BankLedger;
+use App\Support\BillRefresh;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class AccountMonthController extends Controller
 {
     /** Amount columns that make up an account's total. */
-    private const AMOUNT_COLUMNS = [
-        'tuition', 'tuition_extra', 'one_to_one', 'food', 'transport', 'transport_extra',
-        'deposit', 'material', 'registration', 'extra', 'extra_2',
-    ];
+    private const AMOUNT_COLUMNS = BillRefresh::AMOUNT_COLUMNS;
 
     public function index(Request $request)
     {
-        $account_month = AccountMonth::where('is_active', 1)->orderBy('id', 'DESC')->get();
+        $account_month = AccountMonth::with('branch')->where('is_active', 1)->orderBy('id', 'DESC')->get();
         foreach ($account_month as $a) {
             $a->total = $a->accounts->sum('total');
+            $a->count = $a->accounts->count();
             $a->paid = $a->accounts->where('paid', '!=', null)->sum('total');
-            $a->extra_received = ExtraReceived::where('month', $a->month)->where('year', $a->year)->sum('amount');
-            $a->payment = Payment::where('month', $a->month)->where('year', $a->year)->sum('amount');
-            $a->food = Food::where('month', $a->month)->where('year', $a->year)->sum('total');
-            $a->salary = Salary::where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
+            // Each month only counts its own branch's income and costs.
+            $a->extra_received = ExtraReceived::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
+            // A paid salary also has an expense row (category salary): it is counted under salary.
+            $a->payment = Payment::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)
+                ->where(fn ($q) => $q->whereNull('source_type')->orWhere('source_type', '!=', Salary::class))->sum('amount');
+            $a->food = Food::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('total');
+            $a->salary = Salary::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
             $a->outstanding = $a->paid + $a->extra_received - $a->payment - $a->food - $a->salary;
         }
 
@@ -38,7 +42,7 @@ class AccountMonthController extends Controller
 
     public function create()
     {
-        $account_month = AccountMonth::all();
+        $account_month = AccountMonth::with('branch')->orderBy('id', 'DESC')->get();
 
         return view('account_month.create')->with('account_month', $account_month);
     }
@@ -50,7 +54,8 @@ class AccountMonthController extends Controller
         $account_month = AccountMonth::create($request->all());
 
         if ($request->duplicate_from > 0) {
-            $findaccount = Account::where('account_month_id', $request->duplicate_from)->get();
+            // Only copy from a month of the same branch.
+            $findaccount = Account::ofBranch($account_month->branch_id)->where('account_month_id', $request->duplicate_from)->get();
             foreach ($findaccount as $acc) {
                 $data = ['student_id' => $acc->student_id, 'account_month_id' => $account_month->id];
                 foreach (self::AMOUNT_COLUMNS as $col) {
@@ -60,7 +65,7 @@ class AccountMonthController extends Controller
                 Account::create($data);
             }
         } else {
-            $students = Student::active()->with('school')->get();
+            $students = Student::ofBranch($account_month->branch_id)->active()->with('school')->get();
             foreach ($students as $s) {
                 $this->createPrefilled($s, $account_month);
             }
@@ -71,18 +76,27 @@ class AccountMonthController extends Controller
 
     public function sync(AccountMonth $account_month)
     {
-        $students = Student::active()->with('school')->get();
-        $added = 0;
-        foreach ($students as $s) {
-            $exists = Account::where('student_id', $s->id)->where('account_month_id', $account_month->id)->exists();
-            if (! $exists) {
-                $this->createPrefilled($s, $account_month);
-                $added++;
-            }
-        }
+        $added = $this->addMissingStudents($account_month);
 
         return redirect()->route('account_month.index')
             ->with('success', __(':count new student(s) added to :month.', ['count' => $added, 'month' => $account_month->month.'/'.$account_month->year]));
+    }
+
+    /** Rows for active students of the branch who are not on this month yet (past months are left alone). */
+    private function addMissingStudents(AccountMonth $account_month): int
+    {
+        if (BillRefresh::isPast($account_month)) {
+            return 0;
+        }
+        // Rows deleted on purpose count as "have": a student taken off this month is not put back.
+        $have = Account::withTrashed()->where('account_month_id', $account_month->id)->pluck('student_id')->all();
+        $added = 0;
+        foreach (Student::ofBranch($account_month->branch_id)->active()->whereNotIn('id', $have)->get() as $s) {
+            $this->createPrefilled($s, $account_month);
+            $added++;
+        }
+
+        return $added;
     }
 
     /**
@@ -91,21 +105,7 @@ class AccountMonthController extends Controller
      */
     public function applyFees(AccountMonth $account_month)
     {
-        $updated = 0;
-        $accounts = $account_month->accounts()->whereNull('paid')->with('student.school')->get();
-
-        foreach ($accounts as $account) {
-            if (! $account->student) continue;
-            $values = $this->enrolmentValues($account->student, $account_month);
-            if (empty($values)) continue;
-
-            $account->fill($values);
-            $account->total = $this->sumAmounts($account);
-            if ($account->isDirty()) {
-                $account->save();
-                $updated++;
-            }
-        }
+        $updated = BillRefresh::month($account_month, force: true);
 
         return redirect()->route('account_month.edit', $account_month)
             ->with('success', __('Enrolment fees applied to :count unpaid row(s).', ['count' => $updated]));
@@ -130,9 +130,114 @@ class AccountMonthController extends Controller
 
     public function edit(AccountMonth $account_month)
     {
-        $account_month->load('accounts.student');
+        // Like Payroll: a student added after the month was made gets a row when the sheet is opened.
+        $this->addMissingStudents($account_month);
+        // Unpaid bills of this month (or later) follow the students' current services and 1-to-1 classes.
+        BillRefresh::month($account_month);
+        $account_month->load(['accounts.student', 'branch']);
+        // Students A to Z, so a name is easy to find.
+        $account_month->setRelation('accounts', $account_month->accounts
+            ->sortBy(fn ($a) => mb_strtolower($a->student?->name ?? ''))->values());
 
-        return view('account_month.edit')->with('account_month', $account_month);
+        $account_month->accounts->load('paidInto.bank');
+
+        return view('account_month.edit', [
+            'account_month' => $account_month,
+            'bankAccounts' => BankAccount::allBranches()->with('bank')->where('branch_id', $account_month->branch_id)->orderBy('account_name')->get(),
+        ]);
+    }
+
+    /**
+     * Save one cell of the bill table (an amount, the remarks, or the sent / paid tick).
+     * Returns the row's new total and its sent / paid dates.
+     */
+    public function saveCell(Request $request, AccountMonth $account_month)
+    {
+        $data = $request->validate([
+            'account_id' => ['required', 'integer'],
+            'field' => ['required', 'string'],
+            'value' => ['nullable', 'string', 'max:255'],
+        ]);
+        $account = $account_month->accounts()->findOrFail($data['account_id']);
+        $field = $data['field'];
+        $value = $data['value'];
+
+        if (in_array($field, ['paid', 'sent'], true)) {
+            $account->update([$field => $value === 'yes' ? Carbon::now() : null]);
+            if ($field === 'paid' && $account->paid) {
+                ReceiptController::assignNumber($account);   // ticking Paid makes the receipt
+            }
+            if ($field === 'paid' && ! $account->paid) {
+                // Not paid after all: forget where the money went and take it out of the bank account.
+                $account->update(['paid_bank_account_id' => null, 'paid_method' => null, 'paid_ref' => null]);
+                BankLedger::remove($account);
+            }
+        } elseif ($field === 'remarks') {
+            $account->update(['remarks' => $value]);
+        } elseif (in_array($field, self::AMOUNT_COLUMNS, true)) {
+            abort_unless($value === null || $value === '' || is_numeric($value), 422, __('Please enter a number.'));
+            $account->{$field} = ($value === null || $value === '') ? null : (float) $value;
+            $account->total = $this->sumAmounts($account);
+            $account->save();
+            $this->creditBank($account);
+        } else {
+            abort(422);
+        }
+
+        return [
+            'total' => (float) $account->total,
+            'paid' => $account->paid ? Carbon::parse($account->paid)->format('d M Y') : null,
+            'sent' => $account->sent ? Carbon::parse($account->sent)->format('d M Y') : null,
+            'receipt_no' => $account->paid ? $account->fresh()->receipt_no : null,
+            'paid_into' => $account->fresh()->paidIntoLabel(),
+            'paid_into_short' => $account->fresh()->paidIntoShort(),
+        ];
+    }
+
+    /**
+     * Paid: when, into which bank account (none = cash in hand), how, and a reference. Makes the
+     * receipt, and puts the money into that bank account as a deposit linked to this bill.
+     */
+    public function pay(Request $request, AccountMonth $account_month)
+    {
+        $data = $request->validate([
+            'account_id' => ['required', 'integer'],
+            'paid_date' => ['required', 'date', 'before_or_equal:today'],
+            'bank_account_id' => ['nullable', 'integer'],
+            'paid_method' => ['nullable', 'in:'.implode(',', array_keys(Account::METHODS))],
+            'paid_ref' => ['nullable', 'string', 'max:100'],
+        ]);
+        $account = $account_month->accounts()->findOrFail($data['account_id']);
+        $bank = ($data['bank_account_id'] ?? null)
+            ? BankAccount::allBranches()->where('branch_id', $account_month->branch_id)->findOrFail($data['bank_account_id']) : null;
+
+        $paid = Carbon::parse($data['paid_date'])->setTimeFrom(now());
+        $account->update(['paid' => $paid, 'paid_bank_account_id' => $bank?->id, 'paid_method' => $data['paid_method'] ?? null, 'paid_ref' => $data['paid_ref'] ?? null]);
+        ReceiptController::assignNumber($account);
+        $this->creditBank($account->fresh());
+        $account = $account->fresh();
+
+        return [
+            'total' => (float) $account->total,
+            'paid' => $account->paid ? Carbon::parse($account->paid)->format('d M Y') : null,
+            'sent' => $account->sent ? Carbon::parse($account->sent)->format('d M Y') : null,
+            'receipt_no' => $account->receipt_no,
+            'paid_into' => $account->paidIntoLabel(),
+            'paid_into_short' => $account->paidIntoShort(),
+        ];
+    }
+
+    /** Keep the bank deposit of a paid bill in step with the bill (or remove it). */
+    private function creditBank(Account $account): void
+    {
+        if ($account->paid && $account->paid_bank_account_id && (float) $account->total > 0) {
+            $month = $account->month;
+            $label = $month ? Carbon::create((int) $month->year, (int) $month->month, 1)->format('M Y') : '';
+            BankLedger::credit($account, (int) $account->paid_bank_account_id, (float) $account->total, Carbon::parse($account->paid)->toDateString(),
+                trim(__('Bill payment').' '.$account->receipt_no.' · '.($account->student?->name ?? '').' · '.$label));
+        } else {
+            BankLedger::remove($account);
+        }
     }
 
     public function update($table_name, $table_value)
@@ -169,22 +274,14 @@ class AccountMonthController extends Controller
         return $account;
     }
 
-    /** Bill columns taken from the student's enrolment (only services they actually take). */
+    /** Bill columns taken from the student's enrolment. */
     private function enrolmentValues(Student $student, AccountMonth $month): array
     {
-        $charges = $student->monthlyCharges((int) $month->year, (int) $month->month);
-        $values = [];
-
-        if ($student->daycare) $values['tuition'] = $charges['daycare'];
-        if ($student->bath_lunch) $values['food'] = $charges['bath_lunch'];
-        if ($student->transport) $values['transport'] = $charges['transport'];
-        if ($charges['one_to_one'] > 0) $values['one_to_one'] = $charges['one_to_one'];
-
-        return $values;
+        return BillRefresh::values($student, (int) $month->year, (int) $month->month);
     }
 
     private function sumAmounts(Account $account): float
     {
-        return array_sum(array_map(fn ($c) => (float) $account->{$c}, self::AMOUNT_COLUMNS));
+        return BillRefresh::total($account);
     }
 }

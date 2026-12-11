@@ -13,6 +13,9 @@ class School extends Model
 	protected $fillable = [
         'name',
         'transport_fee',
+        'address',
+        'am_pickup_time',
+        'pm_pickup_time',
     ];
 
     protected $casts = [

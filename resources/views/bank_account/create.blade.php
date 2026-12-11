@@ -1,16 +1,20 @@
 @extends('layouts.app')
 
+@section('title', __('Add/Edit Bank Account'))
+
 @section('body')
+<x-page-header :title="__('Add/Edit Bank Account')" />
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<h4 class="font-weight-bolder mb-0">Add/Edit Bank Account</h4>
-<div class="row margin_top">
-    <div class="card">
+<div>
+  <div class="card">
+    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Add/Edit Bank Account') }}</h6></div>
       <div class="card-body p-3">
         <div class="row">
 
             <form enctype="multipart/form-data" @if (isset($bankAccount)) method="post" action="{{ route('bank_account.update', $bankAccount) }}" @else method="post" action="{{ route('bank_account.store') }}" @endif>
               @csrf
               <div class="form-group row">
+                @include('branch._field', ['record' => $bankAccount ?? null, 'class' => 'col-sm-6 margin_top'])
                 <div class="col-sm-6 margin_top">
                     <label for="bank_id">Bank</label>
                     <select name="bank_id" class="form-control" required>
@@ -35,8 +39,8 @@
               </div>
               <div class="form-group row">
                 <div class="col-sm-12 margin_top">
-                  <button type="submit" class="btn btn-success mr-2 float-right">Submit</button>
-                  <a class="btn btn-light float-right margin-right" onclick="window.location.href='{{ route('bank_account.index') }}'">Back</a>
+                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
+                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ route('bank_account.index') }}">{{ __('Back') }}</a>
                 </div>
               </div>
             </form>

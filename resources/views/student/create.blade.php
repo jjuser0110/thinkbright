@@ -4,17 +4,20 @@
 
 @section('body')
 @php $s = $student ?? null; @endphp
-<form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}">
+<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name : null" />
+<form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
   <div class="row g-4">
     <div class="col-xl-7">
-      <div class="card mb-4">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Student details') }}</h6></div>
+      <div class="card mb-4" id="details">
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Student details') }}</h6></div>
         <div class="card-body">
           <div class="row g-3">
+            @include('branch._field', ['record' => $s, 'class' => 'col-md-12', 'hint' => __('To move this student to another branch, use Branches > Transfer.')])
             <div class="col-md-6">
-              <label class="form-label" for="name">{{ __('Student Name') }} *</label>
-              <input type="text" class="form-control" id="name" name="name" value="{{ old('name', $s->name ?? '') }}" required autocomplete="off">
+              <label class="form-label tb-required" for="name">{{ __('Student Name') }}</label>
+              <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name" value="{{ old('name', $s->name ?? '') }}" required autocomplete="off">
+              @error('name')<div class="text-danger text-xs mt-1">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6">
               <label class="form-label" for="c_name">{{ __('Chinese Name') }}</label>
@@ -60,11 +63,11 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-header pb-0"><h6 class="mb-0">{{ __('Parents') }}</h6></div>
+      <div class="card" id="parents">
+        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Parents') }}</h6></div>
         <div class="card-body">
           @foreach (['' => __('Parent 1'), '_2' => __('Parent 2')] as $sfx => $title)
-            <p class="text-sm font-weight-bold mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
+            <p class="tb-overline mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
             <div class="row g-3">
               <div class="col-md-5">
                 <label class="form-label" for="parent_name{{ $sfx }}">{{ __('Name') }}</label>
@@ -85,10 +88,10 @@
     </div>
 
     <div class="col-xl-5">
-      <div class="card">
+      <div class="card" id="services">
         <div class="card-header pb-0">
-          <h6 class="mb-0">{{ __('Daycare services') }}</h6>
-          <p class="text-sm text-secondary mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
+          <h6 class="tb-card-title">{{ __('Daycare services') }}</h6>
+          <p class="tb-help mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
         </div>
         <div class="card-body">
           @php
@@ -101,21 +104,33 @@
           @foreach ($services as $key => [$label, $hint])
             <div class="border rounded-3 p-3 mb-3">
               <div class="form-check form-switch ps-0 d-flex align-items-center">
-                <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" @checked(old($key, $s->{$key} ?? false))>
-                <label class="form-check-label mb-0 font-weight-bold" for="{{ $key }}">{{ $label }}</label>
+                <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" data-service="{{ $key }}" @checked(old($key, $s->{$key} ?? false))>
+                <label class="form-check-label mb-0 font-weight-bold d-flex align-items-center" for="{{ $key }}"><x-service-icon :service="$key" class="icon-sm me-2" />{{ $label }}</label>
               </div>
               <div class="mt-2">
                 <label class="form-label text-xs mb-1" for="{{ $key }}_fee">{{ __('Custom amount (RM / month)') }}</label>
-                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" @if ($key === 'transport') data-transport-input @endif>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" data-service-fee="{{ $key }}" data-default="{{ ['daycare' => $defaultDaycareFee, 'bath_lunch' => $defaultBathLunchFee, 'transport' => 0][$key] }}" @if ($key === 'transport') data-transport-input @endif>
               </div>
+              @if ($key === 'bath_lunch')
+                {{-- Usual lunch days; all ticked = every weekday. A change for one date is made on the Lunch page. --}}
+                @php $lunchDays = array_map('intval', old('lunch_days', $s?->lunch_days ?: [1, 2, 3, 4, 5])); @endphp
+                <div class="mt-2">
+                  <span class="form-label text-xs mb-1 d-block">{{ __('Usual lunch days') }}</span>
+                  @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri'] as $num => $short)
+                    <label class="me-2 text-sm"><input type="checkbox" name="lunch_days[]" value="{{ $num }}" @checked(in_array($num, $lunchDays, true))> {{ __($short) }}</label>
+                  @endforeach
+                </div>
+              @endif
             </div>
           @endforeach
+          <div class="border-top pt-3 text-sm" data-summary>
+            <p class="tb-overline mb-2">{{ __('Monthly fee') }}</p>
+            <div class="d-flex justify-content-between"><span>{{ __('Daycare services') }}</span><span>RM <span data-sum-services>0.00</span></span></div>
+            <div class="d-flex justify-content-between"><span>{{ __('1-to-1 classes') }}</span><span>RM <span data-sum-classes>0.00</span></span></div>
+            <div class="d-flex justify-content-between border-top mt-2 pt-2"><strong>{{ __('Total') }}</strong><strong>RM <span data-sum-total>0.00</span></strong></div>
+            <p class="tb-help mb-0">{{ __('Updates as you fill in the form. Before cancelled lessons and days off.') }}</p>
+          </div>
           @if ($s)
-            @php $c = $s->monthlyCharges(); @endphp
-            <div class="d-flex justify-content-between text-sm border-top pt-3">
-              <span>{{ __('Current monthly total') }}</span>
-              <strong>RM {{ number_format($c['total'], 2) }}</strong>
-            </div>
             @if ($s->transportFeeMissing())
               <p class="text-xs text-warning mb-0 mt-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Transport is ticked but this school has no transport fee set.') }}</p>
             @endif
@@ -125,9 +140,15 @@
     </div>
   </div>
 
-  <div class="d-flex gap-2 mt-4">
-    <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-    <a href="{{ route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+  @include('student._one_to_one')
+
+  <div class="mt-4">@include('layouts.partials.class_clash')</div>
+  <div class="card position-sticky mt-4" style="bottom:.5rem;z-index:20">
+    <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
+      <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
+      <a href="{{ $s ? route('student.show', $s) : route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+      <span class="ms-auto text-sm">{{ __('Monthly fee') }}: <strong>RM <span data-sum-total>0.00</span></strong></span>
+    </div>
   </div>
 </form>
 
@@ -143,6 +164,31 @@
     }
     school.addEventListener('change', update);
     update();
+  })();
+  // Live monthly fee: ticked services (custom amount or default) + 1-to-1 classes kept + new class rows.
+  (function () {
+    function money(v) { return (Math.round(v * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function sum() {
+      var services = 0, classes = 0;
+      document.querySelectorAll('[data-service]').forEach(function (box) {
+        if (!box.checked) return;
+        var input = document.querySelector('[data-service-fee="' + box.dataset.service + '"]'), v = parseFloat(input.value);
+        if (isNaN(v)) {
+          v = parseFloat(input.dataset.default) || 0;
+          if (box.dataset.service === 'transport') { var o = document.getElementById('school_id').selectedOptions[0]; v = o ? (parseFloat(o.dataset.transport) || 0) : 0; }
+        }
+        services += v;
+      });
+      document.querySelectorAll('[data-existing-fee]').forEach(function (c) { classes += parseFloat(c.dataset.existingFee) || 0; });
+      document.querySelectorAll('[data-class-row]').forEach(function (r) { classes += parseFloat(r.dataset.total) || 0; });
+      document.querySelectorAll('[data-sum-services]').forEach(function (e) { e.textContent = money(services); });
+      document.querySelectorAll('[data-sum-classes]').forEach(function (e) { e.textContent = money(classes); });
+      document.querySelectorAll('[data-sum-total]').forEach(function (e) { e.textContent = money(services + classes); });
+    }
+    document.getElementById('student-form').addEventListener('input', sum);
+    document.getElementById('student-form').addEventListener('change', sum);
+    document.addEventListener('tb-fees', sum);
+    sum();
   })();
 </script>
 @endpush

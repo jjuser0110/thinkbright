@@ -1,10 +1,12 @@
 @extends('layouts.app')
 
+@section('title', isset($bank) ? __('Edit Bank') : __('Add Bank'))
+
 @section('body')
 <script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<h4 class="font-weight-bolder mb-0">Add/Edit Bank</h4>
-<div class="row margin_top">
-    <div class="card">
+<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" />
+<div>
+  <div class="card">
       <div class="card-body p-3">
         <div class="row">
 
@@ -12,14 +14,14 @@
               @csrf
               <div class="form-group row">
                 <div class="col-sm-6 margin_top">
-                <label for="name">Bank Name</label>
-                <input type="text" class="form-control" id="name" name="name" placeholder="Bank Name...." @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
+                <label class="form-label tb-required" for="name">{{ __('Bank Name') }}</label>
+                <input type="text" class="form-control" id="name" name="name" placeholder="{{ __('Bank Name') }}" @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
                 </div>
               </div>
               <div class="form-group row">
                 <div class="col-sm-12 margin_top">
-                  <button type="submit" class="btn btn-success mr-2 float-right">Submit</button>
-                  <a class="btn btn-light float-right margin-right" onclick="window.location.href='{{ route('bank.index') }}'">Back</a>
+                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
+                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ route('bank.index') }}">{{ __('Back') }}</a>
                 </div>
               </div>
             </form>

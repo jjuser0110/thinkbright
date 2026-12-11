@@ -3,18 +3,19 @@
 @section('title', __('My Leave'))
 
 @section('body')
+<x-page-header :title="__('My Leave')" />
 <div class="row g-4">
   <div class="col-lg-5">
     @include('my_leave._balances')
 
     <div class="card mt-4">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('Apply for leave') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Apply for leave') }}</h6></div>
       <div class="card-body">
-        <form method="POST" action="{{ route('my_leave.store') }}">
+        <form method="POST" action="{{ route('my_leave.store') }}" enctype="multipart/form-data">
           @csrf
           <div class="row g-3">
             <div class="col-12">
-              <label class="form-label" for="type">{{ __('Leave type') }} *</label>
+              <label class="form-label tb-required" for="type">{{ __('Leave type') }}</label>
               <select class="form-select" id="type" name="type" required>
                 @foreach (\App\Models\LeaveApplication::TYPES as $key => $label)
                   <option value="{{ $key }}" @selected(old('type') === $key)>{{ __($label) }}</option>
@@ -22,11 +23,11 @@
               </select>
             </div>
             <div class="col-6">
-              <label class="form-label" for="start_date">{{ __('From') }} *</label>
+              <label class="form-label tb-required" for="start_date">{{ __('From') }}</label>
               <input type="date" class="form-control" id="start_date" name="start_date" value="{{ old('start_date') }}" required>
             </div>
             <div class="col-6">
-              <label class="form-label" for="end_date">{{ __('To') }} *</label>
+              <label class="form-label tb-required" for="end_date">{{ __('To') }}</label>
               <input type="date" class="form-control" id="end_date" name="end_date" value="{{ old('end_date') }}" required>
             </div>
             <div class="col-12">
@@ -40,6 +41,12 @@
               <label class="form-label" for="reason">{{ __('Reason') }}</label>
               <textarea class="form-control" id="reason" name="reason" rows="3">{{ old('reason') }}</textarea>
             </div>
+            <div class="col-12">
+              <label class="form-label" for="mc">{{ __('MC (for sick leave)') }}</label>
+              <input type="file" class="form-control" id="mc" name="mc" accept="image/*,.pdf">
+              <div class="form-text">{{ __('Photo or PDF, up to 5 MB. You can also add it later.') }}</div>
+              @error('mc')<div class="text-danger text-xs">{{ $message }}</div>@enderror
+            </div>
           </div>
           <button type="submit" class="btn bg-gradient-primary mt-3 mb-0">{{ __('Submit application') }}</button>
         </form>
@@ -49,10 +56,10 @@
 
   <div class="col-lg-7">
     <div class="card h-100">
-      <div class="card-header pb-0"><h6 class="mb-0">{{ __('My applications') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('My applications') }}</h6></div>
       <div class="card-body">
         <div class="table-responsive">
-          <table class="table align-middle mb-0">
+          <table id="my-leave-table" class="table table-striped align-middle tb-list mb-0">
             <thead>
               <tr>
                 <th>{{ __('Type') }}</th>
@@ -63,7 +70,7 @@
               </tr>
             </thead>
             <tbody>
-              @forelse ($applications as $a)
+              @foreach ($applications as $a)
                 <tr>
                   <td class="text-sm">{{ $a->typeLabel() }}</td>
                   <td class="text-sm">{{ $a->dateRange() }}@if ($a->reason)<br><span class="text-xs text-secondary">{{ \Illuminate\Support\Str::limit($a->reason, 60) }}</span>@endif</td>
@@ -73,6 +80,18 @@
                     @if ($a->admin_remarks)<br><span class="text-xs text-secondary">{{ $a->admin_remarks }}</span>@endif
                   </td>
                   <td class="text-end">
+                    @if ($a->mc_path)
+                      <a href="{{ route('my_leave.mc', $a) }}" target="_blank" class="text-xs d-block mb-1"><i class="fa-solid fa-file-medical me-1"></i>{{ __('View MC') }}</a>
+                    @endif
+                    @if ($a->type === 'sick' && in_array($a->status, ['pending', 'approved'], true))
+                      <form method="POST" action="{{ route('my_leave.upload_mc', $a) }}" enctype="multipart/form-data" class="mb-1">
+                        @csrf
+                        <label class="btn btn-link text-xs p-0 m-0">
+                          <i class="fa-solid fa-upload me-1"></i>{{ $a->mc_path ? __('Change MC') : __('Upload MC') }}
+                          <input type="file" name="mc" accept="image/*,.pdf" class="d-none" onchange="this.form.submit()">
+                        </label>
+                      </form>
+                    @endif
                     @if ($a->status === 'pending')
                       <form method="POST" action="{{ route('my_leave.cancel', $a) }}" data-confirm="{{ __('Cancel this application?') }}">
                         @csrf
@@ -81,9 +100,7 @@
                     @endif
                   </td>
                 </tr>
-              @empty
-                <tr><td colspan="5" class="text-sm text-secondary">{{ __('No leave applications yet.') }}</td></tr>
-              @endforelse
+          @endforeach
             </tbody>
           </table>
         </div>
@@ -110,4 +127,5 @@
   })();
 </script>
 @endpush
+@include('layouts.partials.datatables', ['table' => '#my-leave-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('No leave applications yet.')]]])
 @endsection

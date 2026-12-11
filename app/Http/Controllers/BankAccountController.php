@@ -16,7 +16,7 @@ class BankAccountController extends Controller
      */
     public function index()
     {
-        $bankAccounts = BankAccount::all();
+        $bankAccounts = BankAccount::with(['branch', 'bank'])->get();
         return view('bank_account.index', compact('bankAccounts'));
     }
 
@@ -54,7 +54,7 @@ class BankAccountController extends Controller
             ]);
         }
 
-        return redirect()->route('bank_account.index');
+        return redirect()->route('bank_account.index')->with('success', __('Bank account saved.'));
     }
 
     /**
@@ -91,7 +91,7 @@ class BankAccountController extends Controller
     {
         $bankAccount->update($request->all());
 
-        return redirect()->route('bank_account.index');
+        return redirect()->route('bank_account.index')->with('success', __('Bank account saved.'));
     }
 
     /**
@@ -104,6 +104,6 @@ class BankAccountController extends Controller
     {
         $bankAccount->delete();
 
-        return redirect()->route('bank_account.index');
+        return redirect()->route('bank_account.index')->with('success', __('Bank account deleted.'));
     }
 }

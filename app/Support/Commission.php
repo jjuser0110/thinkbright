@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\ClassAttendance;
+use App\Models\MakeupLesson;
+use App\Models\OneToOneClass;
+use App\Models\Setting;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * 1-to-1 commission for one teacher and one month, per completed lesson:
+ *   lesson price  = class monthly fee / Setting "1-to-1 lessons" (RM220 / 4 = RM55)
+ *   teaching      = lesson price x class commission % (normally 50%: RM27.50)
+ *   handling      = Setting "handling_commission_percent" (10%) of the teaching commission of every
+ *                   teacher whose handling teacher this is (RM2.75)
+ * A lesson is completed when its attendance is Attended (a 5th lesson in a month counts too).
+ * A cover teacher earns the lesson they covered; a make-up lesson earns its teacher when attended.
+ * Scheduled lessons in the month that were not completed are listed as "missed" (no commission).
+ */
+class Commission
+{
+    public static function handlingPercent(): float
+    {
+        return (float) Setting::get('handling_commission_percent', 10);
+    }
+
+    /** @return array{lessons: Collection, missed: Collection, handled: Collection, teaching: float, handling: float, total: float} */
+    public static function forTeacher(User $teacher, int $year, int $month): array
+    {
+        $lessons = self::completedLessons($year, $month)->where('teacher_id', $teacher->id)->values();
+        $missed = self::missedLessons($teacher, $year, $month);
+        $handled = self::handledLessons($teacher, $year, $month);
+        $teaching = round($lessons->sum('commission'), 2);
+        $handling = round($handled->sum('handling'), 2);
+
+        return ['lessons' => $lessons, 'missed' => $missed, 'handled' => $handled,
+            'teaching' => $teaching, 'handling' => $handling, 'total' => round($teaching + $handling, 2)];
+    }
+
+    /** Price of one lesson of the class. */
+    public static function lessonPrice(OneToOneClass $class): float
+    {
+        return round((float) $class->monthly_fee / Setting::oneToOneLessons(), 2);
+    }
+
+    /** Every completed lesson in the month: date, class, teacher_id, price, commission. */
+    public static function completedLessons(int $year, int $month): Collection
+    {
+        [$from, $to] = self::range($year, $month);
+        $lessons = collect();
+
+        $covers = MakeupLesson::allBranches()->where('plan', 'cover')->whereNotNull('teacher_id')
+            ->whereBetween('missed_date', [$from, $to])->get()
+            ->keyBy(fn ($m) => $m->one_to_one_class_id.':'.$m->missed_date->toDateString());
+
+        $marks = ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)
+            ->whereIn('status', ClassAttendance::ATTENDED)->whereBetween('date', [$from, $to])->get();
+        $classes = OneToOneClass::allBranches()->whereIn('id', $marks->pluck('attendable_id')->unique())->with('student')->get()->keyBy('id');
+        foreach ($marks as $mark) {
+            if (! $class = $classes->get($mark->attendable_id)) continue;
+            $date = Carbon::parse($mark->date)->toDateString();
+            $cover = $covers->get($class->id.':'.$date);
+            $lessons->push(self::line($class, $date, $cover?->teacher_id ?? $class->teacher_id, $cover ? 'cover' : 'lesson'));
+        }
+
+        $makeups = MakeupLesson::allBranches()->with('oneToOneClass.student')->where('plan', 'makeup')
+            ->whereIn('attendance', ClassAttendance::ATTENDED)->whereNotNull('teacher_id')
+            ->whereBetween('makeup_date', [$from, $to])->get();
+        foreach ($makeups as $m) {
+            if ($m->oneToOneClass) {
+                $lessons->push(self::line($m->oneToOneClass, $m->makeup_date->toDateString(), $m->teacher_id, 'makeup'));
+            }
+        }
+
+        return $lessons->sortBy('date')->values();
+    }
+
+    /** The teacher's scheduled lessons this month (up to today) that were not completed. */
+    public static function missedLessons(User $teacher, int $year, int $month): Collection
+    {
+        [$from, $to] = self::range($year, $month);
+        $to = min($to, now()->toDateString());
+        if ($from > $to) {
+            return collect();
+        }
+        $done = self::completedLessons($year, $month)->map(fn ($l) => $l['class']->id.':'.$l['date']);
+        $covered = MakeupLesson::allBranches()->whereIn('plan', ['cover', 'makeup'])->whereBetween('missed_date', [$from, $to])->get()
+            ->map(fn ($m) => $m->one_to_one_class_id.':'.$m->missed_date->toDateString());
+
+        return collect(MakeupLesson::lessonsDuring($teacher->id, $from, $to))
+            ->map(fn ($s) => self::line($s['class'], $s['date']->toDateString(), $teacher->id, 'missed'))
+            ->reject(fn ($l) => $done->contains($l['class']->id.':'.$l['date']) || $covered->contains($l['class']->id.':'.$l['date']))
+            ->values();
+    }
+
+    /**
+     * Teachers this teacher handles, with their completed lessons and the handling commission
+     * in the month (teachers with no lesson are listed too).
+     *
+     * @return Collection<int, array{teacher: User, lessons: int, per_lesson: array, total: float}>
+     */
+    public static function handlingSummary(User $teacher, int $year, int $month): Collection
+    {
+        $lessons = self::handledLessons($teacher, $year, $month)->groupBy('teacher_id');
+
+        return User::allBranches()->where('handling_teacher_id', $teacher->id)->orderBy('name')->get()
+            ->map(function (User $t) use ($lessons) {
+                $rows = $lessons->get($t->id, collect());
+
+                return ['teacher' => $t, 'lessons' => $rows->count(),
+                    'per_lesson' => $rows->pluck('handling')->unique()->sort()->values()->all(),
+                    'total' => round($rows->sum('handling'), 2)];
+            });
+    }
+
+    /** Lessons of teachers this teacher handles, with the handling commission of each. */
+    public static function handledLessons(User $teacher, int $year, int $month): Collection
+    {
+        $ids = User::allBranches()->where('handling_teacher_id', $teacher->id)->pluck('id');
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+        $pct = self::handlingPercent();
+
+        return self::completedLessons($year, $month)->whereIn('teacher_id', $ids->all())
+            ->map(fn ($l) => $l + ['handling' => round($l['commission'] * $pct / 100, 2)])->values();
+    }
+
+    private static function line(OneToOneClass $class, string $date, int $teacherId, string $kind): array
+    {
+        $price = self::lessonPrice($class);
+
+        return ['date' => $date, 'class' => $class, 'teacher_id' => $teacherId, 'kind' => $kind,
+            'price' => $price, 'commission' => round($price * (float) $class->commission_percent / 100, 2)];
+    }
+
+    private static function range(int $year, int $month): array
+    {
+        $start = Carbon::create($year, $month, 1);
+
+        return [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()];
+    }
+}

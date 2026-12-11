@@ -2,11 +2,15 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
+  @php
+    // Each branch can trade under its own name; the superadmin viewing all branches sees the default name.
+    $appName = auth()->check() ? (\App\Support\BranchContext::current()?->displayName() ?? \App\Models\Branch::DEFAULT_DISPLAY_NAME) : \App\Models\Branch::DEFAULT_DISPLAY_NAME;
+  @endphp
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" type="image/png" href="{{ asset('logo.jpg') }}">
-  <title>@hasSection('title')@yield('title') · @endif{{ __('Pusat Tuisyen Think Bright') }}</title>
+  <link rel="icon" type="image/png" href="{{ asset('tms-icon.png') }}">
+  <title>@hasSection('title')@yield('title') · @endif{{ __('Tuition Management System') }}</title>
   {{-- Apply the saved theme before paint so dark mode does not flash white. --}}
   <script>
     (function () {
@@ -34,6 +38,8 @@
     @include('layouts.partials.topbar')
 
     <div class="container-fluid py-4">
+      {{-- Tabs for pages that share one sidebar entry (see App\Support\Ui::tabGroups). --}}
+      <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />
       @include('layouts.flash-message')
       @yield('body')
     </div>
@@ -64,9 +70,37 @@
       var form = e.target;
       if (form.hasAttribute('data-confirm') && !confirm(form.getAttribute('data-confirm'))) { e.preventDefault(); }
     });
+    // Stop double saves: after a form is sent, its submit buttons wait until the next page loads.
+    // Runs after every other submit handler, and skips forms that were cancelled, GET searches and new-tab forms.
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      setTimeout(function () {
+        if (e.defaultPrevented || (form.getAttribute('method') || 'get').toLowerCase() === 'get' || form.target === '_blank' || form.hasAttribute('data-no-busy')) return;
+        form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach(function (btn) {
+          btn.disabled = true;
+          btn.classList.add('tb-busy');
+          // A form that downloads a file (PDF) does not leave the page: free the button again after a while.
+          setTimeout(function () { btn.disabled = false; btn.classList.remove('tb-busy'); }, 8000);
+        });
+      }, 0);
+    });
+    // Coming back with the browser's Back button shows the page from cache: make the buttons usable again.
+    window.addEventListener('pageshow', function () {
+      document.querySelectorAll('.tb-busy').forEach(function (btn) { btn.disabled = false; btn.classList.remove('tb-busy'); });
+    });
     if (navigator.platform.indexOf('Win') > -1 && document.querySelector('#sidenav-scrollbar')) {
       Scrollbar.init(document.querySelector('#sidenav-scrollbar'), { damping: '0.5' });
     }
+  </script>
+  <script>
+    // Money columns in list tables line up on the right, like School Setting.
+    document.querySelectorAll('table.tb-list').forEach(function (table) {
+      table.querySelectorAll('thead th').forEach(function (th, i) {
+        if (!/RM|Amount|Total|Pay|Deduction|Addition|Contribution|Salary/i.test(th.textContent) || /Month|Date|Name/i.test(th.textContent)) return;
+        th.classList.add('text-end');
+        table.querySelectorAll('tbody tr').forEach(function (tr) { if (tr.children[i]) tr.children[i].classList.add('text-end'); });
+      });
+    });
   </script>
   @yield('scripts')
   @stack('scripts')

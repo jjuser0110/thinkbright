@@ -9,7 +9,35 @@ use Illuminate\Support\Collection;
 
 class OneToOneClass extends Model
 {
+    use Concerns\BelongsToBranch;
+
+    protected static function booted(): void
+    {
+        // The student's unpaid bills (this month and later) follow their classes.
+        $refresh = function (OneToOneClass $class) {
+            if ($student = Student::allBranches()->find($class->student_id)) {
+                \App\Support\BillRefresh::student($student);
+            }
+        };
+        static::saved($refresh);
+        static::deleted($refresh);
+    }
     /** ISO weekday number => English name. */
+    /** Malaysian primary school (KSSR) subjects: short name used on bills => full name. */
+    public const SUBJECTS = [
+        'BM' => 'Bahasa Melayu',
+        'BI' => 'Bahasa Inggeris (English)',
+        'BC' => 'Bahasa Cina',
+        'BT' => 'Bahasa Tamil',
+        'Maths' => 'Matematik',
+        'Science' => 'Sains',
+        'Sejarah' => 'Sejarah',
+        'Moral' => 'Pendidikan Moral',
+        'P. Islam' => 'Pendidikan Islam',
+        'RBT' => 'Reka Bentuk dan Teknologi',
+        'B. Arab' => 'Bahasa Arab',
+    ];
+
     public const DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
     protected $fillable = [
@@ -27,12 +55,18 @@ class OneToOneClass extends Model
 
     public function student()
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
     }
 
     public function teacher()
     {
-        return $this->belongsTo(User::class, 'teacher_id');
+        return $this->belongsTo(User::class, 'teacher_id')->withoutGlobalScope(\App\Models\Scopes\BranchScope::class);
+    }
+
+    /** A class belongs to the student's branch (that is where it is billed). */
+    public function inheritedBranchId(): ?int
+    {
+        return $this->student_id ? Student::allBranches()->whereKey($this->student_id)->value('branch_id') : null;
     }
 
     /** Active and running on the given date (today by default). */
@@ -84,7 +118,7 @@ class OneToOneClass extends Model
         for ($i = 0; $i < $days; $i++) {
             $date = $start->copy()->addDays($i);
             foreach ($classes as $class) {
-                if ($class->day !== $date->dayOfWeekIso) continue;
+                if (! in_array($date->dayOfWeekIso, \App\Support\ClassClash::daysOf($class), true)) continue;
                 if ($class->start_date && $class->start_date->gt($date)) continue;
                 if ($class->end_date && $class->end_date->lt($date)) continue;
                 // Skip today's sessions that have already finished.
@@ -92,6 +126,13 @@ class OneToOneClass extends Model
                 $sessions->push(['date' => $date, 'class' => $class]);
             }
         }
+
+        // Lessons where the student is already marked On leave (e.g. a parent applied leave).
+        $leave = $sessions->isEmpty() ? collect() : ClassAttendance::allBranches()->where('attendable_type', self::class)
+            ->whereIn('attendable_id', $sessions->map(fn ($s) => $s['class']->id)->unique())->where('status', 'leave')
+            ->whereBetween('date', [$start->toDateString(), $start->copy()->addDays($days)->toDateString()])->get()
+            ->keyBy(fn ($a) => $a->attendable_id.':'.$a->date->toDateString());
+        $sessions = $sessions->map(fn ($s) => $s + ['leave' => $leave->get($s['class']->id.':'.$s['date']->toDateString())]);
 
         return $sessions->sortBy(fn ($s) => $s['date']->format('Y-m-d').' '.$s['class']->start_time)->values();
     }

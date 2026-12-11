@@ -12,6 +12,9 @@
             <div class="progress-bar {{ $type === 'sick' ? 'bg-gradient-info' : 'bg-gradient-primary' }}" style="width: {{ $pct }}%"></div>
           </div>
           <p class="text-xs text-secondary mb-0 mt-1">{{ __(':used day(s) used this year', ['used' => $fmt($b['used'])]) }}</p>
+          @if ($b['parts'] ?? null)
+            <p class="text-xs text-secondary mb-0">{{ __('Statutory :s + company :c + carried :k', ['s' => $fmt($b['parts']['statutory']), 'c' => $fmt($b['parts']['company']), 'k' => $fmt($b['parts']['carried'])]) }}</p>
+          @endif
         </div>
       </div>
     </div>

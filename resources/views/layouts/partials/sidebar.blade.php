@@ -43,7 +43,7 @@
     ['heading' => 'Daily', 'admin' => true],
     ['label' => 'Attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*', 'attendance.*'], 'admin' => true],
     ['label' => 'Lunch', 'icon' => $icon('lunch'), 'route' => 'lunch.index', 'pattern' => ['lunch.*'], 'admin' => true],
-    ['label' => 'Transport', 'icon' => $icon('transport'), 'route' => 'transport.daily', 'pattern' => ['transport.*'], 'admin' => true],
+    ['label' => 'Transport', 'icon' => $icon('transport'), 'route' => 'transport.driver', 'pattern' => ['transport.*'], 'admin' => true],
     ['label' => 'Make-up classes', 'icon' => $icon('makeup'), 'route' => 'makeup.index', 'pattern' => ['makeup.*'], 'admin' => true, 'badge' => $waitingMakeup],
 
     ['heading' => 'Students & Classes', 'admin' => true],

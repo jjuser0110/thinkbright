@@ -26,6 +26,54 @@ class TransportController extends Controller
             'rows' => TransportList::forDate($date),
             'drivers' => Driver::where('is_active', true)->orderBy('name')->get(),
             'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            // Mon-Fri of the shown date's week, with how many students are picked up each day.
+            'weekDays' => collect(range(0, 4))->map(function ($i) use ($date) {
+                $d = $date->copy()->startOfWeek()->addDays($i);
+
+                return ['date' => $d, 'count' => TransportList::active($d)->count()];
+            }),
+        ]);
+    }
+
+    /**
+     * One driver's (or teacher's) pickups for Mon-Fri of a week, or one day of it (?day=),
+     * with the usual plan, this-week-only plans and date changes applied. For a screenshot to the driver.
+     */
+    public function byDriver(Request $request)
+    {
+        $monday = \App\Support\WeekTimetable::monday($request->query('week'));
+        $days = collect(range(0, 4))->mapWithKeys(function ($i) use ($monday) {
+            $date = $monday->copy()->addDays($i);
+
+            // All rows (cancelled and on-leave too, so a change can be undone here); counts use only real pickups.
+            return [$date->toDateString() => ['date' => $date, 'rows' => TransportList::forDate($date)]];
+        });
+
+        // Everyone who drives this week (drivers first, then teachers), with their count per day.
+        $people = $days->flatMap(fn ($d) => $d['rows'])->reject(fn ($r) => $r['person_key'] === 'none')
+            ->unique('person_key')->mapWithKeys(fn ($r) => [$r['person_key'] => ['name' => $r['person'], 'is_teacher' => $r['is_teacher']]]);
+        foreach (Driver::where('is_active', true)->orderBy('name')->get() as $d) {
+            $people->put('d'.$d->id, $people->get('d'.$d->id) ?? ['name' => $d->name, 'is_teacher' => false]);
+        }
+        $people = $people->sortBy(fn ($p) => ($p['is_teacher'] ? '1' : '0').$p['name']);
+
+        $person = $request->query('person');
+        $person = $person && $people->has($person) ? $person : $people->keys()->first();
+        $only = $request->query('day');
+
+        return view('transport.driver', [
+            'weekStart' => $monday,
+            'people' => $people,
+            'person' => $person,
+            'days' => $days->map(function ($d) use ($person) {
+                $mine = $d['rows']->where('person_key', $person)->values();
+
+                return $d + ['mine' => $mine, 'count' => $mine->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()];
+            }),
+            'only' => $only && $days->has($only) ? $only : null,
+            // For the "Change" form (same as the daily list).
+            'drivers' => Driver::where('is_active', true)->orderBy('name')->get(),
+            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -69,7 +117,8 @@ class TransportController extends Controller
             ? __('Back to the usual pickup on :date.', ['date' => Carbon::parse($date)->format('d/m/Y')])
             : __('Pickup changed for :date only.', ['date' => Carbon::parse($date)->format('d/m/Y')]);
 
-        return redirect()->route('transport.daily', ['date' => $date])->with('success', $message);
+        // Back to the page the change was made on (the daily list or Driver schedule).
+        return back(302, [], route('transport.driver', ['week' => $date]))->with('success', $message);
     }
 
     public function index()
@@ -140,6 +189,18 @@ class TransportController extends Controller
         $driver->update($this->driverData($request));
 
         return redirect()->route('transport.index')->with('success', __('Driver saved.'));
+    }
+
+    /** Delete a driver who has no pickups; otherwise they are kept (untick Active instead). */
+    public function destroyDriver(Driver $driver)
+    {
+        $used = $driver->assignments()->exists() || \App\Models\TransportAdjustment::where('driver_id', $driver->id)->exists();
+        if ($used) {
+            return redirect()->route('transport.index')->with('error', __(':name still has pickups. Move them to another driver first, or untick Active.', ['name' => $driver->name]));
+        }
+        $driver->delete();
+
+        return redirect()->route('transport.index')->with('success', __('Driver deleted.'));
     }
 
     private function driverData(Request $request): array

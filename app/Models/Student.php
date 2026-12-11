@@ -32,6 +32,7 @@ class Student extends Model
         'daycare_fee',
         'bath_lunch',
         'bath_lunch_fee',
+        'lunch_days',
         'transport',
         'transport_fee',
     ];
@@ -42,6 +43,7 @@ class Student extends Model
         'transport' => 'boolean',
         'daycare_fee' => 'decimal:2',
         'bath_lunch_fee' => 'decimal:2',
+        'lunch_days' => 'array',
         'transport_fee' => 'decimal:2',
     ];
 
@@ -60,6 +62,13 @@ class Student extends Model
     {
         return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')
             ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->withTimestamps();
+    }
+
+    /** True when this student usually eats lunch on that weekday (Bath & Lunch, and the day is one of their lunch days). */
+    public function eatsLunchOn(\Carbon\CarbonInterface $date): bool
+    {
+        return (bool) $this->bath_lunch && $date->isWeekday()
+            && ($this->lunch_days === null || $this->lunch_days === [] || in_array($date->dayOfWeekIso, array_map('intval', $this->lunch_days), true));
     }
 
     public function scopeActive($query)

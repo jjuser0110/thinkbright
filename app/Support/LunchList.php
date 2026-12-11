@@ -24,10 +24,11 @@ class LunchList
     public static function suggested(Carbon $date): array
     {
         $d = $date->toDateString();
-        $onLeave = StudentLeave::whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
+        $onLeave = StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
         // Lunch is ordered before the day starts: someone absent on the day still counts; only leave known ahead does not.
         $away = DaycareAttendance::whereDate('date', $d)->where('status', 'leave')->pluck('student_id');
-        $students = Student::active()->where('bath_lunch', true)->orderBy('name')->get(['id', 'name'])
+        $students = Student::active()->where('bath_lunch', true)->orderBy('name')->get(['id', 'name', 'bath_lunch', 'lunch_days'])
+            ->filter(fn ($s) => $s->eatsLunchOn($date))   // their usual lunch days only
             ->reject(fn ($s) => $onLeave->contains($s->id) || $away->contains($s->id))->values();
         $teacherLeave = LeaveApplication::where('status', 'approved')->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('user_id');
         $teachers = User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
@@ -39,6 +40,26 @@ class LunchList
     public static function forDate(Carbon $date): ?LunchDay
     {
         return LunchDay::whereDate('date', $date->toDateString())->first();
+    }
+
+    /**
+     * Who eats on a day, for the week view and the cook: the saved list when there is one
+     * (a change on that date only), else the usual list (suggested).
+     *
+     * @return array{students: Collection, teachers: Collection, extra: int, count: int, saved: bool, auto: bool}
+     */
+    public static function people(Carbon $date): array
+    {
+        if ($day = self::forDate($date)) {
+            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get(['id', 'name', 'c_name', 'bath_lunch']);
+            $teachers = User::allBranches()->whereIn('id', $day->teacher_ids ?? [])->orderBy('name')->get(['id', 'name']);
+
+            return ['students' => $students, 'teachers' => $teachers, 'extra' => (int) $day->extra_sets, 'count' => $day->sets(), 'saved' => true, 'auto' => (bool) $day->is_auto];
+        }
+        $s = self::suggested($date);
+
+        return ['students' => $s['students'], 'teachers' => $s['teachers'], 'extra' => 0,
+            'count' => $s['students']->count() + $s['teachers']->count(), 'saved' => false, 'auto' => false];
     }
 
     /** Head count for the dashboard: the saved day, or the suggestion. */

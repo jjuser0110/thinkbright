@@ -240,7 +240,13 @@ class StudentController extends Controller
             'daycare_fee' => ['nullable', 'numeric', 'min:0'],
             'bath_lunch_fee' => ['nullable', 'numeric', 'min:0'],
             'transport_fee' => ['nullable', 'numeric', 'min:0'],
+            'lunch_days' => ['nullable', 'array'],
+            'lunch_days.*' => ['integer', 'between:1,5'],
         ]);
+
+        // Lunch days: all five (or none ticked) = every weekday, saved as empty.
+        $lunchDays = collect($data['lunch_days'] ?? [])->map(fn ($d) => (int) $d)->unique()->sort()->values()->all();
+        $data['lunch_days'] = count($lunchDays) === 0 || count($lunchDays) === 5 ? null : $lunchDays;
 
         // Unticked checkboxes are not submitted at all.
         foreach (['daycare', 'bath_lunch', 'transport'] as $service) {

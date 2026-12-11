@@ -31,7 +31,7 @@ class WeekTimetable
             ->whereIn('one_to_one_class_id', $classes->pluck('id'))->get();
         $covers = $makeups->where('plan', 'cover')->keyBy(fn ($m) => $m->one_to_one_class_id.':'.$m->missed_date->toDateString());
         $moved = $makeups->where('plan', 'makeup')->map(fn ($m) => $m->one_to_one_class_id.':'.$m->missed_date->toDateString());
-        $leaves = StudentLeave::allBranches()->whereIn('student_id', $classes->pluck('student_id')->unique())
+        $leaves = StudentLeave::allBranches()->forOneToOne()->whereIn('student_id', $classes->pluck('student_id')->unique())
             ->whereDate('start_date', '<=', $sunday)->whereDate('end_date', '>=', $monday)->get();
 
         $rows = collect();

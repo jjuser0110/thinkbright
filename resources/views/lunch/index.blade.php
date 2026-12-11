@@ -3,24 +3,49 @@
 @section('title', __('Lunch'))
 
 @section('body')
-<x-page-header :title="__('Lunch')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')" />
-<form method="GET" action="{{ route('lunch.index') }}" class="card mb-4">
-  <div class="card-body py-3 d-flex gap-2 align-items-end">
-    <div>
-      <label class="form-label" for="date-pick">{{ __('Date') }}</label>
-      <input type="date" class="form-control" id="date-pick" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()">
-    </div>
-    <div class="ms-auto text-end">
-      @if ($day)
-        <h5 class="mb-0">@if ($day->is_auto)<span class="badge bg-gradient-info me-1" title="{{ __('Filled in automatically with the usual people and food. Change and save if anything was different.') }}">{{ __('Auto') }}</span>@endif{{ $day->boughtSets() }} {{ __('sets') }} · RM {{ number_format($day->total, 2) }}</h5>
-        @if ($day->items)<div class="text-xs text-secondary">{{ $day->linesText() }}</div>@endif
-        <span class="text-xs text-secondary">{{ __('Saved') }}: {{ count($day->student_ids) }} {{ __('students') }}, {{ count($day->teacher_ids) }} {{ __('teachers') }}@if ($day->extra_sets), {{ $day->extra_sets }} {{ __('extra') }}@endif</span>
-      @else
-        <x-status tone="warning" :label="__('Not saved yet: suggested list below')" />
-      @endif
-    </div>
-  </div>
+<x-page-header :title="__('Lunch')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')">
+{{-- Same date row as Daycare Attendance. Arrows move one week; Today stays in place (greyed out) when already on today. --}}
+<form method="GET" action="{{ route('lunch.index') }}" class="tb-date-nav">
+  <a href="{{ route('lunch.index', ['date' => $date->copy()->subWeek()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Previous week') }}" aria-label="{{ __('Previous week') }}"><i class="fa-solid fa-chevron-left"></i></a>
+  <input type="date" name="date" class="form-control form-control-sm" value="{{ $date->toDateString() }}" onchange="this.form.submit()" aria-label="{{ __('Date') }}">
+  <a href="{{ route('lunch.index', ['date' => $date->copy()->addWeek()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Next week') }}" aria-label="{{ __('Next week') }}"><i class="fa-solid fa-chevron-right"></i></a>
+  @if ($date->isToday())
+    <span class="btn btn-sm btn-outline-secondary disabled" aria-hidden="true">{{ __('Today') }}</span>
+  @else
+    <a href="{{ route('lunch.index') }}" class="btn btn-sm btn-outline-secondary">{{ __('Today') }}</a>
+  @endif
 </form>
+<a href="{{ route('lunch.week', ['week' => $date->copy()->startOfWeek()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center" style="height:2.125rem"><i class="fa-solid fa-list me-1"></i>{{ __('Whole week list') }}</a>
+</x-page-header>
+{{-- Mon-Fri of this week: tap a day to open its list. "+n / -n" = changed from the usual list on that date. --}}
+<div class="row g-2 mb-4">
+  @foreach ($weekDays as $w)
+    @php $sel = $w['date']->isSameDay($date); @endphp
+    <div class="col">
+      <a href="{{ route('lunch.index', ['date' => $w['date']->toDateString()]) }}" class="card h-100 text-decoration-none {{ $sel ? 'border border-2 border-primary' : '' }}">
+        <div class="card-body p-2 p-md-3">
+          <div class="d-flex justify-content-between align-items-start gap-1">
+            <span class="text-sm {{ $sel ? 'text-primary font-weight-bold' : 'text-secondary' }}">{{ __($w['date']->format('D')) }} {{ $w['date']->format('d/m') }}</span>
+            @if ($w['added'] || $w['cancelled'])<span class="badge bg-gradient-warning">@if ($w['added'])+{{ $w['added'] }}@endif @if ($w['cancelled'])-{{ $w['cancelled'] }}@endif</span>@endif
+          </div>
+          <div class="h4 mb-0 text-dark">{{ $w['count'] }} <span class="text-sm text-secondary font-weight-normal">{{ __('sets') }}</span></div>
+          <div class="text-xs text-secondary">{{ $w['students'] }} {{ __('students') }}</div>
+        </div>
+      </a>
+    </div>
+  @endforeach
+</div>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h6 class="mb-0">{{ __($date->format('l')) }}, {{ $date->format('d M Y') }}</h6>
+  <div class="text-end">
+    @if ($day)
+      <span class="text-sm">@if ($day->is_auto)<span class="badge bg-gradient-info me-1" title="{{ __('Filled in automatically with the usual people and food. Change and save if anything was different.') }}">{{ __('Auto') }}</span>@endif{{ $day->boughtSets() }} {{ __('sets') }} · RM {{ number_format($day->total, 2) }}</span>
+      @if ($day->items)<div class="text-xs text-secondary">{{ $day->linesText() }}</div>@endif
+    @else
+      <x-status tone="warning" :label="__('Not saved yet: suggested list below')" />
+    @endif
+  </div>
+</div>
 
 <form method="POST" action="{{ route('lunch.store') }}">
   @csrf

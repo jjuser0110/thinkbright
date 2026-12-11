@@ -32,7 +32,7 @@ class DaycareMenuTest extends TestCase
         $ali = Student::create(['name' => 'Ali', 'is_active' => 1, 'daycare' => 1, 'bath_lunch' => 1]);
         $abu = Student::create(['name' => 'Abu', 'is_active' => 1]);
 
-        $this->get(route('dashboard'))->assertSeeInOrder([route('daycare_attendance.index'), route('lunch.index'), route('transport.daily'), route('timetable.index')])
+        $this->get(route('dashboard'))->assertSeeInOrder([route('daycare_attendance.index'), route('lunch.index'), route('transport.driver'), route('timetable.index')])
             ->assertDontSee('Enrolments');
         $this->get(route('enrolment.index'))->assertRedirect(route('student.index'));
         $this->get(route('student.index'))->assertOk()->assertSee('Daycare students')->assertSee('Monthly total')->assertSee('Ali')->assertSee('Abu');

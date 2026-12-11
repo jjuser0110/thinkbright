@@ -30,12 +30,16 @@ class FeeSettingController extends Controller
             'days_per_month' => ['required', 'integer', 'min:1', 'max:31'],
             'one_to_one_lessons' => ['required', 'integer', 'min:1', 'max:10'],
             'one_to_one_fee' => ['nullable', 'numeric', 'min:0'],
+            'handling_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
         if (($data['lunch_meal_price'] ?? null) === null) {
             unset($data['lunch_meal_price']);
         }
         if (($data['one_to_one_fee'] ?? null) === null) {
             unset($data['one_to_one_fee']);
+        }
+        if (($data['handling_commission_percent'] ?? null) === null) {
+            unset($data['handling_commission_percent']);
         }
         $data['bill_by_attendance'] = $request->boolean('bill_by_attendance') ? 1 : 0;
 

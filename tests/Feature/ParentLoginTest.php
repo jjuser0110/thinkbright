@@ -133,6 +133,15 @@ class ParentLoginTest extends TestCase
         $this->actingAs($this->admin)->get(route('student.timetable', $this->ali))->assertOk()->assertSee('Maths (1-to-1)')->assertSee('Lunch');
     }
 
+    public function test_parent_can_view_next_week_timetable(): void
+    {
+        $parent = $this->parentLogin();
+        $nextMonday = now()->startOfWeek()->addWeek();
+
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id, 'week' => $nextMonday->copy()->addDays(2)->toDateString()]))
+            ->assertOk()->assertSee($nextMonday->format('d M'))->assertSee('Next week');
+    }
+
     public function test_parent_applies_leave_and_lessons_go_to_make_up_list(): void
     {
         $parent = $this->parentLogin();
@@ -160,6 +169,41 @@ class ParentLoginTest extends TestCase
         $this->actingAs($parent)->delete(route('parent.leave.destroy', $leave->id))->assertRedirect();
         $this->assertSame(0, ClassAttendance::count());
         $this->assertSame(0, DaycareAttendance::count());
+    }
+
+    public function test_parent_chooses_leave_for_daycare_or_one_to_one_only(): void
+    {
+        $parent = $this->parentLogin();
+        $day = now()->addDay();
+        while (! $day->isWeekday()) $day->addDay();
+        $class = OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => $day->dayOfWeekIso,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
+
+        // Ali has daycare and a 1-to-1 class, so the form asks what the leave is for.
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertOk()->assertSee('name="covers"', false);
+
+        // Daycare only: the 1-to-1 lesson is left alone, and the teacher is not told.
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Trip', 'covers' => 'daycare',
+        ])->assertRedirect();
+        $this->assertSame('daycare', StudentLeave::firstOrFail()->covers);
+        $this->assertSame(1, DaycareAttendance::where('student_id', $this->ali->id)->where('status', 'leave')->count());
+        $this->assertSame(0, ClassAttendance::where('attendable_id', $class->id)->count());
+        $this->assertSame(0, $this->teacher->fresh()->notifications->count());
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertSee('Daycare only');
+
+        // Cancelling removes only the daycare mark.
+        $this->actingAs($parent)->delete(route('parent.leave.destroy', StudentLeave::firstOrFail()->id))->assertRedirect();
+        $this->assertSame(0, DaycareAttendance::count());
+
+        // 1-to-1 only: the lesson is marked, daycare is left alone.
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Tuition clash', 'covers' => 'one_to_one',
+        ])->assertRedirect();
+        $this->assertSame('leave', ClassAttendance::where('attendable_id', $class->id)->firstOrFail()->status);
+        $this->assertSame(0, DaycareAttendance::count());
+        $this->assertSame(1, $this->teacher->fresh()->notifications->count());
     }
 
     public function test_parent_cannot_apply_leave_for_someone_elses_child_or_the_past(): void

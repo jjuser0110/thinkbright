@@ -22,7 +22,7 @@
     <div class="me-auto">
       <h5 class="mb-0">{{ $child->name }}@if ($child->c_name) <span class="text-secondary">{{ $child->c_name }}</span>@endif</h5>
       <div class="d-flex flex-wrap gap-3 text-sm text-secondary mt-1">
-        @foreach ([['daycare', __('Daycare'), $child->daycare], ['bath_lunch', __('Bath & lunch'), $child->bath_lunch], ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
+        @foreach ([['daycare', __('Daycare'), $child->daycare], ['one_to_one', __('1-to-1'), $hasOneToOne], ['bath_lunch', __('Bath & lunch'), $child->bath_lunch], ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
           @if ($taken)<span><i class="fa-solid {{ \App\Support\Ui::icon($key) }} tb-yes me-1"></i>{{ $label }}</span>@endif
         @endforeach
       </div>
@@ -42,7 +42,10 @@
 <div class="card mb-4" id="timetable">
   <div class="card-header pb-0 d-flex justify-content-between align-items-start">
     <h6 class="tb-card-title">{{ __('Weekly timetable') }}</h6>
-    <a href="{{ route('parent.timetable', $child->id) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</a>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      @include('one_to_one._week_nav')
+      <a href="{{ route('parent.timetable', ['student' => $child->id, 'week' => $weekStart->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</a>
+    </div>
   </div>
   <div class="card-body">
     @include('student._timetable')
@@ -76,6 +79,16 @@
               <label class="form-label tb-required" for="reason">{{ __('Reason') }}</label>
               <input type="text" class="form-control" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="{{ __('e.g. Sick, family trip') }}" required>
             </div>
+            @if ($hasBoth)
+              <div class="col-12">
+                <label class="form-label tb-required" for="covers">{{ __('Leave for') }}</label>
+                <select class="form-select" id="covers" name="covers" required>
+                  @foreach (\App\Models\StudentLeave::COVERS as $value => $label)
+                    <option value="{{ $value }}" @selected(old('covers', 'both') === $value)>{{ __($label) }}</option>
+                  @endforeach
+                </select>
+              </div>
+            @endif
           </div>
           <button type="submit" class="btn bg-gradient-primary mt-3 mb-0">{{ __('Apply leave') }}</button>
         </form>
@@ -84,7 +97,7 @@
           <hr class="horizontal dark my-3">
           @foreach ($leaves as $l)
             <div class="d-flex justify-content-between align-items-center text-sm mb-2">
-              <div>{{ $l->dateRange() }}<br><span class="text-xs text-secondary">{{ $l->reason }}</span></div>
+              <div>{{ $l->dateRange() }}@if ($l->coversLabel()) <span class="badge bg-light text-dark ms-1">{{ $l->coversLabel() }}</span>@endif<br><span class="text-xs text-secondary">{{ $l->reason }}</span></div>
               @if ($l->start_date->gt(today()))
                 <form method="POST" action="{{ route('parent.leave.destroy', $l->id) }}" onsubmit="return confirm(@js(__('Cancel this leave?')))">
                   @csrf

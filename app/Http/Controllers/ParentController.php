@@ -38,7 +38,8 @@ class ParentController extends Controller
         return view('parent.home', [
             'children' => $children,
             'child' => $child,
-            'week' => \App\Support\StudentTimetable::week($child),
+            'week' => \App\Support\StudentTimetable::week($child, $weekStart = \App\Support\WeekTimetable::monday($request->query('week'))),
+            'weekStart' => $weekStart,
             'makeups' => MakeupLesson::allBranches()->with(['teacher', 'oneToOneClass'])->where('student_id', $child->id)
                 ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->get(),
             'attendance' => $attendance->sortByDesc(fn ($a) => $a['date']->format('Y-m-d'))->values(),
@@ -46,6 +47,8 @@ class ParentController extends Controller
                 ->filter(fn ($b) => $b->month)->sortByDesc(fn ($b) => sprintf('%04d%02d', $b->month->year, $b->month->month))->take(12)->values(),
             'comments' => ($comments = \App\Models\StudentComment::forStudent($child->id, request()->boolean('older_comments')))[0],
             'olderComments' => $comments[1],
+            'hasBoth' => self::hasBoth($child),
+            'hasOneToOne' => \App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->exists(),
             'leaves' => StudentLeave::allBranches()->where('student_id', $child->id)->whereDate('end_date', '>=', now()->subMonths(2))
                 ->orderByDesc('start_date')->get(),
         ]);
@@ -79,7 +82,10 @@ class ParentController extends Controller
             'start_date' => ['required', 'date', 'after_or_equal:today'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date', 'before:'.now()->addMonths(3)->toDateString()],
             'reason' => ['required', 'string', 'max:255'],
+            'covers' => ['nullable', 'in:'.implode(',', array_keys(StudentLeave::COVERS))],
         ]);
+        // Only a child with both daycare and a 1-to-1 class chooses; otherwise the leave is for what the child has.
+        $data['covers'] = self::hasBoth($child) && in_array($data['covers'] ?? null, ['one_to_one', 'daycare'], true) ? $data['covers'] : null;
 
         $leave = new StudentLeave($data + ['student_id' => $child->id, 'applied_by' => $request->user()->id]);
         $leave->branch_id = $child->branch_id;
@@ -90,12 +96,19 @@ class ParentController extends Controller
         $teacherIds = collect(\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->get())
             ->filter(fn ($c) => collect(\Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date))->contains(fn ($d) => $d->dayOfWeekIso === (int) $c->day))
             ->pluck('teacher_id')->unique();
+        if (! $leave->coversOneToOne()) $teacherIds = collect();
         $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
         $admins = \App\Models\User::allBranches()->whereIn('role', ['admin'])->where('branch_id', $child->branch_id)->where('is_active', 1)->get();
         foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('my_classes.index')));
         foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
 
         return redirect()->route('parent.home', ['child' => $child->id])->with('success', __('Leave applied for :name.', ['name' => $child->name]));
+    }
+
+    /** True when the child is in daycare and has an active 1-to-1 class, so leave can be for one of them. */
+    public static function hasBoth(Student $child): bool
+    {
+        return (bool) $child->daycare && \App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->exists();
     }
 
     /** Cancel a leave that has not started yet. */

@@ -20,10 +20,12 @@ class StudentLeaveApplied extends Notification
 
     public function toArray($notifiable): array
     {
-        return NotificationText::make(':student is on leave: :dates (:reason)', [
-            'student' => $this->leave->student->name,
-            'dates' => $this->leave->dateRange(),
-            'reason' => $this->leave->reason,
-        ], $this->url);
+        $params = ['student' => $this->leave->student->name, 'dates' => $this->leave->dateRange(), 'reason' => $this->leave->reason];
+        if ($this->leave->covers === 'one_to_one' || $this->leave->covers === 'daycare') {
+            return NotificationText::make(':student is on leave (:service): :dates (:reason)',
+                $params + ['service' => $this->leave->covers === 'daycare' ? 'Daycare only' : '1-to-1 only'], $this->url, ['service']);
+        }
+
+        return NotificationText::make(':student is on leave: :dates (:reason)', $params, $this->url);
     }
 }

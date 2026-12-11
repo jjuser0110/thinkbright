@@ -15,7 +15,10 @@ class StudentLeave extends Model
 {
     use Concerns\BelongsToBranch;
 
-    protected $fillable = ['student_id', 'start_date', 'end_date', 'reason', 'applied_by'];
+    protected $fillable = ['student_id', 'start_date', 'end_date', 'reason', 'covers', 'applied_by'];
+
+    /** What the leave is for. Empty (null) means both, as every leave did before this choice existed. */
+    public const COVERS = ['both' => 'Both', 'one_to_one' => '1-to-1 class only', 'daycare' => 'Daycare only (with lunch and transport)'];
 
     protected $casts = ['start_date' => 'date', 'end_date' => 'date'];
 
@@ -34,6 +37,34 @@ class StudentLeave extends Model
         return $this->student_id ? Student::allBranches()->whereKey($this->student_id)->value('branch_id') : null;
     }
 
+    public function coversOneToOne(): bool
+    {
+        return in_array($this->covers, [null, '', 'both', 'one_to_one'], true);
+    }
+
+    public function coversDaycare(): bool
+    {
+        return in_array($this->covers, [null, '', 'both', 'daycare'], true);
+    }
+
+    /** Short label when the leave is for one service only; null when it is for both. */
+    public function coversLabel(): ?string
+    {
+        return match ($this->covers) { 'one_to_one' => __('1-to-1 only'), 'daycare' => __('Daycare only'), default => null };
+    }
+
+    /** Leave that applies to 1-to-1 classes. */
+    public function scopeForOneToOne($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('covers')->orWhereIn('covers', ['', 'both', 'one_to_one']));
+    }
+
+    /** Leave that applies to daycare (and so lunch and transport). */
+    public function scopeForDaycare($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('covers')->orWhereIn('covers', ['', 'both', 'daycare']));
+    }
+
     public function dateRange(): string
     {
         return $this->start_date->equalTo($this->end_date)
@@ -45,7 +76,7 @@ class StudentLeave extends Model
     public function markAttendance(): void
     {
         $student = Student::allBranches()->findOrFail($this->student_id);
-        $classes = OneToOneClass::allBranches()->where('student_id', $student->id)->where('is_active', true)->get();
+        $classes = $this->coversOneToOne() ? OneToOneClass::allBranches()->where('student_id', $student->id)->where('is_active', true)->get() : collect();
         $note = __('Leave from parent').': '.$this->reason;
 
         DB::transaction(function () use ($student, $classes, $note) {
@@ -60,7 +91,7 @@ class StudentLeave extends Model
                         $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();
                     }
                 }
-                if ($student->daycare && $day->isWeekday()) {
+                if ($student->daycare && $this->coversDaycare() && $day->isWeekday()) {
                     $row = DaycareAttendance::allBranches()->firstOrNew(['student_id' => $student->id, 'date' => $day->toDateString()]);
                     if (! $row->exists) {
                         $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();
@@ -73,7 +104,8 @@ class StudentLeave extends Model
     /** Undo markAttendance(): remove the On leave marks this leave made. */
     public function unmarkAttendance(): void
     {
-        foreach ([ClassAttendance::class, DaycareAttendance::class] as $model) {
+        $models = array_filter([$this->coversOneToOne() ? ClassAttendance::class : null, $this->coversDaycare() ? DaycareAttendance::class : null]);
+        foreach ($models as $model) {
             $model::allBranches()->where('student_id', $this->student_id)->where('status', 'leave')
                 ->where('marked_by', $this->applied_by)
                 ->whereDate('date', '>=', $this->start_date)->whereDate('date', '<=', $this->end_date)->delete();

@@ -50,9 +50,21 @@
         <div class="col-md-2"><input class="form-control form-control-sm" name="phone" value="{{ $d->phone }}" placeholder="{{ __('Phone') }}"></div>
         <div class="col-md-2"><input class="form-control form-control-sm" name="vehicle" value="{{ $d->vehicle }}" placeholder="{{ __('Vehicle') }}"></div>
         <div class="col-md-3"><input class="form-control form-control-sm" name="note" value="{{ $d->note }}" placeholder="{{ __('Note') }}"></div>
-        <div class="col-md-1"><input type="hidden" name="is_active" value="0"><label class="text-xs mb-0"><input type="checkbox" name="is_active" value="1" @checked($d->is_active)> {{ __('Active') }}</label></div>
-        <div class="col-md-1"><button class="btn btn-sm btn-outline-primary mb-0">{{ __('Save') }}</button></div>
+        <div class="col-6 col-md-1">
+          <input type="hidden" name="is_active" value="0">
+          <div class="form-check form-switch mb-0 d-flex align-items-center gap-2 ps-0">
+            <input class="form-check-input ms-0 mt-0" type="checkbox" role="switch" id="driver-active-{{ $d->id }}" name="is_active" value="1" @checked($d->is_active)>
+            <label class="form-check-label text-xs mb-0" for="driver-active-{{ $d->id }}">{{ __('Active') }}</label>
+          </div>
+        </div>
+        <div class="col-6 col-md-1 text-end">
+          <x-actions>
+            <button type="submit" title="{{ __('Save') }}" aria-label="{{ __('Save') }}"><i class="fa-solid fa-floppy-disk"></i></button>
+            <button type="submit" form="delete-driver-{{ $d->id }}" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fa-solid fa-trash"></i></button>
+          </x-actions>
+        </div>
       </form>
+      <form method="POST" action="{{ route('transport.driver.destroy', $d) }}" id="delete-driver-{{ $d->id }}" class="d-none" onsubmit="return confirm(@js(__('Delete this driver?')))">@csrf @method('DELETE')</form>
     @endforeach
     <form method="POST" action="{{ route('transport.driver.store') }}" class="row g-2 align-items-center mt-3">
       @csrf
@@ -60,7 +72,7 @@
       <div class="col-md-2"><input class="form-control form-control-sm" name="phone" placeholder="{{ __('Phone') }}"></div>
       <div class="col-md-2"><input class="form-control form-control-sm" name="vehicle" placeholder="{{ __('Vehicle') }}"></div>
       <div class="col-md-3"><input class="form-control form-control-sm" name="note" placeholder="{{ __('Note') }}"></div>
-      <div class="col-md-2"><button class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add driver') }}</button></div>
+      <div class="col-md-2 text-end"><button class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add driver') }}</button></div>
     </form>
   </div>
 </div>

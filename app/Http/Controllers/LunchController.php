@@ -34,6 +34,46 @@ class LunchController extends Controller
             'itemNames' => LunchDay::whereNotNull('items')->orderByDesc('date')->take(60)->get()->flatMap(fn ($d) => array_column($d->items, 'name'))->unique()->values(),
             'bankAccounts' => \App\Models\BankAccount::with('bank')->orderBy('account_name')->get(),
             'paidFrom' => $this->paidFrom($day),
+            // The usual list for this date (to tag each name Regular / Added / Cancelled), and Mon-Fri of its week.
+            'usualStudents' => $suggested['students']->pluck('id'),
+            'weekDays' => $this->weekStrip($date),
+        ]);
+    }
+
+    /** Mon-Fri of the week of $date: count eating, and how many were added / cancelled against the usual list. */
+    private function weekStrip(Carbon $date): array
+    {
+        $monday = $date->copy()->startOfWeek(Carbon::MONDAY);
+        $out = [];
+        for ($i = 0; $i < 5; $i++) {
+            $d = $monday->copy()->addDays($i);
+            $people = LunchList::people($d);
+            $usual = LunchList::suggested($d)['students']->pluck('id');
+            $eating = $people['students']->pluck('id');
+            $out[] = ['date' => $d, 'count' => $people['count'], 'students' => $eating->count(),
+                'added' => $people['saved'] ? $eating->diff($usual)->count() : 0,
+                'cancelled' => $people['saved'] ? $usual->diff($eating)->count() : 0];
+        }
+
+        return $out;
+    }
+
+    /** Mon-Fri of one week: how many eat each day and who (the list for the cook). ?day= shows one day only. */
+    public function week(Request $request)
+    {
+        LunchList::autoFill();
+        $monday = \App\Support\WeekTimetable::monday($request->query('week'));
+        $days = collect(range(0, 4))->mapWithKeys(function ($i) use ($monday) {
+            $date = $monday->copy()->addDays($i);
+
+            return [$date->toDateString() => ['date' => $date] + LunchList::people($date)];
+        });
+        $only = $request->query('day');
+
+        return view('lunch.week', [
+            'weekStart' => $monday,
+            'days' => $days,
+            'only' => $only && $days->has($only) ? $only : null,
         ]);
     }
 

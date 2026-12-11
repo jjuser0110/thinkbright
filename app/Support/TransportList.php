@@ -25,7 +25,7 @@ class TransportList
             ->sortBy(fn ($a) => [$a->week_start ? 0 : 1, $a->period === 'pm' ? 0 : 1, -$a->id])
             ->unique('student_id');
         $adjust = TransportAdjustment::whereIn('transport_assignment_id', $assignments->pluck('id'))->whereDate('date', $d)->get()->keyBy('transport_assignment_id');
-        $onLeave = StudentLeave::whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
+        $onLeave = StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
         $drivers = Driver::pluck('name', 'id');
         $teachers = User::allBranches()->whereIn('id', $adjust->pluck('teacher_id')->filter())->pluck('name', 'id');
 

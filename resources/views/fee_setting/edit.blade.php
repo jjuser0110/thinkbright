@@ -39,6 +39,11 @@
             <input type="number" step="1" min="1" max="10" class="form-control" id="one_to_one_lessons" name="one_to_one_lessons" value="{{ old('one_to_one_lessons', $oneToOneLessons) }}" required>
           </div>
           <div class="col-12 form-text mt-1" id="lesson-hint"></div>
+          <div class="col-sm-6">
+            <label class="form-label" for="handling_commission_percent">{{ __('Handling teacher commission (%)') }}</label>
+            <input type="number" step="0.01" min="0" max="100" class="form-control" id="handling_commission_percent" name="handling_commission_percent" value="{{ old('handling_commission_percent', \App\Support\Commission::handlingPercent()) }}">
+            <div class="form-text">{{ __('% of the teaching teacher\'s commission for each completed lesson (10%: RM27.50 → RM2.75).') }}</div>
+          </div>
         </div>
       </div>
 
@@ -61,7 +66,7 @@
 
   </div>
 
-  <p class="text-xs text-secondary mt-3 mb-0">{{ __('Transport fee is set on each school in') }} <a href="{{ route('school.index') }}">{{ __('School Setting') }}</a>. {{ __('Handling teacher commission is on the Teachers page.') }}</p>
+  <p class="text-xs text-secondary mt-3 mb-0">{{ __('Transport fee is set on each school in') }} <a href="{{ route('school.index') }}">{{ __('School Setting') }}</a>.</p>
   <x-form-actions>
     <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
   </x-form-actions>

@@ -4,16 +4,33 @@
 
 @section('body')
 <x-page-header :title="__('Transport')" :subtitle="__($date->format('l')).', '.$date->format('d M Y')">
-  <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
-</x-page-header>
-<form method="GET" action="{{ route('transport.daily') }}" class="card mb-4 no-print">
-  <div class="card-body py-3 d-flex gap-2 align-items-end flex-wrap">
-    <div>
-      <label class="form-label" for="date-pick">{{ __('Date') }}</label>
-      <input type="date" class="form-control" id="date-pick" name="date" value="{{ $date->toDateString() }}" onchange="this.form.submit()">
-    </div>
-  </div>
+{{-- Same date row as Lunch. Arrows move one day; Today stays in place (greyed out) when already on today. --}}
+<form method="GET" action="{{ route('transport.daily') }}" class="tb-date-nav no-print">
+  <a href="{{ route('transport.daily', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Previous day') }}" aria-label="{{ __('Previous day') }}"><i class="fa-solid fa-chevron-left"></i></a>
+  <input type="date" name="date" class="form-control form-control-sm" value="{{ $date->toDateString() }}" onchange="this.form.submit()" aria-label="{{ __('Date') }}">
+  <a href="{{ route('transport.daily', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary" title="{{ __('Next day') }}" aria-label="{{ __('Next day') }}"><i class="fa-solid fa-chevron-right"></i></a>
+  @if ($date->isToday())
+    <span class="btn btn-sm btn-outline-secondary disabled" aria-hidden="true">{{ __('Today') }}</span>
+  @else
+    <a href="{{ route('transport.daily') }}" class="btn btn-sm btn-outline-secondary">{{ __('Today') }}</a>
+  @endif
 </form>
+<button type="button" class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center no-print" style="height:2.125rem" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
+</x-page-header>
+{{-- Mon-Fri of this week: tap a day to open its pickups. --}}
+<div class="row g-2 mb-4 no-print">
+  @foreach ($weekDays as $w)
+    @php $sel = $w['date']->isSameDay($date); @endphp
+    <div class="col">
+      <a href="{{ route('transport.daily', ['date' => $w['date']->toDateString()]) }}" class="card h-100 text-decoration-none {{ $sel ? 'border border-2 border-primary' : '' }}">
+        <div class="card-body p-2 p-md-3">
+          <span class="text-sm {{ $sel ? 'text-primary font-weight-bold' : 'text-secondary' }}">{{ __($w['date']->format('D')) }} {{ $w['date']->format('d/m') }}</span>
+          <div class="h4 mb-0 text-dark">{{ $w['count'] }} <span class="text-sm text-secondary font-weight-normal">{{ __('students') }}</span></div>
+        </div>
+      </a>
+    </div>
+  @endforeach
+</div>
 <p class="tb-help no-print mb-3">{{ __('Each student is picked up once a day. "Change" affects this date only; the usual plan stays the same.') }}</p>
 
 @forelse (\App\Support\TransportList::trips($rows) as $person => $trips)

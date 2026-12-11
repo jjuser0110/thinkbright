@@ -114,7 +114,7 @@ class Ui
                 ['label' => '1-to-1', 'route' => 'attendance.index', 'pattern' => ['attendance.*'], 'admin' => true],
             ],
             'transport' => [
-                ['label' => 'Today', 'route' => 'transport.daily', 'pattern' => ['transport.daily']],
+                ['label' => 'Driver schedule', 'route' => 'transport.driver', 'pattern' => ['transport.driver']],
                 ['label' => 'Assignments & drivers', 'route' => 'transport.index', 'pattern' => ['transport.index', 'transport.create', 'transport.edit']],
             ],
             'timetables' => [

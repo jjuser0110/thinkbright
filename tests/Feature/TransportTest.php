@@ -120,6 +120,14 @@ class TransportTest extends TestCase
         $this->assertFalse(TransportList::forDate(today())->first()['cancelled']);
     }
 
+    public function test_create_page_tags_students_with_their_school_for_the_filter(): void
+    {
+        $this->get(route('transport.create'))->assertOk()
+            ->assertSee('data-school-filter', false)
+            ->assertSee('data-school="'.$this->school->id.'"', false)
+            ->assertSee('Tick all shown');
+    }
+
     public function test_teachers_cannot_see_transport(): void
     {
         $this->actingAs($this->amy)->get(route('transport.daily'))->assertForbidden();

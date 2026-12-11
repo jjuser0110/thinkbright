@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 // Transport: drivers (no login), pickup assignments and the daily list. Admins only.
 Route::prefix('/transport')->as('transport.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', 'TransportController@daily')->name('daily');
+    Route::get('/by-driver', 'TransportController@byDriver')->name('driver');
     Route::post('/adjust/{assignment}', 'TransportController@adjust')->name('adjust');
     Route::post('/adjust-trip', 'TransportController@adjustTrip')->name('adjust_trip');
     Route::get('/assignments', 'TransportController@index')->name('index');
@@ -17,4 +18,5 @@ Route::prefix('/transport')->as('transport.')->middleware(['auth', 'admin'])->gr
     Route::delete('/assignments/{assignment}', 'TransportController@destroy')->name('destroy');
     Route::post('/drivers', 'TransportController@storeDriver')->name('driver.store');
     Route::put('/drivers/{driver}', 'TransportController@updateDriver')->name('driver.update');
+    Route::delete('/drivers/{driver}', 'TransportController@destroyDriver')->name('driver.destroy');
 });

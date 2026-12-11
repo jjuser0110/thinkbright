@@ -111,6 +111,16 @@
                 <label class="form-label text-xs mb-1" for="{{ $key }}_fee">{{ __('Custom amount (RM / month)') }}</label>
                 <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" data-service-fee="{{ $key }}" data-default="{{ ['daycare' => $defaultDaycareFee, 'bath_lunch' => $defaultBathLunchFee, 'transport' => 0][$key] }}" @if ($key === 'transport') data-transport-input @endif>
               </div>
+              @if ($key === 'bath_lunch')
+                {{-- Usual lunch days; all ticked = every weekday. A change for one date is made on the Lunch page. --}}
+                @php $lunchDays = array_map('intval', old('lunch_days', $s?->lunch_days ?: [1, 2, 3, 4, 5])); @endphp
+                <div class="mt-2">
+                  <span class="form-label text-xs mb-1 d-block">{{ __('Usual lunch days') }}</span>
+                  @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri'] as $num => $short)
+                    <label class="me-2 text-sm"><input type="checkbox" name="lunch_days[]" value="{{ $num }}" @checked(in_array($num, $lunchDays, true))> {{ __($short) }}</label>
+                  @endforeach
+                </div>
+              @endif
             </div>
           @endforeach
           <div class="border-top pt-3 text-sm" data-summary>

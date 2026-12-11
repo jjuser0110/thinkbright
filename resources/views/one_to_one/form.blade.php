@@ -109,6 +109,14 @@
             <label class="form-label tb-required" for="monthly_fee">{{ __('Fee (RM / month)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="monthly_fee" name="monthly_fee" value="{{ old('monthly_fee', $class->monthly_fee) }}" required>
             <div class="form-text">{{ __("Added to the student's monthly bill (1-to-1 column).") }}</div>
+            @php $defaultFee = \App\Models\Setting::oneToOneFee(); @endphp
+            @if ($defaultFee > 0)
+              {{-- Fee Setting default, one click away; the class still keeps its own fee. --}}
+              <div class="form-text d-flex flex-wrap align-items-center gap-2">
+                <span>{{ __('Default (Fee Setting)') }}: RM {{ number_format($defaultFee, 2) }}</span>
+                <button type="button" class="btn btn-link btn-sm p-0 m-0" id="use-default-fee" data-fee="{{ number_format($defaultFee, 2, '.', '') }}">{{ __('Use default') }}</button>
+              </div>
+            @endif
           </div>
           <div class="mb-3">
             <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
@@ -194,6 +202,8 @@
     if (fee.value) per.value = ((parseFloat(fee.value) || 0) / lessons).toFixed(2);
     document.querySelectorAll('[data-day]').forEach(function (c) { c.addEventListener('change', update); });
     pct.addEventListener('input', update); update();
+    var useDefault = document.getElementById('use-default-fee');
+    if (useDefault) useDefault.addEventListener('click', function () { fee.value = useDefault.dataset.fee; fee.dispatchEvent(new Event('input')); });
     if (window.jQuery && jQuery.fn.select2) {
       jQuery('.tb-select2').select2({ width: '100%' });
     }

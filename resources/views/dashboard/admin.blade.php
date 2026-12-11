@@ -151,7 +151,7 @@
           <p class="tb-sub">{{ __('Student leave (from parents)') }}</p>
           @foreach ($studentLeaves as $sl)
             <div class="tb-row align-items-start">
-              <div><a href="{{ route('student.show', $sl->student_id) }}">{{ $sl->student?->name }}</a> · {{ $sl->dateRange() }}<br><span class="text-xs text-secondary">{{ $sl->reason }}</span></div>
+              <div><a href="{{ route('student.show', $sl->student_id) }}">{{ $sl->student?->name }}</a> · {{ $sl->dateRange() }}@if ($sl->coversLabel()) <span class="badge bg-light text-dark ms-1">{{ $sl->coversLabel() }}</span>@endif<br><span class="text-xs text-secondary">{{ $sl->reason }}</span></div>
             </div>
           @endforeach
         @endif

@@ -6,15 +6,7 @@
 <x-page-header :title="__('Staff & Teachers')">
   <a href="{{ route('user.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
 </x-page-header>
-<form method="POST" action="{{ route('user.handling_percent') }}" class="card mb-4">
-  @csrf
-  <div class="card-body py-3 d-flex flex-wrap gap-3 align-items-center">
-    <label class="form-label mb-0" for="handling_commission_percent"><i class="fa-solid fa-user-tie me-1"></i>{{ __('Handling teacher commission (%)') }}</label>
-    <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" style="width:6rem" id="handling_commission_percent" name="handling_commission_percent" value="{{ old('handling_commission_percent', \App\Support\Commission::handlingPercent()) }}" required>
-    <button type="submit" class="btn btn-sm btn-outline-primary mb-0">{{ __('Save') }}</button>
-    <span class="tb-help mt-0">{{ __('% of the teaching teacher\'s commission for each completed lesson (10%: RM27.50 → RM2.75).') }}</span>
-  </div>
-</form>
+{{-- Handling teacher commission (%) is set on the Fee Setting page. --}}
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="tb-card-title">{{ __('Teachers') }}</h6>

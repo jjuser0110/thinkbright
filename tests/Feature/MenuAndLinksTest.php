@@ -37,7 +37,7 @@ class MenuAndLinksTest extends TestCase
     public function test_menu_has_new_pages_and_activity_log_only_for_superadmin(): void
     {
         $this->get(route('dashboard'))->assertOk()
-            ->assertSee(route('report.index'))->assertSee(route('lunch.index'))->assertSee(route('transport.daily'))
+            ->assertSee(route('report.index'))->assertSee(route('lunch.index'))->assertSee(route('transport.driver'))
             ->assertSee(route('one_to_one_timetable'))->assertDontSee('Publish Timetable')->assertDontSee(route('activity_log.index'));
         $this->actingAs($this->user('superadmin', null))->get(route('dashboard'))->assertOk()->assertSee(route('activity_log.index'));
         $this->actingAs($this->user('teacher', $this->admin->branch_id))->get(route('dashboard'))->assertOk()->assertDontSee(route('report.index'));

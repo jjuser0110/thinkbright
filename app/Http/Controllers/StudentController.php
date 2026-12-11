@@ -99,6 +99,8 @@ class StudentController extends Controller
             'missed' => $attendance->whereIn('status', ['absent', 'leave', 'cancelled'])->take(10),
             'bills' => $bills,
             'unpaid' => $bills->filter(fn ($b) => ! $b->paid && $b->total > 0)->sum('total'),
+            'leaves' => \App\Models\StudentLeave::allBranches()->with('appliedBy')->where('student_id', $student->id)
+                ->whereDate('end_date', '>=', today()->subYear())->orderByDesc('start_date')->get(),
             'transfers' => \App\Models\BranchTransfer::with(['fromBranch', 'toBranch'])
                 ->where('transferable_type', $student->getMorphClass())->where('transferable_id', $student->id)->latest()->get(),
         ]);

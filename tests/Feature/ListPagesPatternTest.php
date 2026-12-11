@@ -19,7 +19,7 @@ class ListPagesPatternTest extends TestCase
     public function test_month_sheet_adds_new_students_and_lists_share_one_pattern(): void
     {
         Carbon::setTestNow('2026-12-10');
-        $admin = new User(['name' => 'Boss', 'username' => 'boss_'.uniqid(), 'role' => 'admin', 'is_active' => 1, 'password' => 'x']);
+        $admin = new User(['name' => 'Boss', 'username' => 'boss_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']);
         $admin->branch_id = Branch::orderBy('id')->value('id');
         $admin->save();
         $this->actingAs($admin);
@@ -44,7 +44,7 @@ class ListPagesPatternTest extends TestCase
 
     public function test_payroll_month_can_be_deleted_only_while_nobody_is_paid(): void
     {
-        $admin = new User(['name' => 'Boss', 'username' => 'boss_'.uniqid(), 'role' => 'admin', 'is_active' => 1, 'password' => 'x']);
+        $admin = new User(['name' => 'Boss', 'username' => 'boss_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']);
         $admin->branch_id = Branch::orderBy('id')->value('id');
         $admin->save();
         $this->actingAs($admin);

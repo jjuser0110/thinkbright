@@ -27,7 +27,7 @@ class PayrollPaidTest extends TestCase
     {
         parent::setUp();
         $branch = Branch::orderBy('id')->value('id');
-        foreach (['admin' => 'admin', 'amy' => 'teacher'] as $prop => $role) {
+        foreach (['admin' => 'superadmin', 'amy' => 'teacher'] as $prop => $role) {
             $this->$prop = new User(['name' => ucfirst($prop), 'username' => $prop.'_'.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x']);
             $this->$prop->branch_id = $branch;
             $this->$prop->save();

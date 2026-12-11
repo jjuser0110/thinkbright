@@ -63,8 +63,9 @@ class PaymentController extends Controller
 
     public function edit(Payment $payment)
     {
-        if ($payment->isAuto() && ($page = $payment->sourcePage())) {
-            return redirect($page[1]);
+        if ($payment->isAuto()) {
+            // Change it on its own page (a salary for an admin: no page, back to the list).
+            return ($page = $payment->sourcePage()) ? redirect($page[1]) : redirect()->route('payment.index');
         }
         $payment->month_year=Carbon::parse($payment->year."-".$payment->month)->format('Y-m');
         return view('payment.create')->with('payment',$payment);

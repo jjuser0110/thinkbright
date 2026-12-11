@@ -23,7 +23,8 @@ class SalaryRunTest extends TestCase
             'basic_salary' => 2000, 'epf' => 220, 'socso' => 10, 'employer_epf' => 260]);
         $amy->branch_id = $branch;
         $amy->save();
-        $this->actingAs($admin);
+        // Payroll is for the superadmin only; Boss (branch admin) is still on the payroll.
+        $this->actingAs(User::forceCreate(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']));
 
         $this->get(route('salary.index'))->assertOk()->assertSee('New month')->assertSee(route('salary.run', ['month' => now()->subMonthNoOverflow()->format('Y-m')]));
         $this->get(route('dashboard'))->assertSeeInOrder([route('user.index'), route('salary.index'), route('leave.index'), route('account_month.index'), route('payment.index')]);   // Staff, then Finance

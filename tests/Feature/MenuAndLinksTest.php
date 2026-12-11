@@ -45,6 +45,7 @@ class MenuAndLinksTest extends TestCase
 
     public function test_salary_list_pay_button_expense_form_fields_and_bank_source_link(): void
     {
+        $this->actingAs($this->user('superadmin', null));   // Payroll is superadmin only
         $account = BankAccount::create(['bank_id' => 1, 'account_name' => 'Centre', 'capital' => 0, 'amount' => 0]);
         $salary = Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'payment_date' => '2026-12-31', 'employer_total_paid' => 900]);
         $this->get(route('salary.run', ['month' => '2026-12']))->assertOk()->assertSee(route('salary.pay', $salary))->assertSee('Pay')->assertSee('openPDF', false);

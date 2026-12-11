@@ -53,7 +53,7 @@
 
     ['heading' => 'Staff', 'admin' => true],
     ['label' => 'Staff & teachers', 'icon' => $icon('staff'), 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit'], 'admin' => true],
-    ['label' => 'Payroll', 'icon' => $icon('payroll'), 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
+    ['label' => 'Payroll', 'icon' => $icon('payroll'), 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true, 'superadmin' => true],
     ['label' => 'Leave applications', 'icon' => $icon('leave'), 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
 
     ['heading' => 'Finance', 'admin' => true],

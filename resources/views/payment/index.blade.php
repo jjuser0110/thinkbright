@@ -89,7 +89,7 @@
               @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
               @php($when = $c->bank_tx ? \Carbon\Carbon::parse($c->bank_tx->date) : $c->created_at)
               <td class="text-nowrap" data-order="{{ $when?->format('Ymd') }}">{{ $when?->format('d M') }}</td>
-              <td style="word-break:break-word">{{ $c->title }}@if ($c->description)<div class="text-xs text-secondary">{{ $c->description }}</div>@endif</td>
+              <td style="word-break:break-word">{{ $c->shownTitle() }}@if ($c->description && ! $c->hidesPerson())<div class="text-xs text-secondary">{{ $c->description }}</div>@endif</td>
               <td><span class="tb-status tb-status-neutral">{{ $c->categoryLabel() }}</span></td>
               <td class="text-end font-weight-bold" style="font-variant-numeric:tabular-nums">{{ $rm($c->amount) }}</td>
               <td class="text-sm">@if ($c->bank_tx)<i class="fa-solid fa-building-columns text-secondary me-1"></i>{{ trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) }}@else<i class="fa-solid fa-money-bill text-secondary me-1"></i>{{ __('Cash') }}@endif</td>

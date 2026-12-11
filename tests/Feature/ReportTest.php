@@ -74,7 +74,9 @@ class ReportTest extends TestCase
         $this->get(route('report.index', $q + ['type' => 'expenses', 'category' => 'transport']))->assertOk()->assertSee('Driver December')->assertDontSee('TNB bill');
         $this->get(route('report.index', $q + ['type' => 'lunch']))->assertOk()->assertSee('5.00');
         $this->get(route('report.index', $q + ['type' => 'transport']))->assertOk()->assertSee('Driver December');
-        $this->get(route('report.index', $q + ['type' => 'payroll']))->assertOk()->assertSee('1,000.00')->assertSee('Paid');
+        // Per-person pay is superadmin only: the branch admin gets no Payroll report, the superadmin does.
+        $this->get(route('report.index', $q + ['type' => 'payroll']))->assertForbidden();
+        $this->actingAs($this->boss)->get(route('report.index', $q + ['type' => 'payroll', 'branch' => $this->main->id]))->assertOk()->assertSee('1,000.00')->assertSee('Paid');
     }
 
     public function test_superadmin_sees_all_branches_or_one_and_teachers_cannot(): void

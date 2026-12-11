@@ -62,9 +62,24 @@ class Payment extends Model
         return $this->source_type !== null;
     }
 
+    /** A paid salary: only the superadmin sees whose pay it is. */
+    public function hidesPerson(): bool
+    {
+        return $this->source_type === Salary::class && ! auth()->user()?->isSuperadmin();
+    }
+
+    /** Title to show: admins see a salary expense as "Salaries", without the person's name. */
+    public function shownTitle(): ?string
+    {
+        return $this->hidesPerson() ? __('Salaries') : $this->title;
+    }
+
     /** [label, url] of the page an automatic expense comes from. */
     public function sourcePage(): ?array
     {
+        if ($this->hidesPerson()) {
+            return null;   // Payroll is for the superadmin only
+        }
         return match ($this->source_type) {
             Salary::class => [__('Salary'), route('salary.pay', $this->source_id)],
             LunchDay::class => [__('Lunch'), ($d = LunchDay::find($this->source_id)) ? route('lunch.index', ['date' => $d->date->toDateString()]) : route('lunch.index')],

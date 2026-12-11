@@ -72,7 +72,7 @@ class MySalaryAndMcTest extends TestCase
 
     public function test_teacher_profile_contributions_fill_the_payslip(): void
     {
-        $admin = $this->user('admin', 'Boss');
+        $admin = $this->user('superadmin', 'Boss');   // pay fields and Payroll are superadmin only
         $amy = $this->user('teacher', 'Amy Teacher');
         $this->actingAs($admin)->post(route('user.update', $amy), [
             'name' => $amy->name, 'username' => $amy->username, 'role' => 'teacher', 'is_active' => 1,

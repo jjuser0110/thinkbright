@@ -73,6 +73,7 @@
               </select>
               <div class="form-text">{{ __('Earns the handling % of this teacher\'s 1-to-1 commission.') }}</div>
             </div>
+            @superadmin
             <div class="col-md-12">
               <label class="form-label" for="basic_salary">{{ __('Basic salary (RM / month)') }}</label>
               <input type="number" step="0.01" min="0" class="form-control" id="basic_salary" name="basic_salary" value="{{ old('basic_salary', $user->basic_salary ?? '') }}">
@@ -95,6 +96,7 @@
                 @endforeach
               </div>
             </div>
+            @endsuperadmin
             <div class="col-md-6">
               <label class="form-label" for="join_date">{{ __('Join date') }}</label>
               <input type="date" class="form-control" id="join_date" name="join_date" value="{{ old('join_date', isset($user) ? $user->join_date?->toDateString() : '') }}">

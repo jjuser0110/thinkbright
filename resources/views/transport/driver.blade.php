@@ -16,8 +16,9 @@
 <form method="GET" action="{{ route('transport.driver') }}" class="mb-0">
   <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
   <select class="form-select form-select-sm tb-driver-nav" name="person" onchange="this.form.submit()" aria-label="{{ __('Driver') }}">
+    <option value="all" @selected($person === 'all')>{{ __('All drivers') }} · {{ $counts->sum(fn ($c) => $c->sum()) }}</option>
     @foreach ($people as $key => $p)
-      <option value="{{ $key }}" @selected($key === $person)>{{ $p['name'] }}@if ($p['is_teacher']) ({{ __('Teacher') }})@endif · {{ $days->sum(fn ($d) => $d['rows']->where('person_key', $key)->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()) }}</option>
+      <option value="{{ $key }}" @selected($key === $person)>{{ $p['name'] }}@if ($p['is_teacher']) ({{ __('Teacher') }})@endif · {{ $counts[$key]->sum() }}</option>
     @endforeach
   </select>
 </form>
@@ -39,20 +40,67 @@
 @if ($people->isEmpty())
   <div class="card"><div class="card-body"><x-empty :message="__('No drivers yet.')" icon="transport" /></div></div>
 @else
-  {{-- Mon-Fri of this week for this driver: tap a day to see only that day, tap it again for the whole week. --}}
+  {{-- Mon-Fri of this week for this driver (or all drivers): tap a day to see only that day, tap it again for the whole week. --}}
   <div class="row g-2 mb-3">
     @foreach ($days as $key => $d)
       @php $sel = $only === $key; @endphp
       <div class="col">
+        @if ($person === 'all')
+          <div class="card h-100 {{ $d['date']->isToday() ? 'border border-primary' : '' }}">
+            <div class="card-body p-2 p-md-3">
+              <span class="text-sm text-secondary">{{ __($d['date']->format('D')) }} {{ $d['date']->format('d/m') }}</span>
+              <div class="h4 mb-0 text-dark">{{ $d['count'] }} <span class="text-sm text-secondary font-weight-normal">{{ __('students') }}</span></div>
+            </div>
+          </div>
+        @else
         <a href="{{ route('transport.driver', ['week' => $weekStart->toDateString(), 'person' => $person, 'day' => $sel ? null : $key]) }}" class="card h-100 text-decoration-none {{ $sel ? 'border border-2 border-primary' : '' }}">
           <div class="card-body p-2 p-md-3">
             <span class="text-sm {{ $sel ? 'text-primary font-weight-bold' : 'text-secondary' }}">{{ __($d['date']->format('D')) }} {{ $d['date']->format('d/m') }}</span>
             <div class="h4 mb-0 text-dark">{{ $d['count'] }} <span class="text-sm text-secondary font-weight-normal">{{ __('students') }}</span></div>
           </div>
         </a>
+        @endif
       </div>
     @endforeach
   </div>
+  @if ($person === 'all')
+  {{-- All drivers: one row per driver / teacher who drives this week, pickups per day; the name opens their schedule. --}}
+  @php $busy = $people->filter(fn ($p, $key) => $counts[$key]->sum() > 0); @endphp
+  <div class="card">
+    <div class="card-body">
+      @if ($busy->isEmpty())
+        <div class="text-sm text-secondary">{{ __('No pickups.') }}</div>
+      @else
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr>
+              <th>{{ __('Driver') }}</th>
+              @foreach ($days as $d)<th class="text-center">{{ __($d['date']->format('D')) }} {{ $d['date']->format('d/m') }}</th>@endforeach
+              <th class="text-center">{{ __('Total') }}</th>
+            </tr></thead>
+            <tbody>
+              @foreach ($busy as $key => $p)
+                <tr>
+                  <td>
+                    <a href="{{ route('transport.driver', ['week' => $weekStart->toDateString(), 'person' => $key]) }}">{{ $p['name'] }}</a>@if ($p['is_teacher']) <span class="text-xs text-secondary">({{ __('Teacher') }})</span>@endif
+                    @allbranches<span class="text-xs text-secondary"> · {{ $branches[$key] ?? '—' }}</span>@endallbranches
+                  </td>
+                  @foreach ($counts[$key] as $n)<td class="text-center {{ $n ? '' : 'text-secondary' }}">{{ $n }}</td>@endforeach
+                  <td class="text-center font-weight-bold">{{ $counts[$key]->sum() }}</td>
+                </tr>
+              @endforeach
+            </tbody>
+            <tfoot><tr class="font-weight-bold">
+              <td>{{ __('Total') }}</td>
+              @foreach ($days as $d)<td class="text-center">{{ $d['count'] }}</td>@endforeach
+              <td class="text-center">{{ $days->sum('count') }}</td>
+            </tr></tfoot>
+          </table>
+        </div>
+      @endif
+    </div>
+  </div>
+  @else
   <p class="tb-help mb-3">{{ __('Tap a day to see only that day. "Change" affects that date only; the usual plan stays the same.') }}</p>
 
   {{-- Same as Lunch's whole-week list: one card per day in a single row, one numbered line per student. --}}
@@ -129,5 +177,6 @@
       </div>
     @endforeach
   </div>
+  @endif
 @endif
 @endsection

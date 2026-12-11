@@ -21,7 +21,7 @@
           <th>{{ __('Contact') }}</th>
           <th>{{ __('Handling teacher') }}</th>
           <th>{{ __('Handles') }}</th>
-          <th class="text-end">{{ __('Basic salary') }}</th>
+          @superadmin<th class="text-end">{{ __('Basic salary') }}</th>@endsuperadmin
           <th class="text-center">{{ __('Annual leave') }}</th>
           <th class="text-center">{{ __('Sick leave') }}</th>
           <th>{{ __('Status') }}</th>
@@ -37,7 +37,7 @@
             <td>{{ $c->contact }}</td>
             <td>{{ $c->handlingTeacher?->name }}</td>
             <td class="text-sm">@if ($names = $handles[$c->id] ?? null)<a href="{{ route('user.handling', $c) }}" title="{{ __('Teachers handled') }}">{{ $names->implode(', ') }}</a>@endif</td>
-            <td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>
+            @superadmin<td class="text-end">{{ is_null($c->basic_salary) ? '' : number_format($c->basic_salary, 2) }}</td>@endsuperadmin
             <td class="text-center">
               @if (method_exists($c, 'leaveBalance'))
                 {{ $c->leaveBalance('annual') }} / {{ $c->leaveEntitlement('annual') }}

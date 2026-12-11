@@ -207,6 +207,23 @@
       </div>
     </div>
 
+    {{-- Leave the parents applied for in the parent portal (last 12 months), read-only. --}}
+    <div class="card mb-4" id="parent-leave-card">
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Leave from parents') }}</h6></div>
+      <div class="card-body text-sm">
+        @forelse ($leaves as $l)
+          <p class="mb-1">
+            {{ $l->dateRange() }}
+            @if ($l->coversLabel())<span class="badge bg-gradient-secondary ms-1">{{ $l->coversLabel() }}</span>@endif
+            · {{ $l->reason }}
+            <span class="text-xs text-secondary">· {{ __('Applied by') }} {{ $l->appliedBy?->name ?? '-' }}</span>
+          </p>
+        @empty
+          <x-empty :message="__('No leave from parents.')" icon="fa-calendar-xmark" class="py-3" />
+        @endforelse
+      </div>
+    </div>
+
     {{-- Bills --}}
     <div class="card">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">

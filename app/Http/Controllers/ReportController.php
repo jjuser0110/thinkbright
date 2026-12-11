@@ -30,6 +30,12 @@ class ReportController extends Controller
         'payroll' => 'Payroll',
     ];
 
+    /** Report types this user may open (Payroll lists each person's pay: superadmin only). */
+    public static function typesFor($user): array
+    {
+        return $user?->isSuperadmin() ? self::TYPES : array_diff_key(self::TYPES, ['payroll' => 1]);
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -44,6 +50,8 @@ class ReportController extends Controller
             'into' => ['nullable', 'string', 'max:20'],
         ]);
         $type = $f['type'] ?? 'summary';
+        // Per-person salaries are for the superadmin only; admins still see salary totals in the summary.
+        abort_if($type === 'payroll' && ! $user->isSuperadmin(), 403);
         $from = $f['from'] ?? now()->format('Y-m');
         $to = $f['to'] ?? $from;
         [$fromYm, $toYm] = [(int) str_replace('-', '', $from), (int) str_replace('-', '', $to)];

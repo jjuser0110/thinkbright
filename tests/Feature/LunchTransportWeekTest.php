@@ -76,4 +76,55 @@ class LunchTransportWeekTest extends TestCase
         $this->delete(route('transport.driver.destroy', $spare))->assertRedirect(route('transport.index'))->assertSessionHas('success');
         $this->assertNull(Driver::find($spare->id));
     }
+
+    public function test_all_drivers_summary_shows_each_driver_with_counts(): void
+    {
+        $school = School::create(['name' => 'SK Taman', 'pm_pickup_time' => '12:30']);
+        $lim = Driver::create(['name' => 'Uncle Lim', 'is_active' => true]);
+        $tan = Driver::create(['name' => 'Uncle Tan', 'is_active' => true]);
+        $ali = Student::create(['name' => 'Ali', 'is_active' => 1, 'transport' => 1, 'school_id' => $school->id]);
+        $abu = Student::create(['name' => 'Abu', 'is_active' => 1, 'transport' => 1, 'school_id' => $school->id]);
+        TransportAssignment::create(['student_id' => $ali->id, 'school_id' => $school->id, 'period' => 'pm', 'driver_id' => $lim->id, 'days' => [1, 2, 4]]);
+        TransportAssignment::create(['student_id' => $abu->id, 'school_id' => $school->id, 'period' => 'pm', 'driver_id' => $tan->id, 'days' => [1, 2, 3, 4, 5]]);
+
+        $res = $this->get(route('transport.driver', ['person' => 'all']))->assertOk()
+            ->assertSee('All drivers')->assertSee('Uncle Lim')->assertSee('Uncle Tan')->assertDontSee('Ali');
+        $counts = $res->viewData('counts');
+        $this->assertSame(3, $counts['d'.$lim->id]->sum());
+        $this->assertSame(5, $counts['d'.$tan->id]->sum());
+        $this->assertSame([2, 2, 1, 2, 1], $res->viewData('days')->pluck('count')->values()->all());
+        // The name opens that driver's schedule for the same week; week arrows keep "all".
+        $res->assertSee(e(route('transport.driver', ['week' => '2027-03-08', 'person' => 'd'.$lim->id])), false)
+            ->assertSee(e(route('transport.driver', ['week' => '2027-03-15', 'person' => 'all'])), false);
+
+        // The default is still the first driver.
+        $this->get(route('transport.driver'))->assertOk()->assertViewHas('person', 'd'.$lim->id);
+    }
+
+    public function test_driver_list_shows_branch_for_superadmin_viewing_all(): void
+    {
+        $other = Branch::create(['name' => 'Second Branch '.uniqid()]);
+        $first = Branch::orderBy('id')->first();
+        $here = Driver::create(['name' => 'Uncle Here', 'is_active' => true]);
+        $there = new Driver(['name' => 'Uncle There', 'is_active' => true]);
+        $there->branch_id = $other->id;
+        $there->save();
+
+        // A branch admin sees only their own drivers and no branch names.
+        $this->get(route('transport.index'))->assertOk()->assertSee('Uncle Here')->assertDontSee('Uncle There')->assertDontSee($other->name);
+
+        $boss = new User(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']);
+        $boss->save();
+        $this->actingAs($boss)->get(route('transport.index'))->assertOk()
+            ->assertSeeInOrder([$first->name, 'Uncle Here', $other->name, 'Uncle There']);
+    }
+
+    public function test_all_drivers_strip_keeps_every_div_closed(): void
+    {
+        Driver::create(['name' => 'Uncle Strip', 'is_active' => true]);
+        $html = $this->get(route('transport.driver', ['person' => 'all']))->assertOk()->getContent();
+        $this->assertSame(substr_count($html, '<div'), substr_count($html, '</div>'));
+        // The five day cards sit side by side in one row, not nested inside each other.
+        $this->assertSame(5, preg_match_all('/<div class="col">\s*<div class="card h-100/', $html));
+    }
 }

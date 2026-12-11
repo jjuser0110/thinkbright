@@ -82,7 +82,8 @@ class TeacherHrTest extends TestCase
 
         // No basic salary: the payslip has commission only.
         $this->assertSame(0.0, $amy->monthlyBasic());
-        $this->get(route('salary.prefill', ['user_id' => $amy->id, 'year_month' => '2027-03']))
+        $this->actingAs(User::forceCreate(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']))   // Payroll is superadmin only
+            ->get(route('salary.prefill', ['user_id' => $amy->id, 'year_month' => '2027-03']))
             ->assertOk()->assertJson(['basic' => '0.00', 'commission' => '137.50']);
     }
 

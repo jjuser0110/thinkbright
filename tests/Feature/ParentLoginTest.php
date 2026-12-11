@@ -262,6 +262,38 @@ class ParentLoginTest extends TestCase
         $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertSee('Student on leave')->assertSee('Fever');
     }
 
+    public function test_super_admin_is_told_when_a_parent_applies_leave(): void
+    {
+        $parent = $this->parentLogin();
+        $super = $this->user('superadmin');
+        $super->forceFill(['branch_id' => null])->save();
+        $day = now()->addDays(2);
+
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Fever',
+        ]);
+
+        $note = $super->fresh()->notifications->first();
+        $this->assertNotNull($note);
+        $this->assertSame(\App\Notifications\StudentLeaveApplied::class, $note->type);
+        $this->assertStringContainsString('Ali is on leave', $note->data['message']);
+    }
+
+    public function test_student_details_show_leave_from_parents(): void
+    {
+        $this->actingAs($this->admin)->get(route('student.show', $this->ali))->assertSee('Leave from parents')->assertSee('No leave from parents.');
+
+        $parent = $this->parentLogin();
+        $day = now()->addDays(2);
+        $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
+            'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Dentist visit',
+        ]);
+
+        $this->actingAs($this->admin)->get(route('student.show', $this->ali))
+            ->assertSeeInOrder(['Leave from parents', 'Dentist visit'])->assertSee($parent->name)->assertDontSee('No leave from parents.');
+        $this->actingAs($this->admin)->get(route('student.show', $this->abu))->assertSee('No leave from parents.');
+    }
+
     public function test_staff_phone_cannot_become_parent_login(): void
     {
         $this->teacher->update(['username' => '0198887777']);

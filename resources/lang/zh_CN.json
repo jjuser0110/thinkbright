@@ -1350,6 +1350,7 @@
     ":student is on leave (:service): :dates (:reason)": ":student 请假（:service）：:dates（:reason）",
     "By driver": "按司机",
     "Driver schedule": "司机安排",
+    "All drivers": "全部司机",
     "Tap a day to see only that day. Changes for one date are made on that day's list and do not change the usual plan.": "点一天就只显示那一天。某一天的增减在当天名单里改，不会影响固定安排。",
     "Usual list": "固定名单",
     "Changed for this date": "这一天有改动",
@@ -1375,5 +1376,8 @@
     "Tick all shown": "勾选全部显示的",
     ":n students at this school": "此学校有 :n 位学生",
     ":count student(s) at this school": "此学校有 :count 位学生",
-    "Choosing a school also shows only its students below.": "选择学校后，下方只显示该校的学生。"
+    "Choosing a school also shows only its students below.": "选择学校后，下方只显示该校的学生。",
+    "Leave from parents": "家长请假记录",
+    "Applied by": "申请人",
+    "No leave from parents.": "没有家长请假记录。"
 }

@@ -27,9 +27,24 @@ class Transaction extends Model
         return $this->morphTo();
     }
 
+    /** A salary payment: only the superadmin sees whose pay it is. */
+    public function hidesPerson(): bool
+    {
+        return $this->source_type === Salary::class && ! auth()->user()?->isSuperadmin();
+    }
+
+    /** Description to show: admins see a salary payment as "Salaries", without the person's name. */
+    public function shownDescription(): ?string
+    {
+        return $this->hidesPerson() ? __('Salaries') : $this->description;
+    }
+
     /** [label, url] of the record this transaction pays for, or null. */
     public function sourceLink(): ?array
     {
+        if ($this->hidesPerson()) {
+            return null;   // Payroll is for the superadmin only
+        }
         return match ($this->source_type) {
             Salary::class => [__('Salary payment'), route('salary.pay', $this->source_id)],
             Payment::class => [__('Expense'), route('payment.edit', $this->source_id)],

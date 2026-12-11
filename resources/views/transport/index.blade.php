@@ -44,6 +44,12 @@
   <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Drivers') }} <span class="text-xs text-secondary">({{ __('no login') }})</span></h6></div>
   <div class="card-body">
     @foreach ($drivers as $d)
+      {{-- All branches: a small heading each time the branch changes (drivers are sorted by branch). --}}
+      @allbranches
+        @if ($loop->first || $drivers[$loop->index - 1]->branch_id !== $d->branch_id)
+          <div class="tb-overline {{ $loop->first ? '' : 'mt-3' }} mb-1">{{ $d->branch?->name ?? '—' }}</div>
+        @endif
+      @endallbranches
       <form method="POST" action="{{ route('transport.driver.update', $d) }}" class="row g-2 align-items-center mb-2">
         @csrf @method('PUT')
         <div class="col-md-3"><input class="form-control form-control-sm" name="name" value="{{ $d->name }}" required></div>

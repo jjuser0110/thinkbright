@@ -43,7 +43,7 @@
   $period = $from === $to ? \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y') : \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y').' – '.\Carbon\Carbon::createFromFormat('Y-m', $to)->format('M Y');
 @endphp
 <ul class="nav nav-pills tb-types bg-white border-radius-lg p-1 mb-3 d-print-none shadow-sm">
-  @foreach (\App\Http\Controllers\ReportController::TYPES as $key => $label)
+  @foreach (\App\Http\Controllers\ReportController::typesFor(auth()->user()) as $key => $label)
     <li class="nav-item"><a href="{{ request()->fullUrlWithQuery(['type' => $key]) }}" class="nav-link {{ $type === $key ? 'active' : '' }}">{{ __($label) }}</a></li>
   @endforeach
 </ul>
@@ -126,12 +126,13 @@
               return request()->fullUrlWithQuery(['type' => $type, 'from' => $m ?? $from, 'to' => $m ?? $to] + $extra);
           };
           $catSum = fn ($cat, $ym = null) => $ym ? ($cats[$cat][$ym] ?? 0) : array_sum(array_filter($cats[$cat] ?? [], fn ($v, $k) => $k >= (int) str_replace('-', '', $from), ARRAY_FILTER_USE_BOTH));
+          $canPayroll = auth()->user()->isSuperadmin();   // admins see the salary totals, not the per-person list
           $catLink = ['lunch' => ['lunch', []], 'transport' => ['transport', []]];
           $lines = [
             ['in', __('Fees collected'), __('Monthly Account bills marked paid'), fn ($ym) => $ym ? $months[$ym]['collected'] : $total['collected'], fn ($ym) => $go('billing', $ym, ['status' => 'paid'])],
             ['in', __('Other income'), __('Other Income entries'), fn ($ym) => $ym ? $months[$ym]['extra'] : $total['extra'], fn ($ym) => $go('income', $ym)],
             ['sum-in', __('Total income'), '', fn ($ym) => $ym ? $months[$ym]['income'] : $total['income'], null],
-            ['out', __('Salaries'), __('Salaries marked paid, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], fn ($ym) => $go('payroll', $ym, ['status' => 'paid'])],
+            ['out', __('Salaries'), __('Salaries marked paid, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], ($canPayroll ? fn ($ym) => $go('payroll', $ym, ['status' => 'paid']) : null)],
           ];
           $catTotal = fn ($cat) => $single ? (float) $catSum($cat, $cur) : (float) $catSum($cat);
           uksort($cats, fn ($a, $b) => $catTotal($b) <=> $catTotal($a));
@@ -143,7 +144,7 @@
           $lines[] = ['sum-out', __('Total expenses'), '', fn ($ym) => $ym ? $months[$ym]['costs'] : $total['costs'], null];
           $lines[] = ['net', __('Net profit'), __('Total income − total expenses'), fn ($ym) => $ym ? $months[$ym]['net'] : $total['net'], null];
           $lines[] = ['owe', __('Fees not collected yet'), __('Bills not marked paid'), fn ($ym) => $ym ? $months[$ym]['unpaid'] : $total['unpaid'], fn ($ym) => $go('billing', $ym, ['status' => 'unpaid'])];
-          $lines[] = ['owe2', __('Salaries not paid yet'), __('On the payroll sheet but not marked paid: not in money out'), fn ($ym) => $ym ? $months[$ym]['salary_unpaid'] : $total['salary_unpaid'], fn ($ym) => $go('payroll', $ym, ['status' => 'unpaid'])];
+          $lines[] = ['owe2', __('Salaries not paid yet'), __('On the payroll sheet but not marked paid: not in money out'), fn ($ym) => $ym ? $months[$ym]['salary_unpaid'] : $total['salary_unpaid'], ($canPayroll ? fn ($ym) => $go('payroll', $ym, ['status' => 'unpaid']) : null)];
           $show = $single ? [$cur, $prev] : $cols;
           $base = fn ($kind) => (float) ($single ? $months[$cur][$kind === 'in' ? 'income' : 'costs'] : $total[$kind === 'in' ? 'income' : 'costs']);
           $span = count($show) + 3;
@@ -219,7 +220,7 @@
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Category') }}</th><th>{{ __('Title') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
           <tbody>
-            @foreach ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td>{{ $p->categoryLabel() }}</td><td>{{ $p->title }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@endforeach
+            @foreach ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td>{{ $p->categoryLabel() }}</td><td>{{ $p->shownTitle() }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@endforeach
             @foreach ($food as $fd)<tr><td>{{ $ymLabel($fd->year, $fd->month) }}</td><td>{{ __('Food purchase') }}</td><td>{{ $fd->item }}</td><td class="num">{{ $rm($fd->total) }}</td></tr>@endforeach
           </tbody>
           <tfoot><tr><td colspan="3">{{ __('Total') }}</td><td class="num">{{ $rm($payments->sum('amount') + $food->sum('total')) }}</td></tr></tfoot>
@@ -237,7 +238,7 @@
       @case('transport')
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Category') }}</th><th>{{ __('Title') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
-          <tbody>@forelse ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td>{{ $p->categoryLabel() }}</td><td>{{ $p->title }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@empty<tr><td colspan="4" class="text-secondary">{{ __('No transport expenses.') }}</td></tr>@endforelse</tbody>
+          <tbody>@forelse ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td>{{ $p->categoryLabel() }}</td><td>{{ $p->shownTitle() }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@empty<tr><td colspan="4" class="text-secondary">{{ __('No transport expenses.') }}</td></tr>@endforelse</tbody>
           <tfoot><tr><td colspan="3">{{ __('Total') }}</td><td class="num">{{ $rm($payments->sum('amount')) }}</td></tr></tfoot>
         </table>
         @break

@@ -26,8 +26,8 @@
                 @foreach ($bankAccount->transactions as $transaction)
                   <tr>
                     <td>{{ $transaction->date }}</td>
-                    <td>{{ $transaction->description }}<br>
-                        <span class="text-small"><i>{{ $transaction->remarks }}</i></span>
+                    <td>{{ $transaction->shownDescription() }}<br>
+                        @unless ($transaction->hidesPerson())<span class="text-small"><i>{{ $transaction->remarks }}</i></span>@endunless
                         @if ($link = $transaction->sourceLink())
                           <br><a href="{{ $link[1] }}" class="text-xs"><i class="fa-solid fa-link me-1"></i>{{ $link[0] }}</a>
                         @endif

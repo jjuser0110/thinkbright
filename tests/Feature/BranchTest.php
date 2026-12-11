@@ -151,7 +151,7 @@ class BranchTest extends TestCase
         $salary = \App\Models\Salary::create(['user_id' => $teacher->id, 'month' => '01', 'year' => '2026', 'year_month' => '2026-01']);
         $salary->forceFill(['paid_at' => now()])->save();   // payslips are for paid salaries
 
-        $this->actingAs($this->user('admin', $this->puchong))->post(route('salary.pdfDetails'), ['salary_id' => $salary->id])
+        $this->actingAs($this->user('superadmin', null))->post(route('salary.pdfDetails'), ['salary_id' => $salary->id])
             ->assertOk()
             ->assertJsonPath('header.name', 'THINK BRIGHT PUCHONG')
             ->assertJsonPath('header.lines', ['8, Jalan Kenari 5,', '47100 Puchong', 'Contact : 03-8070 2266']);
@@ -183,8 +183,8 @@ class BranchTest extends TestCase
         $this->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))->assertOk()->assertSee('Puchong')
             ->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $bob->id)->value('id')))->assertDontSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $amy->id)->value('id')));
 
-        // A branch admin stays in their own branch whatever the link says.
+        // A branch admin has no Payroll at all (superadmin only), whatever the link says.
         $this->actingAs($this->user('admin', $this->kepong))->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))
-            ->assertOk()->assertDontSee('Puchong');
+            ->assertForbidden()->assertDontSee('Puchong');
     }
 }

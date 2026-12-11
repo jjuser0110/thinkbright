@@ -131,6 +131,9 @@ class UserController extends Controller
         return redirect()->back()->withSuccess(__('Password Changed!'));
     }
 
+    /** Monthly pay fields on the staff form: superadmin only. */
+    public const PAY_FIELDS = ['basic_salary', 'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis'];
+
     private function validated(Request $request, ?User $user = null): array
     {
         $rules = [
@@ -170,6 +173,12 @@ class UserController extends Controller
             $rules['username'] = ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users')];
         }
 
-        return $request->validate($rules);
+        $data = $request->validate($rules);
+        // Pay is set by the superadmin only: an admin's form has no salary fields, and posted ones are ignored.
+        if (! $request->user()->isSuperadmin()) {
+            $data = array_diff_key($data, array_flip(self::PAY_FIELDS));
+        }
+
+        return $data;
     }
 }

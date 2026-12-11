@@ -57,16 +57,37 @@ class TransportController extends Controller
         }
         $people = $people->sortBy(fn ($p) => ($p['is_teacher'] ? '1' : '0').$p['name']);
 
+        // "all" = a summary of every driver / teacher for the week (only when picked; the default stays the first driver).
         $person = $request->query('person');
-        $person = $person && $people->has($person) ? $person : $people->keys()->first();
-        $only = $request->query('day');
+        $person = $person === 'all' || ($person && $people->has($person)) ? $person : $people->keys()->first();
+        $only = $person === 'all' ? null : $request->query('day');
+
+        // Pickups (not cancelled, not on leave) per person per day, for the summary and the dropdown.
+        $counts = $people->map(fn ($p, $key) => $days->map(fn ($d) => $d['rows']->where('person_key', $key)
+            ->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()));
+
+        // Branch name per person, shown only when the superadmin views all branches.
+        $branches = collect();
+        if (\App\Support\BranchContext::viewingAll()) {
+            $ids = fn ($prefix) => $people->keys()->filter(fn ($k) => str_starts_with($k, $prefix))->map(fn ($k) => (int) substr($k, 1));
+            foreach (Driver::with('branch')->whereIn('id', $ids('d'))->get() as $d) {
+                $branches->put('d'.$d->id, $d->branch?->name);
+            }
+            foreach (User::with('branch')->whereIn('id', $ids('t'))->get() as $t) {
+                $branches->put('t'.$t->id, $t->branch?->name);
+            }
+        }
 
         return view('transport.driver', [
             'weekStart' => $monday,
             'people' => $people,
             'person' => $person,
+            'counts' => $counts,
+            'branches' => $branches,
             'days' => $days->map(function ($d) use ($person) {
-                $mine = $d['rows']->where('person_key', $person)->values();
+                $mine = $person === 'all'
+                    ? $d['rows']->reject(fn ($r) => $r['person_key'] === 'none')->values()
+                    : $d['rows']->where('person_key', $person)->values();
 
                 return $d + ['mine' => $mine, 'count' => $mine->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()];
             }),
@@ -126,7 +147,10 @@ class TransportController extends Controller
         return view('transport.index', [
             'assignments' => TransportAssignment::with(['student', 'school', 'driver', 'teacher'])->get()
                 ->sortBy(fn ($a) => [$a->personName() ?? '~', $a->time() ?? '', $a->school?->name ?? '', $a->student?->name ?? ''])->values(),
-            'drivers' => Driver::orderBy('name')->get(),
+            // All branches: grouped under each branch's name (see the view); otherwise by name only.
+            'drivers' => \App\Support\BranchContext::viewingAll()
+                ? Driver::with('branch')->get()->sortBy(fn ($d) => [$d->branch?->name ?? '~', $d->name])->values()
+                : Driver::orderBy('name')->get(),
         ]);
     }
 

@@ -73,6 +73,7 @@ class HandlingCommissionTest extends TestCase
 
     public function test_payslip_and_payroll_report_split_teaching_and_handling(): void
     {
+        $this->actingAs(User::forceCreate(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']));   // Payroll is superadmin only
         $this->get(route('salary.prefill', ['user_id' => $this->lim->id, 'year_month' => '2027-03']))->assertOk()
             ->assertJson(['commission' => '0.00', 'handling_commission' => '5.50']);
         $this->get(route('salary.prefill', ['user_id' => $this->amy->id, 'year_month' => '2027-03']))->assertOk()

@@ -92,13 +92,14 @@ class ParentController extends Controller
         $leave->save();
         $leave->markAttendance();
 
-        // The child's 1-to-1 teachers with a lesson in those days, and the branch admins, are told.
+        // The child's 1-to-1 teachers with a lesson in those days, the branch admins and every Super Admin are told.
         $teacherIds = collect(\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->get())
             ->filter(fn ($c) => collect(\Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date))->contains(fn ($d) => $d->dayOfWeekIso === (int) $c->day))
             ->pluck('teacher_id')->unique();
         if (! $leave->coversOneToOne()) $teacherIds = collect();
         $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
-        $admins = \App\Models\User::allBranches()->whereIn('role', ['admin'])->where('branch_id', $child->branch_id)->where('is_active', 1)->get();
+        $admins = \App\Models\User::allBranches()->where('is_active', 1)
+            ->where(fn ($q) => $q->where(fn ($a) => $a->where('role', 'admin')->where('branch_id', $child->branch_id))->orWhere('role', 'superadmin'))->get();
         foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('my_classes.index')));
         foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
 

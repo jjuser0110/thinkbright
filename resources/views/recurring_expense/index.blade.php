@@ -3,9 +3,10 @@
 @section('title', __('Monthly bills'))
 
 @section('body')
-<x-page-header :title="__('Monthly bills')">
+<x-page-header :subtitle="__('Bills you pay every month, like rent, internet or driver pay.')" :title="__('Monthly bills')">
   <a href="{{ route('recurring_expense.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add monthly bill') }}</a>
 </x-page-header>
+<x-filter-row table="#bills-table" />
 <div class="card">
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
@@ -21,7 +22,7 @@
       <table id="bills-table" class="table table-striped align-middle tb-list mb-0">
         <thead><tr>
           @allbranches<th>{{ __('Branch') }}</th>@endallbranches
-          <th>{{ __('What') }}</th><th>{{ __('Category') }}</th><th class="text-end">{{ __('Amount') }} (RM)</th><th>{{ __('How often') }}</th><th>{{ __('Paid from') }}</th><th>{{ __('From') }}</th><th></th>
+          <th>{{ __('What') }}</th><th>{{ __('Category') }}</th><th class="text-end">{{ __('Amount') }} (RM)</th><th>{{ __('How often') }}</th><th>{{ __('Paid from') }}</th><th>{{ __('From') }}</th><th class="no-sort text-end">{{ __('Action') }}</th>
         </tr></thead>
         <tbody>
           @foreach ($items as $r)
@@ -33,12 +34,12 @@
               <td>{{ $r->everyLabel() }} · {{ __('day :d', ['d' => $r->day]) }}</td>
               <td class="text-sm">{{ $r->bankAccount ? trim($r->bankAccount->bank?->name.' '.$r->bankAccount->account_name) : __('Cash') }}</td>
               <td class="text-sm">{{ $r->start_ym }}@if ($r->end_ym) – {{ $r->end_ym }}@endif</td>
-              <td class="text-nowrap">
-                <a href="{{ route('recurring_expense.edit', $r) }}" title="{{ __('Edit') }}" class="me-2"><i class="fas fa-pencil-alt"></i></a>
+              <td class="text-end"><x-actions>
+                <a href="{{ route('recurring_expense.edit', $r) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
                 <form method="POST" action="{{ route('recurring_expense.destroy', $r) }}" class="d-inline" onsubmit="return confirm(@js(__('Remove this regular expense? Expenses already recorded stay.')))">@csrf
-                  <button class="btn btn-link p-0 m-0 text-secondary" title="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
+                  <button class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button>
                 </form>
-              </td>
+              </x-actions></td>
             </tr>
           @endforeach
         </tbody>

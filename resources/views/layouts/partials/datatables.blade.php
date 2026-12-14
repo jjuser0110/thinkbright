@@ -15,7 +15,12 @@
       $table.each(function () {
         if (! $(this).closest('.table-responsive, .tb-table-wrap').length) { $(this).wrap('<div class="tb-table-wrap"></div>'); }
       });
-      $table.DataTable(Object.assign({ lengthChange: false, autoWidth: false, pageLength: 25 }, options, { language: language }));
+      // A search box in the filter row above the card (x-filter-row) replaces DataTables' own box;
+      // the "Showing x to y of z entries" line and the pages go in one footer row under the table.
+      var $search = $('[data-dt-search="' + @json($table) + '"]');
+      var dom = $search.length ? "<'tb-dt-body't><'tb-table-foot'ip>" : "f<'tb-dt-body't><'tb-table-foot'ip>";
+      var api = $table.DataTable(Object.assign({ lengthChange: false, autoWidth: false, pageLength: 25, dom: dom }, options, { language: language }));
+      $search.on('input search', function () { api.search(this.value).draw(); });
     });
   </script>
 @endpush

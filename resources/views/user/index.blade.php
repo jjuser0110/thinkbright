@@ -3,13 +3,20 @@
 @section('title', __('Staff & Teachers'))
 
 @section('body')
-<x-page-header :title="__('Staff & Teachers')">
-  <a href="{{ route('user.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
+<x-page-header :title="__('Staff & Teachers')" :subtitle="__('Teacher and admin accounts, who handles whom, and leave left this year.')">
+  <a href="{{ route('user.create') }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
 </x-page-header>
+{{-- Counts of the list below. --}}
+<div class="tb-stats mb-4">
+  <x-stat-card icon="staff" :label="__('Active staff')" :value="$user->where('is_active', true)->count()" :sub="__(':n inactive', ['n' => $user->where('is_active', false)->count()])" />
+  <x-stat-card icon="classes" :label="__('Teachers')" :value="$user->where('is_active', true)->where('role', '!=', 'admin')->count()" />
+  <x-stat-card icon="fa-user-shield" :label="__('Admins')" :value="$user->where('is_active', true)->where('role', 'admin')->count()" />
+</div>
+<x-filter-row table="#teacher-table" :placeholder="__('Search name, username or contact...')" />
 {{-- Handling teacher commission (%) is set on the Fee Setting page. --}}
 <div class="card">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('Teachers') }}</h6>
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Teachers') }}</h2>
   </div>
   <div class="card-body">
     <table id="teacher-table" class="table table-striped align-middle tb-list mb-0">
@@ -25,13 +32,13 @@
           <th class="text-center">{{ __('Annual leave') }}</th>
           <th class="text-center">{{ __('Sick leave') }}</th>
           <th>{{ __('Status') }}</th>
-          <th class="no-sort"></th>
+          <th class="no-sort text-end">{{ __('Action') }}</th>
         </tr>
       </thead>
       <tbody>
         @foreach ($user as $c)
           <tr>
-            <td>{{ $c->name }} @if ($c->role === 'admin')<span class="badge bg-gradient-secondary ms-1">{{ __('Admin') }}</span>@endif</td>
+            <td data-order="{{ $c->name }}"><span class="tb-cell-title d-inline">{{ $c->name }}</span> @if ($c->role === 'admin')<span class="tb-status tb-status-info ms-1">{{ __('Admin') }}</span>@endif</td>
             @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
             <td>{{ $c->username }}</td>
             <td>{{ $c->contact }}</td>

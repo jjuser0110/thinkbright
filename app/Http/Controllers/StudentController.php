@@ -26,6 +26,8 @@ class StudentController extends Controller
             'student' => $service ? $active->filter(fn ($s) => $service === 'one_to_one' ? $s->oneToOneClasses->isNotEmpty() : $s->{$service}) : $student,
             'service' => $service,
             'totals' => [
+                'students' => $active->count(),
+                'inactive' => $student->count() - $active->count(),
                 'daycare' => $active->where('daycare', true)->count(),
                 'bath_lunch' => $active->where('bath_lunch', true)->count(),
                 'transport' => $active->where('transport', true)->count(),

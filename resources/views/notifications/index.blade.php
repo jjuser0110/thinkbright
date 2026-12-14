@@ -3,7 +3,7 @@
 @section('title', __('Notifications'))
 
 @section('body')
-<x-page-header :title="__('Notifications')">
+<x-page-header :subtitle="__('Everything the app has told you.')" :title="__('Notifications')">
   @if (auth()->user()->unreadNotifications()->exists())
     <form method="POST" action="{{ route('notifications.read_all') }}">
       @csrf

@@ -4,7 +4,7 @@
 
 @section('body')
 <x-page-header :title="__('Dashboard')" :subtitle="__('Welcome back').', '.auth()->user()->name" />
-<div class="d-flex flex-wrap gap-3 mb-4">
+<div class="tb-stats">
   @foreach ([
     ['fa-chalkboard-user', __('My 1-to-1 classes'), $classCount, route('my_classes.index')],
     ['fa-sack-dollar', __('Commission this month'), 'RM '.number_format($commission, 2), route('my_classes.index')],

@@ -3,15 +3,15 @@
 @section('title', $class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class'))
 
 @section('body')
-<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" />
+<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" :subtitle="__('Student, teacher, weekly slot, fee and teacher commission.')" />
 <form method="POST" action="{{ $class->exists ? route('one_to_one.update', $class) : route('one_to_one.store') }}">
   @csrf
   @if (request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
   @if ($class->exists) @method('PUT') @endif
-  <div class="row g-4">
-    <div class="col-lg-7">
-      <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Class') }}</h6></div>
+  <div class="row g-4 tb-form-layout">
+    <div class="col-lg-8">
+      <div class="card mb-4">
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-chalkboard-user"></i>{{ __('Class') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-6">
@@ -67,7 +67,7 @@
             </div>
             @endif
             <div class="col-12" data-pick-wrap>
-              <button type="button" class="btn btn-sm bg-gradient-info mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
+              <button type="button" class="btn btn-sm btn-outline-primary mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
               <span class="text-xs text-secondary ms-2">{{ __('See when the teacher and the student are free, then click a time.') }}</span>
             </div>
             <div class="col-md-4">
@@ -94,18 +94,17 @@
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="col-lg-5">
-      <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Fee & commission') }}</h6></div>
-        <div class="card-body d-flex flex-column">
-          <div class="mb-3">
+      <div class="card">
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-money-bill"></i>{{ __('Fee & commission') }}</h2></div>
+        <div class="card-body">
+          <div class="row g-3">
+          <div class="col-md-6">
             <label class="form-label" for="per_lesson">{{ __('Fee per lesson (RM)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="per_lesson" placeholder="{{ __('Optional: fills the monthly fee') }}">
             <div class="form-text">{{ __('Monthly fee = per lesson × :n lessons (Fee Setting).', ['n' => $lessons]) }}</div>
           </div>
-          <div class="mb-3">
+          <div class="col-md-6">
             <label class="form-label tb-required" for="monthly_fee">{{ __('Fee (RM / month)') }}</label>
             <input type="number" step="0.01" min="0" class="form-control" id="monthly_fee" name="monthly_fee" value="{{ old('monthly_fee', $class->monthly_fee) }}" required>
             <div class="form-text">{{ __("Added to the student's monthly bill (1-to-1 column).") }}</div>
@@ -118,11 +117,21 @@
               </div>
             @endif
           </div>
-          <div class="mb-3">
+          <div class="col-md-6">
             <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
             <input type="number" step="0.01" min="0" max="100" class="form-control" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent ?? 50) }}" required>
           </div>
-          <div class="border-top pt-3 text-sm">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{-- Summary with the Save button: stays in view while scrolling on desktop, at the bottom on phones. --}}
+    <div class="col-lg-4">
+      <div class="card tb-summary-card">
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Class & fee summary') }}</h2></div>
+        <div class="card-body">
+          <div class="tb-summary text-sm">
             <div class="d-flex justify-content-between"><span>{{ __('1 week') }}</span><strong><span id="per-week">1</span> {{ __('time(s)') }}</strong></div>
             <div class="d-flex justify-content-between"><span>{{ __('1 month') }}</span><strong><span id="per-month">{{ $lessons }}</span> {{ __('time(s)') }}</strong></div>
             <div class="d-flex justify-content-between"><span>{{ __('Total fee per month') }}</span><strong>RM <span id="fee-total">0.00</span></strong></div>
@@ -133,9 +142,9 @@
             <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="is_active" name="is_active" value="1" @checked(old('is_active', $class->is_active ?? true))>
             <label class="form-check-label mb-0" for="is_active">{{ __('Active') }}</label>
           </div>
-          <div class="d-flex justify-content-end gap-2 mt-auto border-top pt-3">
-            <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
+          <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
             <a href="{{ request('back') && str_starts_with(request('back'), url('/')) ? request('back') : route('one_to_one.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+            <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
           </div>
         </div>
       </div>

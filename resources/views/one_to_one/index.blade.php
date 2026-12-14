@@ -3,20 +3,27 @@
 @section('title', __('1-to-1 Classes'))
 
 @section('body')
-<x-page-header :title="__('1-to-1 Classes')">
-  <a href="{{ route('one_to_one.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add class') }}</a>
+<x-page-header :title="__('1-to-1 Classes')" :subtitle="__('Private 1-to-1 lessons: teacher, weekly slot, fee and commission.')">
+  <a href="{{ route('one_to_one.create') }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add class') }}</a>
 </x-page-header>
+{{-- Totals of the list below (same filter). --}}
+<div class="tb-stats mb-4">
+  <x-stat-card icon="one_to_one" :label="__('Classes')" :value="$classes->count()" />
+  <x-stat-card icon="staff" :label="__('Teachers')" :value="$classes->pluck('teacher_id')->filter()->unique()->count()" />
+  <x-stat-card icon="fees" :label="__('Fees / month')" :value="'RM '.number_format($classes->sum('monthly_fee'), 2)" />
+  <x-stat-card icon="payroll" :label="__('Commission')" :value="'RM '.number_format($classes->sum(fn ($c) => $c->commissionAmount()), 2)" />
+</div>
 @if ($load->isNotEmpty())
-<div class="card mb-3">
-  <div class="card-header pb-0">
-    <h6 class="tb-card-title">{{ __('Teachers: 1-to-1 classes a week') }}</h6>
+<div class="card mb-4">
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Teachers: 1-to-1 classes a week') }}</h2>
   </div>
   <div class="card-body pt-3">
-    <div class="d-flex flex-wrap gap-2">
+    <div class="tb-chip-grid">
       @foreach ($load as $l)
-        <a href="{{ route('one_to_one.index', ['teacher_id' => $l->teacher->id]) }}" class="border rounded-3 px-3 py-2 text-decoration-none" style="min-width:11rem">
-          <div class="text-sm font-weight-bold text-dark">{{ $l->teacher->name }}</div>
-          <div class="text-xs">
+        <a href="{{ route('one_to_one.index', ['teacher_id' => $l->teacher->id]) }}" class="tb-chip-card {{ $teacherId == $l->teacher->id ? 'active' : '' }}">
+          <div class="tb-cell-title">{{ $l->teacher->name }}</div>
+          <div class="tb-cell-sub">
             <span class="font-weight-bold">{{ $l->classes }}</span> {{ __('class(es)') }}
             · {{ trans_choice(':count student|:count students', $l->students, ['count' => $l->students]) }}
           </div>
@@ -26,11 +33,8 @@
   </div>
 </div>
 @endif
-<div class="card">
-  <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('1-to-1 Classes') }}</h6>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <form method="GET" class="d-flex gap-2">
+<x-filter-row table="#o2o-table" :placeholder="__('Search student, teacher or subject...')">
+      <form method="GET">
         <select name="teacher_id" class="form-select form-select-sm tb-filter-select2" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
           <option value="">{{ __('All teachers') }}</option>
           @foreach ($teachers as $t)
@@ -43,7 +47,11 @@
           <option value="all" @selected($status === 'all')>{{ __('All') }}</option>
         </select>
       </form>
-    </div>
+</x-filter-row>
+
+<div class="card">
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('1-to-1 Classes') }}</h2>
   </div>
   <div class="card-body">
     <table id="o2o-table" class="table table-striped align-middle tb-list mb-0">
@@ -56,16 +64,16 @@
           <th class="text-end">{{ __('Fee / month') }}</th>
           <th class="text-end">{{ __('Commission') }}</th>
           <th>{{ __('Period') }}</th>
-          <th class="no-sort"></th>
+          <th class="no-sort text-end">{{ __('Action') }}</th>
         </tr>
       </thead>
       <tbody>
         @foreach ($classes as $c)
           <tr>
-            <td>@if ($c->student)<a href="{{ route('student.show', $c->student_id) }}">{{ $c->student->displayName() }}</a>@endif</td>
+            <td>@if ($c->student)<a href="{{ route('student.show', $c->student_id) }}" class="tb-cell-title">{{ $c->student->displayName() }}</a>@endif</td>
             <td>{{ $c->teacher?->name }}</td>
-            <td>{{ $c->subject }}</td>
-            <td data-order="{{ $c->day }}{{ $c->start_time }}">{{ $c->dayName() }} {{ $c->timeRange() }}</td>
+            <td><span class="tb-status tb-status-neutral">{{ $c->subject }}</span></td>
+            <td data-order="{{ $c->day }}{{ $c->start_time }}"><span class="tb-slot-chip"><i class="fa-regular fa-calendar"></i>{{ $c->dayName() }} {{ $c->timeRange() }}</span></td>
             <td class="text-end">{{ number_format($c->monthly_fee, 2) }}</td>
             <td class="text-end">{{ number_format($c->commissionAmount(), 2) }} <span class="text-xs text-secondary">({{ rtrim(rtrim(number_format($c->commission_percent, 2), '0'), '.') }}%)</span></td>
             <td class="text-sm">

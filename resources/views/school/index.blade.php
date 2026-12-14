@@ -3,9 +3,10 @@
 @section('title', __('School Setting'))
 
 @section('body')
-<x-page-header :title="__('School Setting')">
+<x-page-header :subtitle="__('Schools the students go to, and each school\'s transport fee.')" :title="__('School Setting')">
   <a href="{{ route('school.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add School') }}</a>
 </x-page-header>
+<x-filter-row table="#school-table" />
 <div class="card">
   <div class="card-body">
     <table id="school-table" class="table table-striped align-middle tb-list mb-0">
@@ -14,7 +15,7 @@
           <th>{{ __('Name') }}</th>
           <th class="text-end">{{ __('Transport fee (RM)') }}</th>
           <th class="text-end">{{ __('Students') }}</th>
-          <th class="no-sort"></th>
+          <th class="no-sort text-end">{{ __('Action') }}</th>
         </tr>
       </thead>
       <tbody>

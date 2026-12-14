@@ -4,13 +4,13 @@
 
 @section('body')
 @php $s = $student ?? null; @endphp
-<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name : null" />
+<x-page-header :title="$s ? __('Edit Student') : __('Add Student')" :subtitle="$s ? $s->name.' · '.__('Update student details, parent contacts and the services they use.') : __('Student details, parent contacts and the services they use.')" />
 <form method="POST" action="{{ $s ? route('student.update', $s) : route('student.store') }}" id="student-form">
   @csrf
-  <div class="row g-4">
-    <div class="col-xl-7">
-      <div class="card mb-4" id="details">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Student details') }}</h6></div>
+  <div class="row g-4 tb-form-layout">
+    <div class="col-xl-8">
+      <div class="card" id="details">
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-regular fa-id-card"></i>{{ __('Student details') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
             @include('branch._field', ['record' => $s, 'class' => 'col-md-12', 'hint' => __('To move this student to another branch, use Branches > Transfer.')])
@@ -64,7 +64,7 @@
       </div>
 
       <div class="card" id="parents">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Parents') }}</h6></div>
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-user-group"></i>{{ __('Parents') }}</h2></div>
         <div class="card-body">
           @foreach (['' => __('Parent 1'), '_2' => __('Parent 2')] as $sfx => $title)
             <p class="tb-overline mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
@@ -85,13 +85,13 @@
           @endforeach
         </div>
       </div>
-    </div>
 
-    <div class="col-xl-5">
       <div class="card" id="services">
-        <div class="card-header pb-0">
-          <h6 class="tb-card-title">{{ __('Daycare services') }}</h6>
-          <p class="tb-help mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
+        <div class="tb-card-head">
+          <div>
+            <h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-house-chimney"></i>{{ __('Daycare services') }}</h2>
+            <p class="tb-help mb-0">{{ __('Ticked services are charged every month. Leave the amount empty to use the default.') }}</p>
+          </div>
         </div>
         <div class="card-body">
           @php
@@ -123,7 +123,20 @@
               @endif
             </div>
           @endforeach
-          <div class="border-top pt-3 text-sm" data-summary>
+        </div>
+      </div>
+
+      @include('student._one_to_one')
+
+      <div class="mt-4">@include('layouts.partials.class_clash')</div>
+    </div>
+
+    {{-- Monthly fee summary with Back / Save: stays in view while scrolling on desktop, at the bottom on phones. --}}
+    <div class="col-xl-4">
+      <div class="card tb-summary-card">
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Monthly fee summary') }}</h2></div>
+        <div class="card-body">
+          <div class="text-sm" data-summary>
             <p class="tb-overline mb-2">{{ __('Monthly fee') }}</p>
             <div class="d-flex justify-content-between"><span>{{ __('Daycare services') }}</span><span>RM <span data-sum-services>0.00</span></span></div>
             <div class="d-flex justify-content-between"><span>{{ __('1-to-1 classes') }}</span><span>RM <span data-sum-classes>0.00</span></span></div>
@@ -135,19 +148,12 @@
               <p class="text-xs text-warning mb-0 mt-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Transport is ticked but this school has no transport fee set.') }}</p>
             @endif
           @endif
+          <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
+            <a href="{{ $s ? route('student.show', $s) : route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+            <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-
-  @include('student._one_to_one')
-
-  <div class="mt-4">@include('layouts.partials.class_clash')</div>
-  <div class="card position-sticky mt-4" style="bottom:.5rem;z-index:20">
-    <div class="card-body py-2 d-flex flex-wrap gap-2 align-items-center">
-      <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-      <a href="{{ $s ? route('student.show', $s) : route('student.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-      <span class="ms-auto text-sm">{{ __('Monthly fee') }}: <strong>RM <span data-sum-total>0.00</span></strong></span>
     </div>
   </div>
 </form>

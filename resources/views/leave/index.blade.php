@@ -4,16 +4,32 @@
 
 @section('body')
 <x-page-header :title="__('Leave Applications')" :subtitle="__('Approve or reject teachers\' leave. Approved leave moves their 1-to-1 lessons to the make-up list.')" />
+
+{{-- Counts per status (already loaded for the tabs); a card opens that list. --}}
+<div class="tb-stats mb-4">
+  @foreach ([
+    'pending' => ['fa-hourglass-half', __('Pending approval')],
+    'approved' => ['fa-circle-check', __('Approved')],
+    'rejected' => ['fa-circle-xmark', __('Rejected')],
+    'cancelled' => ['fa-ban', __('Cancelled')],
+  ] as $key => [$icon, $label])
+    <x-stat-card :icon="$icon" :label="$label" :value="$counts[$key] ?? 0" :href="route('leave.index', ['status' => $key])" :active="$status === $key" />
+  @endforeach
+</div>
+
+<nav class="tb-tabs" aria-label="{{ __('Status') }}">
+  @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled', 'all' => 'All'] as $key => $label)
+    <a href="{{ route('leave.index', ['status' => $key]) }}" class="{{ $status === $key ? 'active' : '' }}" @if ($status === $key) aria-current="page" @endif>
+      {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) <span class="tb-tab-count">{{ $counts[$key] }}</span>@endif
+    </a>
+  @endforeach
+</nav>
+
+<x-filter-row table="#leave-table" :placeholder="__('Search teacher or reason...')" />
+
 <div class="card">
-  <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('Leave Applications') }}</h6>
-    <div class="btn-group flex-wrap" role="group" aria-label="{{ __('Status') }}">
-      @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled', 'all' => 'All'] as $key => $label)
-        <a href="{{ route('leave.index', ['status' => $key]) }}" class="btn btn-sm mb-0 {{ $status === $key ? 'bg-gradient-primary text-white' : 'btn-outline-secondary' }}">
-          {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) ({{ $counts[$key] }})@endif
-        </a>
-      @endforeach
-    </div>
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Leave Applications') }}</h2>
   </div>
   <div class="card-body">
     <div class="table-responsive">
@@ -27,14 +43,14 @@
             <th class="text-center">{{ __('Balance') }}</th>
             <th>{{ __('Reason') }}</th>
             <th>{{ __('Status') }}</th>
-            <th style="min-width:230px"></th>
+            <th class="text-end" style="min-width:320px">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
           @foreach ($applications as $a)
             <tr>
-              <td class="text-sm">{{ $a->user->name }}</td>
-              <td class="text-sm">{{ $a->typeLabel() }}</td>
+              <td><span class="tb-cell-title">{{ $a->user->name }}</span></td>
+              <td><span class="tb-status tb-status-{{ ['annual' => 'info', 'sick' => 'warning'][$a->type] ?? 'neutral' }}">{{ $a->typeLabel() }}</span></td>
               <td class="text-sm text-nowrap">{{ $a->dateRange() }}
                 @if (in_array($a->status, ['pending', 'approved'], true))
                   {{-- 1-to-1 lessons this teacher has on those days: they go to the make-up list once approved. --}}
@@ -72,8 +88,8 @@
                   <form method="POST" class="d-flex gap-1 align-items-center">
                     @csrf
                     <input type="text" name="admin_remarks" class="form-control form-control-sm" placeholder="{{ __('Remark (optional)') }}" aria-label="{{ __('Remark') }}">
-                    <button type="submit" formaction="{{ route('leave.approve', $a) }}" class="btn btn-sm bg-gradient-success mb-0" title="{{ __('Approve') }}"><i class="fa-solid fa-check"></i></button>
-                    <button type="submit" formaction="{{ route('leave.reject', $a) }}" class="btn btn-sm bg-gradient-danger mb-0" title="{{ __('Reject') }}"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="submit" formaction="{{ route('leave.approve', $a) }}" class="btn btn-sm btn-primary mb-0 text-nowrap" title="{{ __('Approve') }}"><i class="fa-solid fa-check me-1"></i>{{ __('Approve') }}</button>
+                    <button type="submit" formaction="{{ route('leave.reject', $a) }}" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" title="{{ __('Reject') }}"><i class="fa-solid fa-xmark me-1"></i>{{ __('Reject') }}</button>
                   </form>
                 @endif
               </td>

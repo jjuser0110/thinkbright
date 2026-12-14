@@ -41,7 +41,7 @@
   <div class="card"><div class="card-body"><x-empty :message="__('No drivers yet.')" icon="transport" /></div></div>
 @else
   {{-- Mon-Fri of this week for this driver (or all drivers): tap a day to see only that day, tap it again for the whole week. --}}
-  <div class="row g-2 mb-3">
+  <div class="row g-2 tb-day-strip">
     @foreach ($days as $key => $d)
       @php $sel = $only === $key; @endphp
       <div class="col">
@@ -105,18 +105,18 @@
 
   {{-- Same as Lunch's whole-week list: one card per day in a single row, one numbered line per student. --}}
   @push('styles')<style>.tb-card-form .col-sm-3 { flex: 0 0 100%; max-width: 100%; } .tb-line { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; } .tb-line .tb-actions { gap: .5rem; } .tb-line .tb-actions i, .tb-line .tb-actions svg { font-size: .75rem; }</style>@endpush
-  <div class="row g-3">
+  <div class="tb-week-grid">
     @foreach ($days as $key => $d)
       @continue($only && $only !== $key)
       @php $trips = $d['mine']->groupBy(fn ($r) => ($r['time'] ?? '—').'|'.($r['school'] ?? '—')); $active = fn ($list) => $list->reject(fn ($r) => $r['cancelled'] || $r['on_leave']); @endphp
-      <div class="{{ $only ? 'col-md-8 col-lg-6' : 'col-md' }}">
-        <div class="card h-100 {{ $d['date']->isToday() ? 'border border-primary' : '' }}">
-          <div class="card-header pb-0 d-flex justify-content-between align-items-start gap-2">
+      <div class="tb-day-col">
+        <div class="card tb-day-card {{ $d['date']->isToday() ? 'tb-today' : '' }}">
+          <div class="tb-card-head align-items-start">
             <a href="{{ route('transport.driver', ['week' => $weekStart->toDateString(), 'person' => $person, 'day' => $only === $key ? null : $key]) }}" class="text-decoration-none">
               <h6 class="tb-card-title mb-0">{{ __($d['date']->format('l')) }} · {{ $d['date']->format('d M') }}</h6>
               <span class="text-xs text-secondary">{{ __(':count trip(s)', ['count' => $trips->filter(fn ($l) => $active($l)->isNotEmpty())->count()]) }}@if ($only) · {{ $people[$person]['name'] }}@endif</span>
             </a>
-            <span class="badge bg-gradient-primary">{{ $d['count'] }}</span>
+            <span class="badge bg-primary">{{ $d['count'] }}</span>
           </div>
           <div class="card-body pt-2">
             @forelse ($trips as $tripKey => $list)

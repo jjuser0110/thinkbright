@@ -22,7 +22,7 @@
 @endpush
 
 @section('body')
-<x-page-header :title="__('Activity Log')" />
+<x-page-header :subtitle="__('Who changed what, and when.')" :title="__('Activity Log')" />
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('activity_log.index') }}" class="row g-3 align-items-end">

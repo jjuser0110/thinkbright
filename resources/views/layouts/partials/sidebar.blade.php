@@ -42,7 +42,7 @@
     // Leave applications stays after Payroll, as before (the menu order is covered by SalaryRunTest).
     ['heading' => 'Daily', 'admin' => true],
     ['label' => 'Attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*', 'attendance.*'], 'admin' => true],
-    ['label' => 'Lunch', 'icon' => $icon('lunch'), 'route' => 'lunch.index', 'pattern' => ['lunch.*'], 'admin' => true],
+    ['label' => 'Lunch', 'icon' => $icon('lunch'), 'route' => 'lunch.week', 'pattern' => ['lunch.*'], 'admin' => true],
     ['label' => 'Transport', 'icon' => $icon('transport'), 'route' => 'transport.driver', 'pattern' => ['transport.*'], 'admin' => true],
     ['label' => 'Make-up classes', 'icon' => $icon('makeup'), 'route' => 'makeup.index', 'pattern' => ['makeup.*'], 'admin' => true, 'badge' => $waitingMakeup],
 
@@ -87,17 +87,32 @@
       if ($admin === false && $user->isAdmin()) return false;
       return true;
   };
+
+  // Top-bar breadcrumb: section heading / menu item / tab (shared with the top bar, which is drawn after this).
+  $crumbHeading = null; $crumbItem = null;
+  foreach ($menu as $item) {
+      if (! $visible($item)) continue;
+      if (isset($item['heading'])) { $heading = $item['heading']; continue; }
+      if (! \Illuminate\Support\Facades\Route::has($item['route'])) continue;
+      if (request()->routeIs(...$item['pattern'])) { $crumbHeading = $heading ?? null; $crumbItem = $item; break; }
+  }
+  $crumbTab = collect(\App\Support\Ui::currentTabs($user))->firstWhere('active', true);
+  \Illuminate\Support\Facades\View::share('tbCrumbs', $crumbItem ? [
+      'heading' => $crumbHeading,
+      'label' => $crumbItem['label'],
+      'url' => route($crumbItem['route']),
+      'tab' => $crumbTab['label'] ?? null,
+  ] : null);
 @endphp
 
-<aside class="sidenav navbar navbar-vertical navbar-expand-xs border-0 border-radius-xl my-3 fixed-start ms-3" id="sidenav-main">
-  <div class="sidenav-header" style="height:auto">
+<aside class="sidenav navbar navbar-vertical navbar-expand-xs fixed-start tb-sidebar" id="sidenav-main">
+  <div class="sidenav-header tb-side-brand">
     <i class="fas fa-times p-3 cursor-pointer text-secondary opacity-5 position-absolute end-0 top-0 d-none d-xl-none" aria-hidden="true" id="iconSidenav"></i>
-    <a class="navbar-brand m-0 text-center d-block py-3" href="{{ route('dashboard') }}">
-      <img src="{{ asset('tms-icon.png') }}" alt="" style="width:72px;height:72px;max-height:none;border-radius:16px;object-fit:cover">
-      <span class="d-block font-weight-bolder text-sm mt-2 lh-sm">{{ __('Tuition Management System') }}</span>
+    <a class="navbar-brand m-0 d-flex align-items-center" href="{{ route('dashboard') }}">
+      <img src="{{ asset('tms-icon.png') }}" alt="" class="tb-side-logo">
+      <span class="tb-side-name">{{ __('Tuition Management System') }}</span>
     </a>
   </div>
-  <hr class="horizontal dark mt-0">
   <div class="collapse navbar-collapse w-auto h-auto" id="sidenav-collapse-main">
     <ul class="navbar-nav">
       @foreach ($menu as $i => $item)
@@ -112,10 +127,8 @@
           @php $active = request()->routeIs(...$item['pattern']); @endphp
           <li class="nav-item">
             <a class="nav-link {{ $active ? 'active' : '' }}" href="{{ route($item['route']) }}" @if ($active) aria-current="page" @endif>
-              <div class="icon icon-shape icon-sm shadow border-radius-md bg-white text-center me-2 d-flex align-items-center justify-content-center">
-                <i class="fa-solid {{ $item['icon'] }} text-dark"></i>
-              </div>
-              <span class="nav-link-text ms-1">{{ __($item['label']) }}</span>
+              <i class="fa-solid {{ $item['icon'] }} tb-nav-icon" aria-hidden="true"></i>
+              <span class="nav-link-text">{{ __($item['label']) }}</span>
               @if (! empty($item['badge']))
                 <span class="tb-nav-badge" title="{{ __('Waiting') }}">{{ $item['badge'] }}</span>
               @endif
@@ -124,5 +137,13 @@
         @endif
       @endforeach
     </ul>
+  </div>
+  {{-- Who is signed in (the menu at the top right has Profile and Log Out). --}}
+  <div class="tb-side-user">
+    <span class="tb-user-icon" aria-hidden="true"><i class="fa-regular fa-user"></i></span>
+    <span class="tb-side-user-text">
+      <span class="tb-side-user-name">{{ $user->name }}</span>
+      <span class="tb-side-user-role">{{ __(ucfirst($user->role ?? 'user')) }}</span>
+    </span>
   </div>
 </aside>

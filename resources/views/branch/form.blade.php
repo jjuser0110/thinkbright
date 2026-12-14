@@ -3,13 +3,11 @@
 @section('title', $branch->exists ? __('Edit Branch') : __('Add Branch'))
 
 @section('body')
-<x-page-header :title="$branch->exists ? __('Edit Branch') : __('Add Branch')" />
-<div class="row">
-  <div class="col-lg-7">
-    <div class="card">
-      <div class="card-body">
+<x-page-header :title="$branch->exists ? __('Edit Branch') : __('Add Branch')" :subtitle="__('Each branch\'s name, address and who works there.')" />
         <form method="POST" action="{{ $branch->exists ? route('branch.update', $branch) : route('branch.store') }}">
           @csrf
+          <x-form-layout :title="__('Branch')" icon="branches" :back="$branch->exists ? route('branch.show', $branch) : route('branch.index')"
+            :summary="[__('Branch name') => 'name', __('Short code') => 'code', __('Business name') => 'display_name', __('Phone') => 'phone', __('Active') => 'is_active']">
           <div class="row g-3">
             <div class="col-md-8">
               <label class="form-label tb-required" for="name">{{ __('Branch name') }}</label>
@@ -40,21 +38,15 @@
               </div>
             </div>
           </div>
-          <div class="d-flex gap-2 mt-4">
-            <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-            <a href="{{ $branch->exists ? route('branch.show', $branch) : route('branch.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-          </div>
+          </x-form-layout>
         </form>
         @if ($branch->exists)
-          <hr class="horizontal dark my-4">
+<div class="row"><div class="col-lg-8"><div class="card"><div class="card-body">
           <form method="POST" action="{{ route('branch.destroy', $branch) }}" data-confirm="{{ __('Delete this branch?') }}">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-danger mb-0"><i class="fas fa-trash-alt me-1"></i>{{ __('Delete branch') }}</button>
             <div class="form-text">{{ __('Only an empty branch can be deleted. A branch with records can be set to Inactive instead.') }}</div>
           </form>
+</div></div></div></div>
         @endif
-      </div>
-    </div>
-  </div>
-</div>
 @endsection

@@ -6,10 +6,10 @@
   $currentBranch = \App\Support\BranchContext::current();
 @endphp
 
-<nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl tb-topbar" id="navbarBlur" navbar-scroll="true">
+<nav class="navbar navbar-main navbar-expand-lg px-0 shadow-none tb-topbar" id="navbarBlur" navbar-scroll="true">
   <div class="container-fluid py-1 px-3">
-    {{-- Left: the menu button on tablets and phones (no title here: each page shows its own in the page header). --}}
-    <div class="d-flex align-items-center">
+    {{-- Left: the menu button on tablets and phones, then a short breadcrumb (the page header below shows the full title). --}}
+    <div class="d-flex align-items-center gap-3 min-w-0">
       <a href="javascript:;" class="nav-link text-body p-0 d-xl-none tb-hamburger" id="iconNavbarSidenav" aria-label="{{ __('Menu') }}">
         <div class="sidenav-toggler-inner">
           <i class="sidenav-toggler-line"></i>
@@ -17,6 +17,36 @@
           <i class="sidenav-toggler-line"></i>
         </div>
       </a>
+      <nav class="tb-topcrumb d-flex" aria-label="{{ __('Breadcrumb') }}">
+        <a href="{{ route('dashboard') }}" class="tb-topcrumb-root">{{ __('Tuition Management System') }}</a>
+        @php
+          // Root / sidebar section / menu item / tab or sub page. The last part is plain text.
+          $c = $tbCrumbs ?? null;
+          $pageTitle = trim($__env->yieldContent('title'));
+          $parts = [];
+          if ($c) {
+              if ($c['heading']) $parts[] = [__($c['heading']), null];
+              $parts[] = [__($c['label']), $c['url']];
+              $title = html_entity_decode($pageTitle);
+              // A title that only repeats the menu item (e.g. "Lunch · Week") adds nothing.
+              $repeats = stripos($title, __($c['label'])) === 0;
+              $last = $c['tab'] ? __($c['tab']) : ($repeats ? null : $title);
+              if ($last && strcasecmp($last, __($c['label'])) !== 0) $parts[] = [$last, null];
+          } elseif ($pageTitle !== '') {
+              $parts[] = [html_entity_decode($pageTitle), null];
+          }
+        @endphp
+        @foreach ($parts as $i => [$text, $url])
+          <span class="tb-topcrumb-sep tb-topcrumb-root">/</span>
+          @if ($loop->last)
+            <span class="tb-topcrumb-current" aria-current="page">{{ $text }}</span>
+          @elseif ($url)
+            <a href="{{ $url }}" class="tb-topcrumb-root">{{ $text }}</a>
+          @else
+            <span class="tb-topcrumb-root">{{ $text }}</span>
+          @endif
+        @endforeach
+      </nav>
     </div>
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">
@@ -24,10 +54,10 @@
       {{-- Branch: the superadmin switches between branches; everyone else just sees theirs --}}
       @if ($user->isSuperadmin())
         <li class="nav-item dropdown d-flex align-items-center">
-          <a href="javascript:;" class="nav-link text-body p-0" id="branchDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Branch') }}">
-            <i class="fa-solid fa-code-branch fa-lg"></i>
-            <span class="text-sm ms-1 font-weight-bold">{{ $currentBranch?->name ?? __('All branches') }}</span>
-            <i class="fa-solid fa-caret-down text-xs ms-1"></i>
+          <a href="javascript:;" class="nav-link tb-top-select" id="branchDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Branch') }}">
+            <i class="fa-solid fa-code-branch"></i>
+            <span class="tb-top-select-text">{{ $currentBranch?->name ?? __('All branches') }}</span>
+            <i class="fa-solid fa-chevron-down tb-top-caret"></i>
           </a>
           <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="branchDropdown">
             <li class="px-2 pb-1 text-xs text-secondary">{{ __('Show data for') }}</li>
@@ -44,14 +74,14 @@
         </li>
       @elseif ($user->branch)
         <li class="nav-item d-flex align-items-center">
-          <span class="text-sm text-body" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch me-1"></i>{{ $user->branch->name }}</span>
+          <span class="tb-top-select" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch"></i><span class="tb-top-select-text">{{ $user->branch->name }}</span></span>
         </li>
       @endif
 
       {{-- Notifications --}}
       <li class="nav-item dropdown d-flex align-items-center">
         <a href="javascript:;" class="nav-link text-body p-0 position-relative" id="notifDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Notifications') }}">
-          <i class="fa-solid fa-bell fa-lg"></i>
+          <i class="fa-regular fa-bell fa-lg"></i>
           @if ($unreadCount)
             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger tb-badge">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>
           @endif
@@ -109,8 +139,9 @@
       {{-- User --}}
       <li class="nav-item dropdown d-flex align-items-center">
         <a href="javascript:;" class="nav-link text-body p-0 d-flex align-items-center" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <span class="avatar avatar-sm bg-gradient-primary rounded-circle me-2">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+          <span class="tb-user-icon me-2" aria-hidden="true"><i class="fa-regular fa-user"></i></span>
           <span class="d-none d-md-inline text-sm font-weight-bold">{{ $user->name }}</span>
+          <i class="fa-solid fa-chevron-down tb-top-caret ms-1 d-none d-md-inline"></i>
         </a>
         <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="userDropdown">
           <li class="px-2 pb-2 text-xs text-secondary">{{ $user->username }} · {{ __(ucfirst($user->role ?? 'user')) }}</li>

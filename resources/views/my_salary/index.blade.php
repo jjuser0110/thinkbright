@@ -4,6 +4,7 @@
 
 @section('body')
 <x-page-header :title="__('My Payslips')" :subtitle="__('Your payslips. Press the PDF button to download one.')" />
+<x-filter-row table="#my-salary-table" />
 <div class="card">
   <div class="card-body">
     @if ($salaries->isEmpty())

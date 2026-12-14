@@ -1,7 +1,8 @@
-{{-- Page title row: <x-page-header :title="__('Students')" :subtitle="..." :back="route(...)">actions</x-page-header> --}}
+{{-- Page title row: <x-page-header :title="__('Students')" :subtitle="..." :back="route(...)">actions</x-page-header>
+     The page's tab row (App\Support\Ui::tabGroups) is drawn right under the first header on the page. --}}
 @props(['title' => null, 'subtitle' => null, 'back' => null, 'crumbs' => []])
 <div {{ $attributes->merge(['class' => 'tb-page-header']) }}>
-  <div>
+  <div class="tb-page-heading">
     @if ($back || $crumbs)
       <div class="tb-breadcrumb">
         @if ($back)<a href="{{ $back }}"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Back') }}</a>@endif
@@ -18,3 +19,6 @@
     <div class="tb-page-actions">{{ $slot }}</div>
   @endif
 </div>
+@once
+  <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />
+@endonce

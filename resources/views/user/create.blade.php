@@ -6,10 +6,10 @@
 <x-page-header :title="isset($user) ? __('Edit Teacher') : __('Add Teacher')" :subtitle="isset($user) ? $user->name : null" />
 <form method="POST" action="{{ isset($user) ? route('user.update', $user) : route('user.store') }}">
   @csrf
-  <div class="row g-4">
-    <div class="col-lg-6">
-      <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Personal details') }}</h6></div>
+  <div class="row g-4 tb-form-layout">
+    <div class="col-lg-8">
+      <div class="card mb-4">
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-regular fa-id-card"></i>{{ __('Personal details') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
             @include('branch._field', ['record' => $user ?? null, 'hint' => __('To move this person to another branch, use Branches > Transfer.')])
@@ -56,11 +56,9 @@
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="col-lg-6">
-      <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Salary & leave') }}</h6></div>
+      <div class="card">
+        <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-calendar-check"></i>{{ __('Salary & leave') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
             <div class="col-md-12">
@@ -148,11 +146,33 @@
         </div>
       </div>
     </div>
-  </div>
 
-  <div class="tb-form-actions">
-    <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-    <a href="{{ route('user.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+    {{-- Summary with the Save button: stays in view while scrolling on desktop, at the bottom on phones. --}}
+    <div class="col-lg-4">
+      <div class="card tb-summary-card">
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Staff summary') }}</h2></div>
+        <div class="card-body">
+          <div class="text-center mb-3">
+            <span class="tb-user-icon tb-user-icon-lg" aria-hidden="true"><i class="fa-regular fa-user"></i></span>
+            <div class="tb-cell-title mt-2">{{ isset($user) ? $user->name : __('New teacher') }}</div>
+            @isset($user)<div class="tb-cell-sub">{{ $user->username }} · {{ __(ucfirst($user->role ?? 'teacher')) }}@if ($user->branch) · {{ $user->branch->name }}@endif</div>@endisset
+          </div>
+          @isset($user)
+            <div class="tb-summary text-sm">
+              <div class="d-flex justify-content-between"><span>{{ __('Status') }}</span><x-status :value="$user->is_active ? 'active' : 'inactive'" :label="$user->is_active ? __('Active') : __('Inactive')" /></div>
+              @if (method_exists($user, 'leaveBalance'))
+                <div class="d-flex justify-content-between"><span>{{ __('Annual leave') }}</span><strong>{{ $user->leaveBalance('annual') }} / {{ $user->leaveEntitlement('annual') }}</strong></div>
+                <div class="d-flex justify-content-between"><span>{{ __('Sick leave') }}</span><strong>{{ $user->leaveBalance('sick') }} / {{ (int) $user->no_of_sick_leave }}</strong></div>
+              @endif
+            </div>
+          @endisset
+          <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
+            <a href="{{ route('user.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+            <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </form>
 @endsection

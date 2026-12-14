@@ -7,65 +7,70 @@
 @endphp
 
 @section('body')
-<x-page-header :title="__('Attendance')" :subtitle="__('1-to-1 classes').' · '.__($month->format('F')).' '.$month->format('Y')" />
-<div class="card mb-4">
-  <div class="card-body py-3">
-    <form method="GET" class="row g-3 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label" for="month">{{ __('Month') }}</label>
-        <input type="month" class="form-control" id="month" name="month" value="{{ $month->format('Y-m') }}">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label" for="teacher_id">{{ __('Teacher') }}</label>
-        <select class="form-select" id="teacher_id" name="teacher_id">
-          <option value="">{{ __('All teachers') }}</option>
-          @foreach ($teachers as $t)
-            <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
-          @endforeach
-        </select>
-      </div>
-      <div class="col-md-3">
-        <label class="form-label" for="show">{{ __('Show') }}</label>
-        <select class="form-select" id="show" name="show">
-          <option value="all" @selected($show === 'all')>{{ __('All classes') }}</option>
-          <option value="not_marked" @selected($show === 'not_marked')>{{ __('Not marked only') }}</option>
-        </select>
-      </div>
-      <div class="col-md-3">
-        <button type="submit" class="btn bg-gradient-primary mb-0 w-100">{{ __('Show') }}</button>
-      </div>
-    </form>
-  </div>
+@php
+  $attStatus = $rows->map(fn ($r) => $r['marked']->first()?->status);
+  $attN = fn (array $st) => $attStatus->filter(fn ($v) => in_array($v, $st, true))->count();
+@endphp
+<x-page-header :title="__('Attendance')" :subtitle="__('1-to-1 classes').' · '.__($month->format('F')).' '.$month->format('Y').' · '.__(':n lesson(s)', ['n' => $rows->count()]).($notMarked ? ' · '.__(':count not marked', ['count' => $notMarked]) : '')" />
+
+{{-- Summary pills (same as daycare attendance). --}}
+<div class="tb-att-pills">
+  <span class="tb-att-pill is-present"><i class="fa-solid fa-check"></i>{{ __('Attended') }} <strong>{{ $attN(['present', 'late']) }}/{{ $rows->count() }}</strong></span>
+  <span class="tb-att-pill is-absent"><i class="fa-solid fa-xmark"></i>{{ __('Absent') }} <strong>{{ $attN(['absent']) }}</strong></span>
+  <span class="tb-att-pill is-leave"><i class="fa-solid fa-calendar-minus"></i>{{ __('On leave') }} <strong>{{ $attN(['leave']) }}</strong></span>
+  <span class="tb-att-pill is-cancelled"><i class="fa-solid fa-ban"></i>{{ __('Cancelled') }} <strong>{{ $attN(['cancelled']) }}</strong></span>
+  <span class="tb-att-pill"><i class="fa-solid fa-users"></i>{{ __('Total') }} <strong>{{ $rows->count() }}</strong></span>
 </div>
 
+<x-filter-row table="#att-sessions">
+  <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+    <input type="month" class="form-control form-control-sm w-auto" id="month" name="month" value="{{ $month->format('Y-m') }}" aria-label="{{ __('Month') }}" onchange="this.form.submit()">
+    <select class="form-select form-select-sm w-auto" id="teacher_id" name="teacher_id" aria-label="{{ __('Teacher') }}" onchange="this.form.submit()">
+      <option value="">{{ __('All teachers') }}</option>
+      @foreach ($teachers as $t)
+        <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
+      @endforeach
+    </select>
+    <select class="form-select form-select-sm w-auto" id="show" name="show" aria-label="{{ __('Show') }}" onchange="this.form.submit()">
+      <option value="all" @selected($show === 'all')>{{ __('All classes') }}</option>
+      <option value="not_marked" @selected($show === 'not_marked')>{{ __('Not marked only') }}</option>
+    </select>
+    <button type="submit" class="btn btn-sm btn-primary mb-0">{{ __('Show') }}</button>
+  </form>
+</x-filter-row>
 <div class="row g-4">
-  <div class="col-xl-7">
+  <div class="col-12">
     <div class="card">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Classes') }} <span class="text-secondary text-sm font-weight-normal">· {{ __($month->format('F')) }} {{ $month->format('Y') }}</span></h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Classes') }} <span class="text-secondary fw-normal">· {{ __($month->format('F')) }} {{ $month->format('Y') }}</span></h2>
         @if ($notMarked)
-          <span class="badge bg-gradient-warning">{{ __(':count not marked', ['count' => $notMarked]) }}</span>
+          <span class="badge bg-warning">{{ __(':count not marked', ['count' => $notMarked]) }}</span>
         @endif
       </div>
-      <div class="card-body table-responsive">
-        <table class="table align-middle mb-0" id="att-sessions">
+      <div class="card-body p-0 table-responsive">
+        <table class="table align-middle tb-list mb-0 tb-stack-sm" id="att-sessions">
           <thead>
             <tr>
+              <th>{{ __('Student') }}</th>
               <th>{{ __('Date') }}</th>
               <th>{{ __('Class') }}</th>
               <th>{{ __('Teacher') }}</th>
               <th>{{ __('Attendance') }}</th>
+              <th>{{ __('Last updated') }}</th>
             </tr>
           </thead>
           <tbody>
             @foreach ($rows as $r)
+              @php $m = $r['marked']->first(); $st = $r['class']->student; @endphp
               <tr>
+                <td>@if ($st)<span class="tb-att-name">{{ $st->name }}</span>@if ($st->c_name)<span class="tb-att-sub">{{ $st->c_name }}</span>@endif @else — @endif</td>
                 <td class="text-sm text-nowrap" data-order="{{ $r['date']->format('Y-m-d') }}{{ $r['class']->start_time }}">{{ $r['date']->format('d M') }} <span class="text-xs text-secondary">{{ __($r['date']->format('D')) }}</span><br><span class="text-xs text-secondary">{{ $r['class']->timeRange() }}</span></td>
                 <td class="text-sm">{{ \App\Support\ClassSessions::title($r['class']) }}</td>
                 <td class="text-sm">{{ $r['class']->teacher?->name ?? '-' }}</td>
                 <td class="text-sm" data-order="{{ $r['marked']->isEmpty() ? 0 : 1 }}">
-                  @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $r['marked']->first(), 'back' => request()->fullUrl()])
+                  @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $m, 'back' => request()->fullUrl()])
                 </td>
+                <td class="text-xs text-secondary text-nowrap" data-order="{{ $m?->updated_at?->format('YmdHi') }}">@if ($m){{ $m->updated_at?->format('d M H:i') }}<span class="d-block">{{ $m->markedBy?->name }}</span>@else — @endif</td>
               </tr>
             @endforeach
           </tbody>
@@ -74,11 +79,11 @@
     </div>
   </div>
 
-  <div class="col-xl-5">
+  <div class="col-12">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('attendance rate') }}</span></h6></div>
+      <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary fw-normal">· {{ __('attendance rate') }}</span></h2></div>
       <div class="card-body table-responsive">
-        <table class="table align-middle mb-0" id="att-students">
+        <table class="table align-middle tb-list mb-0" id="att-students">
           <thead>
             <tr>
               <th>{{ __('Student') }}</th>
@@ -106,6 +111,6 @@
     </div>
   </div>
 </div>
-@include('layouts.partials.datatables', ['table' => '#att-sessions', 'options' => ['order' => [[0, 'desc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No classes in this month.')]]])
+@include('layouts.partials.datatables', ['table' => '#att-sessions', 'options' => ['order' => [[1, 'desc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No classes in this month.')]]])
 @include('layouts.partials.datatables', ['table' => '#att-students', 'options' => ['order' => [[4, 'asc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No attendance marked in this month.')]]])
 @endsection

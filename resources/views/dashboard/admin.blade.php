@@ -36,7 +36,7 @@
 @endif
 
 {{-- 1. Head counts: the same tiles as the Students page (gradient icon, label, number). --}}
-<div class="d-flex flex-wrap gap-3 mb-4">
+<div class="tb-stats">
   @foreach ($stats as [$icon, $label, $value, $link])
     {{-- 1-to-1 uses the same icon as on the Students page. --}}
     <x-service-tile :icon="$icon === 'fa-chalkboard-user' ? \App\Support\Ui::icon('one_to_one') : $icon" :label="$label" :value="$value" :href="$link" />

@@ -9,7 +9,7 @@
   $toBank = $rows->filter(fn ($r) => $r->bank_tx)->sum('amount');
 @endphp
 {{-- 1. Which month and branch --}}
-<x-page-header :title="__('Other income').' '.$date->format('m/Y')">
+<x-page-header :subtitle="__('Money received besides school fees, e.g. room rent, workbooks, uniforms.')" :title="__('Other income').' '.$date->format('m/Y')">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('extra_received.index', ['month' => $date->copy()->subMonth()->format('Y-m')]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Previous month') }}">&lsaquo;</a>
     <form method="GET" action="{{ route('extra_received.index') }}"><input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Month received') }}"></form>
@@ -20,23 +20,21 @@
 <p class="tb-help mb-3"><i class="fa-solid fa-circle-info me-1"></i>{{ __('School fees are on Monthly Account; this page is for other money received, e.g. room rent.') }}</p>
 
 {{-- 2. The month at a glance --}}
-<div class="row g-3 mb-3">
+<div class="tb-stats">
   @foreach ([
     [__('Received this month'), 'RM '.$rm($rows->sum('amount')), __(':n entries', ['n' => $rows->count()]), 'fa-hand-holding-dollar', 'text-success'],
     [__('Into bank / cash'), 'RM '.$rm($toBank), __('Cash').' RM '.$rm($rows->sum('amount') - $toBank), 'fa-building-columns', ''],
     [__('Biggest'), $byCategory->keys()->first() ?? '-', $byCategory->isNotEmpty() ? 'RM '.$rm($byCategory->first()) : '', 'fa-chart-pie', ''],
   ] as [$label, $value, $sub, $icon, $color])
-    <div class="col-12 col-md-4">
-      <div class="card h-100"><div class="card-body p-3">
-        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-        <h5 class="mb-0 {{ $color }}">{{ $value }}</h5>
-        @if ($sub)<p class="text-xs text-secondary mb-0">{{ $sub }}</p>@endif
-      </div></div>
+    <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span><span class="tb-stat-label">{{ $label }}</span></div>
+      <div class="tb-stat-value {{ $color }}">{{ $value }}</div>
+      @if ($sub)<div class="tb-stat-sub">{{ $sub }}</div>@endif
     </div>
   @endforeach
 </div>
 
 {{-- 3. Everything received this month --}}
+<x-filter-row table="#income-table" />
 <div class="card">
   <div class="card-header pb-0">
     <h6 class="tb-card-title mb-1">{{ __('All income this month') }}</h6>
@@ -57,7 +55,7 @@
             <th>{{ __('Covers') }}</th>
             <th class="text-end">{{ __('Amount') }} (RM)</th>
             <th>{{ __('Paid into') }}</th>
-            <th class="no-sort"></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -71,11 +69,11 @@
               <td class="text-sm">{{ $c->coversText() }}</td>
               <td class="text-end">{{ $rm($c->amount) }}</td>
               <td class="text-sm">{{ $c->bank_tx ? trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) : __('Cash') }}</td>
-              <td class="text-end tb-act">
+              <td class="text-end"><x-actions>
                 <a href="{{ route('extra_received.edit', $c) }}" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
                 <a href="{{ route('extra_received.create', ['copy' => $c->id]) }}" title="{{ __('Next payment (copy this)') }}"><i class="fa-solid fa-copy"></i></a>
-                <button type="button" title="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this income?')))){ window.location.href='{{ route('extra_received.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
-              </td>
+                <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this income?')))){ window.location.href='{{ route('extra_received.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+              </x-actions></td>
             </tr>
           @endforeach
         </tbody>

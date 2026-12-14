@@ -19,9 +19,9 @@
   .tb-cal-free1 { background:#F0FDF4 !important; color:#047857 !important; box-shadow:none !important; }
   .tb-cal-free2 { background:#DCFCE7 !important; color:#047857 !important; box-shadow:none !important; }
   .tb-cal-free3 { background:#BBF7D0 !important; color:#065F46 !important; box-shadow:none !important; }
-  .tb-cal-chosen { background:#cb0c9f !important; color:#fff !important; box-shadow:none !important; }
+  .tb-cal-chosen { background:#7c3aed !important; color:#fff !important; box-shadow:none !important; }
   .tb-cal-head { background:#fdf2fa !important; color:#a30a80 !important; font-weight:700; }
-  .tb-cal-pending { outline:2px solid #cb0c9f; outline-offset:-2px; font-weight:700; }
+  .tb-cal-pending { outline:2px solid #7c3aed; outline-offset:-2px; font-weight:700; }
   .tb-cal-none { background:#FAFAFA !important; color:#94A3B8 !important; box-shadow:none !important; }
   [data-cal-grid] td.tb-free:hover { outline:2px solid #86EFAC; outline-offset:-2px; }
 </style>

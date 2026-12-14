@@ -9,7 +9,7 @@
   <div class="row g-4">
     <div class="col-xl-8 d-flex flex-column gap-4">
       <div class="card">
-        <div class="card-header pb-0"><h6 class="tb-card-title"><i class="fa-solid fa-child-reaching me-1"></i>{{ __('Daycare') }}</h6></div>
+        <div class="card-header pb-0"><h6 class="tb-card-title"><i class="fa-solid fa-house-chimney me-1"></i>{{ __('Daycare') }}</h6></div>
         <div class="card-body row g-3">
           <div class="col-sm-6">
             <label class="form-label" for="daycare_fee">{{ __('Daycare (RM / month)') }}</label>

@@ -18,7 +18,7 @@
 <button type="button" class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center no-print" style="height:2.125rem" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
 </x-page-header>
 {{-- Mon-Fri of this week: tap a day to open its pickups. --}}
-<div class="row g-2 mb-4 no-print">
+<div class="row g-2 tb-day-strip no-print">
   @foreach ($weekDays as $w)
     @php $sel = $w['date']->isSameDay($date); @endphp
     <div class="col">

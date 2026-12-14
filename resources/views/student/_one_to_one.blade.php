@@ -17,7 +17,7 @@
     @if ($existing->isNotEmpty())
       <div class="table-responsive mb-3">
         <table class="table align-middle mb-0">
-          <thead><tr><th>{{ __('Subject') }}</th><th>{{ __('Teacher') }}</th><th>{{ __('Day & time') }}</th><th class="text-end">{{ __('Fee / month') }}</th><th class="text-end">{{ __('Commission') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ __('Subject') }}</th><th>{{ __('Teacher') }}</th><th>{{ __('Day & time') }}</th><th class="text-end">{{ __('Fee / month') }}</th><th class="text-end">{{ __('Commission') }}</th><th class="text-end">{{ __('Action') }}</th></tr></thead>
           <tbody>
             @foreach ($existing as $c)
               <tr>
@@ -27,7 +27,7 @@
                 <td class="text-sm text-end" data-existing-fee="{{ in_array($c->id, $stop, true) ? 0 : (float) $c->monthly_fee }}">{{ number_format($c->monthly_fee, 2) }}</td>
                 <td class="text-sm text-end">{{ rtrim(rtrim(number_format((float) $c->commission_percent, 2), '0'), '.') }}% <span class="text-xs text-secondary">(RM {{ number_format((float) $c->monthly_fee * (float) $c->commission_percent / 100, 2) }})</span></td>
                 <td class="text-sm text-end text-nowrap">
-                  <a href="{{ route('one_to_one.edit', [$c, 'back' => route('student.edit', $s).'#one-to-one']) }}" class="btn btn-link text-secondary p-0 mb-0 me-3" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} {{ $c->subject }}"><i class="fa-solid fa-pen-to-square"></i></a>
+                  <x-actions class="me-2"><a href="{{ route('one_to_one.edit', [$c, 'back' => route('student.edit', $s).'#one-to-one']) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} {{ $c->subject }}"><i class="fas fa-pencil-alt"></i></a></x-actions>
                   <label class="mb-0"><input type="checkbox" name="stop_classes[]" value="{{ $c->id }}" @checked(in_array($c->id, $stop, true))> {{ __('Stop from today') }}</label>
                 </td>
               </tr>

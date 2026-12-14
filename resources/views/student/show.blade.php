@@ -17,8 +17,8 @@
 <div class="row g-4">
   <div class="col-xl-7">
     <div class="card mb-4">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Student details') }}</h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Student details') }}</h2>
         <a href="{{ route('student.edit', $student) }}#details" class="btn btn-link btn-sm text-secondary p-0 mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>
       </div>
       <div class="card-body text-sm">
@@ -34,8 +34,8 @@
 
     {{-- Parents --}}
     <div class="card mb-4">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Parents') }}</h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Parents') }}</h2>
         @if (auth()->user()->isAdmin())<a href="{{ route('student.edit', $student) }}#parents" class="btn btn-link btn-sm text-secondary p-0 mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>@endif
       </div>
       <div class="card-body text-sm">
@@ -90,8 +90,8 @@
   <div class="col-xl-5">
     {{-- Daycare services --}}
     <div class="card mb-4">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Daycare services') }} &amp; {{ __('monthly fees') }}</h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Daycare services') }} &amp; {{ __('monthly fees') }}</h2>
         @if (auth()->user()->isAdmin())<a href="{{ route('student.edit', $student) }}#services" class="btn btn-link btn-sm text-secondary p-0 mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Edit') }}</a>@endif
       </div>
       <div class="card-body text-sm">
@@ -117,7 +117,7 @@
 
     @if ($transfers->isNotEmpty())
       <div class="card">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Branch history') }}</h6></div>
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Branch history') }}</h2></div>
         <div class="card-body text-sm">
           @foreach ($transfers as $t)
             <p class="mb-1">{{ $t->created_at->format('d M Y') }}: {{ $t->fromBranch?->name ?? '-' }} → {{ $t->toBranch?->name }}@if ($t->note) <span class="text-secondary">({{ $t->note }})</span>@endif</p>
@@ -128,20 +128,20 @@
   </div>
 </div>
 <div class="row g-4">
-  <div class="col-12">
+  <div class="col-12 tb-stack">
     {{-- Classes --}}
     <div class="card mb-4" id="one-to-one-card">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('1-to-1 classes') }}</h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('1-to-1 classes') }}</h2>
         @if (auth()->user()->isAdmin())
           <div class="d-flex gap-2">
-            <a href="{{ route('one_to_one.create', ['student_id' => $student->id, 'back' => route('student.show', $student).'#one-to-one-card']) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add 1-to-1 class') }}</a>
+            <a href="{{ route('one_to_one.create', ['student_id' => $student->id, 'back' => route('student.show', $student).'#one-to-one-card']) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add 1-to-1 class') }}</a>
             <a href="{{ route('student.edit', $student) }}#one-to-one" class="btn btn-sm btn-outline-primary mb-0"><i class="fas fa-pencil-alt me-1"></i>{{ __('Change classes') }}</a>
           </div>
         @endif
       </div>
-      <div class="card-body table-responsive">
-        <table class="table align-middle mb-0">
+      <div class="card-body p-0 table-responsive">
+        <table class="table align-middle tb-list mb-0">
           <thead>
             <tr><th>{{ __('Class') }}</th><th>{{ __('Days & time') }}</th><th>{{ __('Teacher') }}</th><th class="text-end">{{ __('Fee / month') }}</th>@if (auth()->user()->isAdmin())<th class="text-end">{{ __('Teacher commission') }}</th>@endif<th>{{ __('Period') }}</th></tr>
           </thead>
@@ -178,8 +178,8 @@
 
     {{-- Attendance --}}
     <div class="card mb-4">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Attendance') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('since :date', ['date' => $since->format('d M Y')]) }}</span></h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Attendance') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('since :date', ['date' => $since->format('d M Y')]) }}</span></h2>
         @if ($attendanceRate !== null)
           <h5 class="mb-0 {{ $attendanceRate < 80 ? 'text-danger' : 'text-success' }}">{{ $attendanceRate }}%</h5>
         @endif
@@ -190,7 +190,7 @@
         @else
           <div class="d-flex flex-wrap gap-2 mb-3">
             @foreach (\App\Models\ClassAttendance::STATUSES as $value => $label)
-              <span class="badge bg-gradient-{{ $statusColor[$value] }}">{{ __($label) }} {{ $attendanceCounts[$value] ?? 0 }}</span>
+              <span class="badge bg-{{ $statusColor[$value] }}">{{ __($label) }} {{ $attendanceCounts[$value] ?? 0 }}</span>
             @endforeach
           </div>
           @if ($missed->isNotEmpty())
@@ -198,7 +198,7 @@
             @foreach ($missed as $a)
               <p class="text-sm mb-1">
                 {{ $a->date->format('d M Y') }} · {{ $a->attendable ? \App\Support\ClassSessions::title($a->attendable) : '-' }}
-                <span class="badge bg-gradient-{{ $statusColor[$a->status] }} ms-1">{{ __(\App\Models\ClassAttendance::STATUSES[$a->status]) }}</span>
+                <span class="badge bg-{{ $statusColor[$a->status] }} ms-1">{{ __(\App\Models\ClassAttendance::STATUSES[$a->status]) }}</span>
                 @if ($a->note)<span class="text-secondary">· {{ $a->note }}</span>@endif
               </p>
             @endforeach
@@ -209,12 +209,12 @@
 
     {{-- Leave the parents applied for in the parent portal (last 12 months), read-only. --}}
     <div class="card mb-4" id="parent-leave-card">
-      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Leave from parents') }}</h6></div>
+      <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Leave from parents') }}</h2></div>
       <div class="card-body text-sm">
         @forelse ($leaves as $l)
           <p class="mb-1">
             {{ $l->dateRange() }}
-            @if ($l->coversLabel())<span class="badge bg-gradient-secondary ms-1">{{ $l->coversLabel() }}</span>@endif
+            @if ($l->coversLabel())<span class="badge bg-secondary ms-1">{{ $l->coversLabel() }}</span>@endif
             · {{ $l->reason }}
             <span class="text-xs text-secondary">· {{ __('Applied by') }} {{ $l->appliedBy?->name ?? '-' }}</span>
           </p>
@@ -226,16 +226,16 @@
 
     {{-- Bills --}}
     <div class="card">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Bills') }}</h6>
+      <div class="tb-card-head">
+        <h2 class="tb-card-title">{{ __('Bills') }}</h2>
         @if ($unpaid > 0)
           <span class="text-danger font-weight-bold">{{ __('Unpaid') }}: RM {{ $rm($unpaid) }}</span>
         @elseif ($bills->isNotEmpty())
           <span class="text-success text-sm"><i class="fa-solid fa-check me-1"></i>{{ __('All paid') }}</span>
         @endif
       </div>
-      <div class="card-body table-responsive">
-        <table class="table align-middle mb-0" id="bills-table">
+      <div class="card-body p-0 table-responsive">
+        <table class="table align-middle tb-list mb-0" id="bills-table">
           <thead>
             <tr>
               <th>{{ __('Month') }}</th>
@@ -243,7 +243,7 @@
               <th class="text-end">{{ __('Total') }}</th>
               <th>{{ __('Paid on') }}</th>
               <th>{{ __('Receipt') }}</th>
-              <th></th>
+              <th class="no-sort text-end">{{ __('Action') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -260,7 +260,7 @@
                   @else - @endif
                 </td>
                 <td class="text-sm">{{ $b->receipt_no ?? '-' }}</td>
-                <td class="text-end">@if ($b->month)<a href="{{ route('account_month.edit', $b->month) }}" class="text-body" title="{{ __('Open month') }}"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>@endif</td>
+                <td class="text-end">@if ($b->month)<x-actions><a href="{{ route('account_month.edit', $b->month) }}" title="{{ __('Open month') }}" aria-label="{{ __('Open month') }}"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></x-actions>@endif</td>
               </tr>
             @endforeach
           </tbody>

@@ -7,6 +7,7 @@
         @foreach (\App\Models\DaycareTimetable::DAYS as $day => $name)
           <th class="text-center {{ $day === $today ? 'tb-today' : '' }}">
             {{ __($name) }}
+            <span class="tb-day-count">{{ __(':n activities', ['n' => count($week[$day] ?? [])]) }}</span>
             @if ($editable)
               <a href="{{ route('timetable.create', ['day' => $day]) }}" class="ms-1 text-primary no-print" title="{{ __('Add slot') }}"><i class="fa-solid fa-circle-plus"></i></a>
             @endif

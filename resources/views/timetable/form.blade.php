@@ -5,14 +5,12 @@
 
 
 @section('body')
-<x-page-header :title="$slot->exists ? __('Edit timetable slot') : __('Add timetable slot')" />
-<div class="row">
-  <div class="col-lg-6">
-    <div class="card">
-      <div class="card-body">
+<x-page-header :title="$slot->exists ? __('Edit timetable slot') : __('Add timetable slot')" :subtitle="__('One activity in the weekly daycare timetable.')" />
         <form method="POST" action="{{ $slot->exists ? route('timetable.update', $slot) : route('timetable.store') }}">
           @csrf
           @if ($slot->exists) @method('PUT') @endif
+          <x-form-layout :title="__('Timetable slot')" icon="timetable" :back="route('timetable.index')"
+            :summary="[__('Day') => 'day', __('Start') => 'start_time', __('End') => 'end_time', __('Activity') => 'activity', __('Teacher in charge') => 'teacher_id']">
           <div class="row g-3">
             @include('branch._field', ['record' => $slot, 'class' => 'col-md-12'])
             <div class="col-md-4">
@@ -50,15 +48,8 @@
             </div>
           </div>
           <div class="mt-4">@include('layouts.partials.class_clash')</div>
-          <div class="tb-form-actions">
-            <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-            <a href="{{ route('timetable.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-          </div>
+          </x-form-layout>
         </form>
-      </div>
-    </div>
-  </div>
-</div>
 @endsection
 
 @push('scripts')

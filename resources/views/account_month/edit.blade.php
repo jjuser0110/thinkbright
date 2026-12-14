@@ -62,13 +62,10 @@
   </div>
 </x-page-header>
 
-<div class="row g-3 mb-3" id="summary">
+<div class="tb-stats" id="summary">
   @foreach ([['students', __('Students'), 'fa-users', ''], ['billed', __('Billed'), 'fa-file-invoice', ''], ['paid', __('Paid'), 'fa-check', 'text-success'], ['unpaid', __('Unpaid'), 'fa-hourglass-half', 'text-danger'], ['notsent', __('Not sent yet'), 'fa-paper-plane', 'text-warning']] as [$key, $label, $icon, $color])
-    <div class="col-6 col-md">
-      <div class="card h-100"><div class="card-body p-3">
-        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-        <h6 class="mb-0 {{ $color }}" data-sum="{{ $key }}">-</h6>
-      </div></div>
+    <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span><span class="tb-stat-label">{{ $label }}</span></div>
+      <div class="tb-stat-value {{ $color }}" data-sum="{{ $key }}">-</div>
     </div>
   @endforeach
 </div>
@@ -101,7 +98,7 @@
             <th>{{ __('Remarks') }}</th>
             <th class="text-center">{{ __('Receipt') }}</th>
             <th class="text-center">{{ __('Copy') }}</th>
-            <th></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -145,10 +142,10 @@
                 <span class="d-none" data-receipt-no>{{ $a->paid ? $a->receipt_no : '' }}</span>
               </td>
               <td class="text-center text-nowrap">
-                <button type="button" class="tb-act" data-copy title="{{ __('Copy message') }}"><i class="fa-regular fa-copy"></i></button>
+                <button type="button" class="tb-act" data-copy title="{{ __('Copy message') }}"><i class="fa-solid fa-copy"></i></button>
               </td>
-              <td class="text-center">
-                <button type="button" class="tb-act text-danger" title="{{ __('Delete') }}" onclick="if (confirm(@js(__('Remove this student from this month?')))) { window.location.href = @js(route('account_month.destroy_specific_acc', $a)); }"><i class="fas fa-trash-alt"></i></button>
+              <td class="text-end">
+                <x-actions><button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if (confirm(@js(__('Remove this student from this month?')))) { window.location.href = @js(route('account_month.destroy_specific_acc', $a)); }"><i class="fas fa-trash-alt"></i></button></x-actions>
               </td>
             </tr>
           @endforeach

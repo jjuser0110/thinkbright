@@ -9,12 +9,13 @@
   $days = array_map('intval', old('days', $a->days ?? []));
   $picked = array_map('intval', old('student_ids', $a->student_id ? [$a->student_id] : []));
 @endphp
-<div class="card">
-  <div class="card-header pb-0"><h6 class="tb-card-title">{{ $a->exists ? __('Edit transport assignment') : __('Add transport assignment') }}</h6></div>
-  <div class="card-body">
-    <form method="POST" action="{{ $a->exists ? route('transport.update', $a) : route('transport.store') }}" class="row g-3">
+<x-page-header :title="$a->exists ? __('Edit transport assignment') : __('Add transport assignment')" :subtitle="__('Who picks up which students from which school, and on which days.')" />
+    <form method="POST" action="{{ $a->exists ? route('transport.update', $a) : route('transport.store') }}">
       @csrf
       @if ($a->exists) @method('PUT') @endif
+      <x-form-layout :title="__('Transport assignment')" icon="transport" :back="route('transport.index')"
+        :summary="[__('School (pickup place)') => 'school_id', __('Driver') => 'person', __('Pickup time') => 'pickup_time', __('Students') => 'student_ids']">
+      <div class="row g-3">
       <div class="col-md-4">
         <label class="form-label" for="school_id">{{ __('School (pickup place)') }}</label>
         <select class="form-select" id="school_id" name="school_id" data-school-filter>
@@ -80,13 +81,9 @@
         <label class="form-label" for="note">{{ __('Note') }}</label>
         <input type="text" class="form-control" id="note" name="note" maxlength="255" value="{{ old('note', $a->note) }}">
       </div>
-      <div class="col-12 d-flex gap-2">
-        <button class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-        <a href="{{ route('transport.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
       </div>
+      </x-form-layout>
     </form>
-  </div>
-</div>
 @push('scripts')
 <script>
   (function () {

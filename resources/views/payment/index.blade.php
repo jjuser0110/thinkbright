@@ -11,30 +11,27 @@
   $billsLeftRm = $regular->reject(fn ($r) => $r->recorded || $r->isSkipped($ym))->sum(fn ($r) => (float) $r->amount);
 @endphp
 {{-- 1. Which month and branch --}}
-<x-page-header :title="__('Expenses').' '.$date->format('m/Y')">
+<x-page-header :title="__('Expenses').' '.$date->format('m/Y')" :subtitle="__('Monthly bills, staff lunch, transport and other branch spending.')">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('payment.index', ['month' => $date->copy()->subMonth()->format('Y-m'), 'tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Previous month') }}">&lsaquo;</a>
     <form method="GET" action="{{ route('payment.index') }}"><input type="hidden" name="tab" value="{{ $tab }}">
       <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Month') }}"></form>
     <a href="{{ route('payment.index', ['month' => $date->copy()->addMonth()->format('Y-m'), 'tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Next month') }}">&rsaquo;</a>
-    <a href="{{ route('payment.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add expense') }}</a>
+    <a href="{{ route('payment.create') }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add expense') }}</a>
   </div>
 </x-page-header>
 
 {{-- 2. The month at a glance --}}
-<div class="row g-3 mb-3">
+<div class="tb-stats">
   @foreach ([
     [__('Spent this month'), 'RM '.$rm($all->sum('amount')), __(':n entries', ['n' => $all->count()]), 'fa-receipt', ''],
     [__('Monthly bills'), $regular->isEmpty() ? '-' : __(':done of :total done', ['done' => $billsDone->count(), 'total' => $regular->count()]),
       $billsLeft ? __(':n still to pay', ['n' => $billsLeft]).($billsLeftRm ? ' · RM '.$rm($billsLeftRm) : '') : ($regular->isEmpty() ? __('none set up yet') : __('all done')), 'fa-list-check', $billsLeft ? 'text-warning' : 'text-success'],
     [__('Biggest'), $byCategory->keys()->first() ?? '-', $byCategory->isNotEmpty() ? 'RM '.$rm($byCategory->first()) : '', 'fa-chart-pie', ''],
   ] as [$label, $value, $sub, $icon, $color])
-    <div class="col-12 col-md-4">
-      <div class="card h-100"><div class="card-body p-3">
-        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-        <h5 class="mb-0 {{ $color }}">{{ $value }}</h5>
-        @if ($sub)<p class="text-xs text-secondary mb-0">{{ $sub }}</p>@endif
-      </div></div>
+    <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span><span class="tb-stat-label">{{ $label }}</span></div>
+      <div class="tb-stat-value {{ $color }}">{{ $value }}</div>
+      @if ($sub)<div class="tb-stat-sub">{{ $sub }}</div>@endif
     </div>
   @endforeach
 </div>
@@ -42,11 +39,19 @@
 {{-- 3. Monthly bills to tick off --}}
 @include('payment._regular')
 
-{{-- 4. Everything spent this month --}}
-<div class="card" id="all-expenses">
+{{-- 4. Everything spent this month: search on the left, category chips on the right --}}
+<x-filter-row table="#expense-table" :placeholder="__('Search expenses, branch or category...')" id="all-expenses">
+  <nav class="tb-chips" aria-label="{{ __('Category') }}">
+    <a class="{{ $tab === 'all' ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym]) }}#all-expenses">{{ __('All') }} ({{ $all->count() }})</a>
+    @foreach (\App\Models\Payment::TABS as $key => [$label])
+      <a class="{{ $tab === $key ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym, 'tab' => $key]) }}#all-expenses">{{ __($label) }} ({{ $all->filter(fn ($p) => $p->tab() === $key)->count() }})</a>
+    @endforeach
+  </nav>
+</x-filter-row>
+<div class="card">
   {{-- Title and the total of what is listed, on one line --}}
-  <div class="card-header pb-0 d-flex flex-wrap justify-content-between align-items-baseline gap-2">
-    <h6 class="tb-card-title">{{ __('All expenses this month') }}</h6>
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('All expenses this month') }}</h2>
     <div class="text-sm">
       @if ($tab !== 'all')
         <strong>{{ __(\App\Models\Payment::TABS[$tab][0]) }} {{ __('total') }}: RM {{ $rm($payment->sum('amount')) }}</strong> <span class="text-secondary">({{ $payment->count() }})</span>
@@ -55,21 +60,16 @@
       @endif
     </div>
   </div>
-  <div class="card-body pt-3">
-    {{-- Filter: same pill tabs as the rest of the app; each shows how many entries it has --}}
-    <nav class="tb-page-tabs shadow-none p-0 mb-2" aria-label="{{ __('Category') }}">
-      <a class="{{ $tab === 'all' ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym]) }}#all-expenses">{{ __('All') }} ({{ $all->count() }})</a>
-      @foreach (\App\Models\Payment::TABS as $key => [$label])
-        <a class="{{ $tab === $key ? 'active' : '' }}" href="{{ route('payment.index', ['month' => $ym, 'tab' => $key]) }}#all-expenses">{{ __($label) }} ({{ $all->filter(fn ($p) => $p->tab() === $key)->count() }})</a>
-      @endforeach
-    </nav>
-    {{-- Where the money went, by category (whole month) --}}
-    @if ($byCategory->isNotEmpty())
-      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  {{-- Where the money went, by category (whole month) --}}
+  @if ($byCategory->isNotEmpty())
+    <div class="tb-card-strip">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="tb-overline">{{ __('By category') }}</span>
         @foreach ($byCategory as $label => $sum)<span class="tb-status tb-status-neutral">{{ $label }} · RM {{ $rm($sum) }}</span>@endforeach
       </div>
-    @endif
+    </div>
+  @endif
+  <div class="card-body">
     <div class="table-responsive">
       <table id="expense-table" class="table table-sm table-striped align-middle tb-list tb-stack-sm">
         <thead>
@@ -80,7 +80,7 @@
             <th>{{ __('Category') }}</th>
             <th class="text-end">{{ __('Amount') }} (RM)</th>
             <th>{{ __('Paid from') }}</th>
-            <th class="no-sort"></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>

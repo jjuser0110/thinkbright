@@ -15,10 +15,10 @@
     <a href="{{ route('lunch.index') }}" class="btn btn-sm btn-outline-secondary">{{ __('Today') }}</a>
   @endif
 </form>
-<a href="{{ route('lunch.week', ['week' => $date->copy()->startOfWeek()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center" style="height:2.125rem"><i class="fa-solid fa-list me-1"></i>{{ __('Whole week list') }}</a>
+<a href="{{ route('lunch.week', ['week' => $date->copy()->startOfWeek()->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0 d-inline-flex align-items-center" style="height:2.125rem"><i class="fa-solid fa-arrow-left me-1"></i>{{ __('Back to week') }}</a>
 </x-page-header>
 {{-- Mon-Fri of this week: tap a day to open its list. "+n / -n" = changed from the usual list on that date. --}}
-<div class="row g-2 mb-4">
+<div class="row g-2 tb-day-strip">
   @foreach ($weekDays as $w)
     @php $sel = $w['date']->isSameDay($date); @endphp
     <div class="col">

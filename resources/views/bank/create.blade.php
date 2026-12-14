@@ -3,31 +3,16 @@
 @section('title', isset($bank) ? __('Edit Bank') : __('Add Bank'))
 
 @section('body')
-<script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" />
-<div>
-  <div class="card">
-      <div class="card-body p-3">
-        <div class="row">
-
-            <form enctype="multipart/form-data" @if (isset($bank)) method="post" action="{{ route('bank.update', $bank) }}" @else method="post" action="{{ route('bank.store') }}" @endif>
-              @csrf
-              <div class="form-group row">
-                <div class="col-sm-6 margin_top">
-                <label class="form-label tb-required" for="name">{{ __('Bank Name') }}</label>
-                <input type="text" class="form-control" id="name" name="name" placeholder="{{ __('Bank Name') }}" @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
-                </div>
-              </div>
-              <div class="form-group row">
-                <div class="col-sm-12 margin_top">
-                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
-                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ route('bank.index') }}">{{ __('Back') }}</a>
-                </div>
-              </div>
-            </form>
-        </div>
+<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" :subtitle="__('Bank names used for bank accounts and staff salaries.')" />
+<form enctype="multipart/form-data" @if (isset($bank)) method="post" action="{{ route('bank.update', $bank) }}" @else method="post" action="{{ route('bank.store') }}" @endif>
+  @csrf
+  <x-form-layout :title="__('Bank')" icon="banks" :back="route('bank.index')" :summary="[__('Bank Name') => 'name']">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label tb-required" for="name">{{ __('Bank Name') }}</label>
+        <input type="text" class="form-control" id="name" name="name" placeholder="{{ __('Bank Name') }}" @if(isset($bank)) value="{{$bank->name}}" @endif required autocomplete="off">
       </div>
     </div>
-</div>
-
+  </x-form-layout>
+</form>
 @endsection

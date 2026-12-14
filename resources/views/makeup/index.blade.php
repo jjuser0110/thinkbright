@@ -4,16 +4,34 @@
 
 @section('body')
 <x-page-header :title="__('Make-up Classes')" :subtitle="__('Lessons missed because the teacher is on leave, or the student was marked Absent / On leave, are listed here by themselves.')" />
+
+{{-- Counts per status (already loaded for the tabs); a card opens that list. --}}
+<div class="tb-stats mb-4">
+  @foreach ([
+    'waiting' => ['fa-hourglass-half', __('Waiting to arrange')],
+    'scheduled' => ['fa-calendar-check', __('Scheduled')],
+    'done' => ['fa-circle-check', __('Done')],
+    'skipped' => ['fa-circle-xmark', __('Cancelled')],
+  ] as $key => [$icon, $label])
+    <x-stat-card :icon="$icon" :label="$label" :value="$counts[$key] ?? 0" :href="route('makeup.index', ['status' => $key])" :active="$status === $key" />
+  @endforeach
+</div>
+
+{{-- Status tabs --}}
+
+<nav class="tb-tabs" aria-label="{{ __('Status') }}">
+  @foreach (\App\Models\MakeupLesson::STATUSES + ['all' => 'All'] as $key => $label)
+    <a href="{{ route('makeup.index', ['status' => $key]) }}" class="{{ $status === $key ? 'active' : '' }}" @if ($status === $key) aria-current="page" @endif>
+      {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) <span class="tb-tab-count">{{ $counts[$key] }}</span>@endif
+    </a>
+  @endforeach
+</nav>
+
+<x-filter-row table="#makeup-table" :placeholder="__('Search student, class or reason...')" />
+
 <div class="card">
-  <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('Make-up Classes') }}</h6>
-    <div class="btn-group flex-wrap" role="group" aria-label="{{ __('Status') }}">
-      @foreach (\App\Models\MakeupLesson::STATUSES + ['all' => 'All'] as $key => $label)
-        <a href="{{ route('makeup.index', ['status' => $key]) }}" class="btn btn-sm mb-0 {{ $status === $key ? 'bg-gradient-primary text-white' : 'btn-outline-secondary' }}">
-          {{ __($label) }}@if ($key !== 'all' && ($counts[$key] ?? 0)) ({{ $counts[$key] }})@endif
-        </a>
-      @endforeach
-    </div>
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Make-up Classes') }}</h2>
   </div>
   <div class="card-body">
     <div class="table-responsive">
@@ -32,7 +50,7 @@
           @foreach ($lessons as $m)
             @php $class = $m->oneToOneClass; @endphp
             <tr>
-              <td class="text-sm">{{ $m->student?->name }}<br><span class="text-xs text-secondary">{{ $class->subject }}</span></td>
+              <td><span class="tb-cell-title">{{ $m->student?->name }}</span><span class="tb-cell-sub">{{ $class->subject }}</span></td>
               <td class="text-sm text-nowrap">{{ $m->missed_date->format('D d M') }} · {{ $class->timeRange() }}<br><span class="text-xs text-secondary">{{ $class->teacher?->name }}</span></td>
               <td class="text-sm">{{ $m->reasonLabel() }}</td>
               <td class="text-sm">
@@ -52,8 +70,8 @@
                 @if ($m->attendance === 'present')<br><span class="text-xs text-success">{{ __('Student came') }}</span>@endif
               </td>
               <td class="text-end text-nowrap">
-                <a href="{{ route('makeup.edit', $m) }}" class="btn btn-sm mb-0 {{ $m->status === 'waiting' ? 'bg-gradient-primary' : 'btn-outline-secondary' }}">
-                  {{ $m->status === 'waiting' ? __('Arrange') : __('Change') }}
+                <a href="{{ route('makeup.edit', $m) }}" class="btn btn-sm mb-0 {{ $m->status === 'waiting' ? 'btn-primary' : 'btn-outline-secondary' }}">
+                  @if ($m->status === 'waiting')<i class="fa-solid fa-plus me-1"></i>@endif{{ $m->status === 'waiting' ? __('Arrange') : __('Change') }}
                 </a>
                 @if (in_array($m->status, ['scheduled', 'done'], true))
                   <form method="POST" action="{{ route('makeup.done', $m) }}" class="d-inline">

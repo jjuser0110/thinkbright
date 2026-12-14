@@ -20,60 +20,59 @@
 
 <form method="POST" action="{{ route('daycare_attendance.save', $date->toDateString()) }}" id="att-form">
   @csrf
+  {{-- Summary pills (same on 1-to-1 attendance). --}}
+  <div class="tb-att-pills">
+    <span class="tb-att-pill is-present"><i class="fa-solid fa-check"></i>{{ __('Attended') }} <strong><span data-count="present">{{ $counts['present'] ?? 0 }}</span>/{{ $students->count() }}</strong></span>
+    <span class="tb-att-pill is-absent"><i class="fa-solid fa-xmark"></i>{{ __('Absent') }} <strong data-count="absent">{{ $counts['absent'] ?? 0 }}</strong></span>
+    <span class="tb-att-pill is-leave"><i class="fa-solid fa-calendar-minus"></i>{{ __('On leave') }} <strong data-count="leave">{{ $counts['leave'] ?? 0 }}</strong></span>
+    <span class="tb-att-pill"><i class="fa-solid fa-users"></i>{{ __('Total') }} <strong>{{ $students->count() }}</strong></span>
+  </div>
   <div class="card">
-    <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-      <div class="text-sm">
-        <span class="badge bg-gradient-success me-1">{{ __('Attended') }} <span data-count="present">{{ $counts['present'] ?? 0 }}</span></span>
-        <span class="badge bg-gradient-danger me-1">{{ __('Absent') }} <span data-count="absent">{{ $counts['absent'] ?? 0 }}</span></span>
-        <span class="badge bg-gradient-secondary me-1">{{ __('On leave') }} <span data-count="leave">{{ $counts['leave'] ?? 0 }}</span></span>
-        <span class="text-secondary">{{ __(':count students', ['count' => $students->count()]) }}</span>
-      </div>
+    <div class="tb-card-head">
+      <h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary fw-normal">· {{ __(':count students', ['count' => $students->count()]) }}</span></h2>
       @if ($students->isNotEmpty())
         <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone else attended') }}</button>
       @endif
     </div>
-    <div class="card-body table-responsive">
-      <table class="table align-middle mb-0 tb-stack-sm">
+    <div class="card-body p-0 table-responsive">
+      <table class="table align-middle tb-list mb-0 tb-stack-sm">
         <thead>
           <tr>
             <th>{{ __('Student') }}</th>
             @allbranches<th>{{ __('Branch') }}</th>@endallbranches
             <th>{{ __('Status') }}</th>
             <th>{{ __('Note') }}</th>
+            <th>{{ __('Last updated') }}</th>
           </tr>
         </thead>
         <tbody>
           @forelse ($students as $s)
             @php $mark = $marks->get($s->id); $current = old('status.'.$s->id, $mark?->status); @endphp
             <tr>
-              <td class="text-sm">{{ $s->displayName() }}@unless ($s->bath_lunch)<span class="text-xs text-secondary d-block">{{ __('no lunch') }}</span>@endunless</td>
+              <td><span class="tb-att-name">{{ $s->name }}</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif @unless ($s->bath_lunch)<span class="tb-att-sub">{{ __('no lunch') }}</span>@endunless</td>
               @allbranches<td class="text-sm">{{ $s->branch?->name }}</td>@endallbranches
-              <td>
-                <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="{{ __('Status') }}">
-                  @foreach (\App\Models\DaycareAttendance::STATUSES as $value => $label)
-                    @php $color = \App\Models\ClassAttendance::COLORS[$value]; @endphp
-                    <input type="radio" class="btn-check" name="status[{{ $s->id }}]" id="d{{ $s->id }}{{ $value }}" value="{{ $value }}" @checked($current === $value)>
-                    <label class="btn btn-outline-{{ $color }} mb-0" for="d{{ $s->id }}{{ $value }}">{{ __($label) }}</label>
-                  @endforeach
-                </div>
-                <input type="hidden" name="status[{{ $s->id }}]" value="" disabled data-empty>
-              </td>
+              <td>@include('attendance._seg', ['statuses' => \App\Models\DaycareAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'd'])</td>
               <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
+              <td class="text-xs text-secondary text-nowrap">@if ($mark){{ $mark->updated_at?->format('d M H:i') }}<span class="d-block">{{ $mark->markedBy?->name }}</span>@else — @endif</td>
             </tr>
           @empty
-            <tr><td colspan="4"><x-empty :message="__('No daycare students.')" icon="daycare" /></td></tr>
+            <tr><td colspan="5"><x-empty :message="__('No daycare students.')" icon="daycare" /></td></tr>
           @endforelse
         </tbody>
       </table>
-      @if ($marks->isNotEmpty())
-        @php $last = $marks->sortByDesc('updated_at')->first(); @endphp
-        <p class="tb-help mt-3 mb-0">{{ __('Last saved by :name on :time.', ['name' => $last->markedBy?->name ?? '-', 'time' => $last->updated_at->format('d M Y H:i')]) }}</p>
+    </div>
+    <div class="tb-att-foot">
+      <span class="tb-help mb-0">
+        @if ($marks->isNotEmpty())
+          @php $last = $marks->sortByDesc('updated_at')->first(); @endphp
+          {{ __('Last saved by :name on :time.', ['name' => $last->markedBy?->name ?? '-', 'time' => $last->updated_at->format('d M Y H:i')]) }}
+        @endif
+      </span>
+      @if ($students->isNotEmpty())
+        <button type="submit" class="btn btn-primary mb-0">{{ __('Save attendance') }}</button>
       @endif
     </div>
   </div>
-  @if ($students->isNotEmpty())
-    <x-form-actions><button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save attendance') }}</button></x-form-actions>
-  @endif
 </form>
 
 @push('scripts')

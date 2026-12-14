@@ -3,7 +3,7 @@
 @section('title', __('My Leave'))
 
 @section('body')
-<x-page-header :title="__('My Leave')" />
+<x-page-header :subtitle="__('Apply for leave and see what is left this year.')" :title="__('My Leave')" />
 <div class="row g-4">
   <div class="col-lg-5">
     @include('my_leave._balances')

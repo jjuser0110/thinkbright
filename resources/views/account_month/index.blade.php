@@ -6,6 +6,7 @@
   <a href="{{ route('account_month.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }}</a>
 </x-page-header>
 {{-- One row per month. Open a month to bill every student (new students are added when it opens). --}}
+<x-filter-row table="#account-months" />
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
     <h6 class="tb-card-title">{{ __('Months') }}</h6>
@@ -22,7 +23,7 @@
             <th class="text-end">{{ __('Total billed') }} (RM)</th>
             <th class="text-end">{{ __('Paid') }} (RM)</th>
             <th class="text-end">{{ __('Not paid yet') }} (RM)</th>
-            <th class="no-sort"></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -36,10 +37,10 @@
               <td class="text-end">{{ number_format((float) $c->total, 2) }}</td>
               <td class="text-end text-success">{{ number_format((float) $c->paid, 2) }}</td>
               <td class="text-end">@if ($unpaid > 0)<span class="text-warning fw-bold">{{ number_format($unpaid, 2) }}</span>@else<span class="text-secondary">0.00</span>@endif</td>
-              <td class="text-end tb-act">
+              <td class="text-end"><x-actions>
                 <a href="{{ route('account_month.edit', $c) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a>
-                <button type="button" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Delete this month and all its bills?')))){ window.location.href='{{ route('account_month.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
-              </td>
+                <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Delete this month and all its bills?')))){ window.location.href='{{ route('account_month.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+              </x-actions></td>
             </tr>
           @endforeach
         </tbody>

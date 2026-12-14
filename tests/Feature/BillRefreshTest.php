@@ -66,7 +66,7 @@ class BillRefreshTest extends TestCase
 
         // Edited from the student form: the fee changes on the bill and we go back to the student form.
         $back = route('student.edit', $this->ali).'#one-to-one';
-        $this->get(route('student.edit', $this->ali))->assertOk()->assertSee('fa-pen-to-square', false)
+        $this->get(route('student.edit', $this->ali))->assertOk()->assertSee('fa-pencil-alt', false)
             ->assertSee(e(route('one_to_one.edit', [$class, 'back' => $back])), false);
         $this->put(route('one_to_one.update', $class), ['student_id' => $this->ali->id, 'teacher_id' => $this->amy->id, 'subject' => 'Maths', 'day' => 1,
             'start_time' => '15:00', 'end_time' => '16:30', 'monthly_fee' => 240, 'commission_percent' => 50, 'start_date' => '2027-01-01', 'is_active' => 1, 'back' => $back])

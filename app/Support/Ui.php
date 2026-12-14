@@ -14,10 +14,10 @@ class Ui
     /** One icon per thing, used in the sidebar, tiles, tabs and buttons. */
     public const ICONS = [
         // Services (same as the Students page tiles and switches)
-        'daycare' => 'fa-child-reaching',
+        'daycare' => 'fa-house-chimney',
         'bath_lunch' => 'fa-utensils',
-        'transport' => 'fa-van-shuttle',
-        'one_to_one' => 'fa-user',
+        'transport' => 'fa-bus',
+        'one_to_one' => 'fa-book-open',
         'money' => 'fa-sack-dollar',
         // Pages
         'dashboard' => 'fa-house',
@@ -50,7 +50,7 @@ class Ui
         'add' => 'fa-plus',
         'view' => 'fa-eye',
         'edit' => 'fa-pencil-alt',
-        'delete' => 'fa-trash',
+        'delete' => 'fa-trash-alt',
         'print' => 'fa-print',
         'pdf' => 'fa-file-pdf',
         'search' => 'fa-magnifying-glass',

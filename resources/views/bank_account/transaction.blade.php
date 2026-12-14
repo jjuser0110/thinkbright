@@ -7,6 +7,7 @@
   <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
   <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
 </x-page-header>
+<x-filter-row table="#example1" />
 <div>
   <div class="card">
     <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Transactions') }}</h6></div>
@@ -19,7 +20,7 @@
                   <th>{{ __('Date') }}</th>
                   <th>{{ __('Description') }}</th>
                   <th class="text-end">{{ __('Amount') }} (RM)</th>
-                  <th></th>
+                  <th class="no-sort text-end">{{ __('Action') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -40,17 +41,18 @@
                             <span class="text-danger">{{ $transaction->amount }}</span>
                         @endif
                     </td>
-                    <td>
+                    <td class="text-end">
                       @if ($transaction->source_type)
                         <span class="text-xs text-secondary" title="{{ __('Change it from the linked record.') }}">{{ __('Linked') }}</span>
                       @else
-                        <a style="text-decoration: none; color: inherit;" onclick="openTransactionModal('{{ $transaction->type }}', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}', {{ $transaction->id }}, {{ $transaction->amount }}, '{{ $transaction->date }}', '{{ $transaction->remarks }}')" title="{{ __('Edit') }}" role="button">
+                        <x-actions>
+                        <a href="javascript:void(0)" onclick="openTransactionModal('{{ $transaction->type }}', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}', {{ $transaction->id }}, {{ $transaction->amount }}, '{{ $transaction->date }}', '{{ $transaction->remarks }}')" title="{{ __('Edit') }}" role="button">
                             <i class="fas fa-pencil-alt"></i>
                         </a>
-                        &nbsp;&nbsp;
                         @if(Auth::user()->role == "superadmin")
-                            <button type="button" style="background: none; padding: 0px; border: none; color: inherit;" onclick="if(confirm(@js(__('Are you sure you want to delete?')))){ window.location.href='{{ route('bank_account.transaction.destroy', $transaction) }}' }"><i class="fas fa-trash-alt"></i></button>
+                            <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Are you sure you want to delete?')))){ window.location.href='{{ route('bank_account.transaction.destroy', $transaction) }}' }"><i class="fas fa-trash-alt"></i></button>
                         @endif
+                        </x-actions>
                       @endif
                     </td>
                   </tr>

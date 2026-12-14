@@ -5,12 +5,12 @@
 @section('body')
 <x-page-header :title="__('Lunch')" :subtitle="__('Week').' · '.$weekStart->format('d M').' – '.$weekStart->copy()->addDays(4)->format('d M Y')">
   @include('one_to_one._week_nav')
-  <a href="{{ route('lunch.index', ['date' => $weekStart->toDateString()]) }}" class="btn btn-sm btn-outline-secondary mb-0">{{ __('Back to Lunch') }}</a>
+  <a href="{{ route('lunch.index', ['date' => now()->isWeekday() ? now()->toDateString() : $weekStart->toDateString()]) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-pen me-1"></i>{{ __('Edit a day') }}</a>
 </x-page-header>
-<p class="tb-help mb-3">{{ __('Tap a day to see only that day. Changes for one date are made on that day\'s list and do not change the usual plan.') }}</p>
+<p class="tb-help mb-3">{{ __('Press Edit on a day to add or remove names for that date. It does not change the usual plan.') }}</p>
 
 {{-- Counts for the week: tap a day to show its list alone. --}}
-<div class="row g-2 mb-3">
+<div class="row g-2 tb-day-strip">
   @foreach ($days as $key => $d)
     <div class="col">
       <a href="{{ request()->fullUrlWithQuery(['day' => $only === $key ? null : $key]) }}" class="card text-center text-decoration-none h-100 {{ $only === $key ? 'border border-primary' : '' }} {{ $d['date']->isToday() ? 'tb-today' : '' }}">
@@ -25,21 +25,22 @@
   @endforeach
 </div>
 
-<div class="row g-3">
+{{-- One equal card per school day: title, count line, names, then Edit. --}}
+<div class="tb-week-grid">
   @foreach ($days as $key => $d)
     @continue($only && $only !== $key)
-    <div class="{{ $only ? 'col-md-8 col-lg-6' : 'col-md' }}">
-      <div class="card h-100">
-        <div class="card-header pb-0 d-flex justify-content-between align-items-start gap-2">
+      <div class="card tb-day-card {{ $d['date']->isToday() ? 'tb-today' : '' }}">
+        <div class="tb-card-head align-items-start">
           <div>
-            <h6 class="tb-card-title mb-0">{{ __($d['date']->format('l')) }} · {{ $d['date']->format('d M') }}</h6>
+            <h2 class="tb-card-title mb-0">{{ __($d['date']->format('l')) }} <span class="text-secondary fw-normal">· {{ $d['date']->format('d M') }}</span></h2>
             <span class="text-xs text-secondary">
               @if (! $d['saved']) {{ __('Usual list') }} @elseif ($d['auto']) {{ __('Usual list') }} ({{ __('Auto') }}) @else {{ __('Changed for this date') }} @endif
             </span>
           </div>
-          <span class="badge bg-gradient-primary">{{ $d['count'] }}</span>
+          <span class="badge bg-primary">{{ $d['count'] }}</span>
         </div>
-        <div class="card-body pt-2">
+        <div class="card-body">
+          <p class="text-xs text-secondary mb-2">{{ $d['students']->count() }} {{ __('Students') }} · {{ $d['teachers']->count() }} {{ __('Teachers') }}</p>
           <p class="tb-overline mb-1">{{ __('Students') }} ({{ $d['students']->count() }})</p>
           @forelse ($d['students'] as $i => $s)
             <div class="text-sm">{{ $i + 1 }}. {{ $s->name }}@if (isset($s->bath_lunch) && ! $s->bath_lunch) <span class="badge bg-gradient-warning ms-1">{{ __('per meal') }}</span>@endif</div>
@@ -54,11 +55,10 @@
             <p class="text-sm mt-2 mb-0">{{ __('Extra') }}: {{ $d['extra'] }}</p>
           @endif
         </div>
-        <div class="card-footer pt-0">
-          <a href="{{ route('lunch.index', ['date' => $key]) }}" class="text-sm"><i class="fa-solid fa-pen me-1"></i>{{ __('Add or remove for this date') }}</a>
+        <div class="card-footer">
+          <a href="{{ route('lunch.index', ['date' => $key]) }}" class="btn btn-sm btn-outline-primary w-100 mb-0" title="{{ __('Add or remove for this date') }}"><i class="fa-solid fa-pen me-1"></i>{{ __('Edit') }}</a>
         </div>
       </div>
-    </div>
   @endforeach
 </div>
 @endsection

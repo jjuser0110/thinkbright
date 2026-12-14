@@ -3,7 +3,7 @@
 @section('title', __('My 1-to-1 Classes'))
 
 @section('body')
-<x-page-header :title="__('My 1-to-1 Classes')" />
+<x-page-header :subtitle="__('Your weekly 1-to-1 lessons and students.')" :title="__('My 1-to-1 Classes')" />
 <div class="mb-4">@include('attendance._recent', ['recent' => $recent, 'recentMakeups' => $recentMakeups])</div>
 
 <div class="row g-4">

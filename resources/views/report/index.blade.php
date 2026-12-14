@@ -11,10 +11,12 @@
 <style>
   .tb-rep td, .tb-rep th { padding: .45rem .6rem !important; font-size: .8rem !important; white-space: nowrap; }
   .tb-rep .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .tb-rep tfoot td, .tb-rep tfoot th { font-weight: 700; border-top: 2px solid #dee2e6; }
+  .tb-rep tfoot td, .tb-rep tfoot th { font-weight: 700; border-top: 1px solid #e5e7eb; background: #f9fafb; }
+  .tb-rep td:first-child, .tb-rep th:first-child { padding-left: 1rem !important; }
+  .tb-rep td:last-child, .tb-rep th:last-child { padding-right: 1rem !important; }
   .tb-rep thead th { font-size: .65rem !important; text-transform: uppercase; color: #8392ab; font-weight: 700; }
-  .tb-types .nav-link { font-size: .8rem; padding: .4rem .9rem; color: #67748e; border-radius: .5rem; }
-  .tb-types .nav-link.active { background: linear-gradient(310deg, #7928ca, #ff0080) !important; color: #fff !important; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .tb-rep-context { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .tb-rep-context .tb-card-title { margin: 0; }
   .tb-pl { width: 100%; }
   .tb-pl td, .tb-pl th { vertical-align: middle; }
   .tb-pl td.num, .tb-pl th.num { width: 130px; }
@@ -37,17 +39,30 @@
 @endpush
 
 @section('body')
-<x-page-header :title="__('Reports')" />
+@php
+  $subtitles = [
+    'summary' => __('Money in, money out and profit for any period.'),
+    'billing' => __('Every bill in the period: paid and not paid yet.'),
+    'receipts' => __('Fee payments received, and where the money went.'),
+    'income' => __('Fees collected and other income, month by month.'),
+    'expenses' => __('Every expense entry and food purchase in the period.'),
+    'lunch' => __('Lunch sets and cost for each day saved.'),
+    'transport' => __('Transport expenses in the period.'),
+    'payroll' => __('Salaries on the payroll sheets in the period.'),
+  ];
+@endphp
+<x-page-header :subtitle="$subtitles[$type] ?? __('Money in, money out and profit for any period.')" :title="__('Reports')" />
+{{-- Report types as underline tabs (same as the other pages' tabs). --}}
+<nav class="tb-tabs tb-types d-print-none" aria-label="{{ __('Reports') }}">
+  @foreach (\App\Http\Controllers\ReportController::typesFor(auth()->user()) as $key => $label)
+    <a href="{{ request()->fullUrlWithQuery(['type' => $key]) }}" class="{{ $type === $key ? 'active' : '' }}" @if ($type === $key) aria-current="page" @endif>{{ __($label) }}</a>
+  @endforeach
+</nav>
 @php
   $branchName = $branchId ? $branches->firstWhere('id', $branchId)?->name : ($canChoose ? __('All branches') : \App\Support\BranchContext::current()?->name);
   $period = $from === $to ? \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y') : \Carbon\Carbon::createFromFormat('Y-m', $from)->format('M Y').' – '.\Carbon\Carbon::createFromFormat('Y-m', $to)->format('M Y');
 @endphp
-<ul class="nav nav-pills tb-types bg-white border-radius-lg p-1 mb-3 d-print-none shadow-sm">
-  @foreach (\App\Http\Controllers\ReportController::typesFor(auth()->user()) as $key => $label)
-    <li class="nav-item"><a href="{{ request()->fullUrlWithQuery(['type' => $key]) }}" class="nav-link {{ $type === $key ? 'active' : '' }}">{{ __($label) }}</a></li>
-  @endforeach
-</ul>
-<div class="card mb-4 d-print-none">
+<div class="card d-print-none">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('report.index') }}" class="row g-2 align-items-end">
       <input type="hidden" name="type" value="{{ $type }}">
@@ -92,27 +107,94 @@
   </div>
 </div>
 
-<h6 class="tb-card-title mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ $period }}</span></h6>
-@if ($type === 'summary')
-  <div class="row g-3 mb-4">
-    @foreach ([
-      [__('Money in'), $total['income'], 'fa-money-bill-wave', 'text-success'],
-      [__('Money out'), $total['costs'], 'fa-receipt', 'text-danger'],
-      [__('Net profit'), $total['net'], 'fa-scale-balanced', $total['net'] >= 0 ? 'text-success' : 'text-danger'],
-      [__('Fees not collected yet'), $total['unpaid'], 'fa-file-invoice-dollar', 'text-warning'],
-    ] as [$label, $value, $icon, $color])
-      <div class="col-6 col-xl-3">
-        <div class="card h-100"><div class="card-body p-3">
-          <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-          <h5 class="font-weight-bolder mb-0 {{ $color }}">RM {{ $rm($value) }}</h5>
-        </div></div>
+<div class="tb-rep-context">
+  <h2 class="tb-card-title">{{ $branchName }} <span class="text-secondary fw-normal">· {{ $period }}</span></h2>
+  @if ($type === 'summary')<span class="text-xs text-secondary d-print-none">{{ __('Click a number to see the entries behind it.') }}</span>@endif
+</div>
+@php
+  // Figure cards: only numbers this report already has (sums of the rows below).
+  $kpis = [];
+  $count = fn ($n) => trans_choice(':count entry|:count entries', $n);
+  switch ($type) {
+    case 'summary':
+      $kpis = [
+        [__('Money in'), $total['income'], 'text-success', __('Fees collected').' RM '.$rm($total['collected']).' · '.__('Other income').' RM '.$rm($total['extra'])],
+        [__('Money out'), $total['costs'], 'text-danger', __('Salaries').' RM '.$rm($total['salary'])],
+        [__('Net profit'), $total['net'], $total['net'] >= 0 ? 'text-success' : 'text-danger', __('Total income − total expenses')],
+        [__('Fees not collected yet'), $total['unpaid'], 'text-warning', __('Salaries not paid yet').' RM '.$rm($total['salary_unpaid'])],
+      ];
+      break;
+    case 'billing':
+      $billPaid = $accounts->whereNotNull('paid');
+      $billOpen = $accounts->whereNull('paid');
+      $kpis = [
+        [__('Total billed'), $accounts->sum('total'), '', trans_choice(':count bill|:count bills', $accounts->count())],
+        [__('Paid'), $billPaid->sum('total'), 'text-success', trans_choice(':count bill|:count bills', $billPaid->count())],
+        [__('Outstanding'), $billOpen->sum('total'), 'text-warning', trans_choice(':count bill|:count bills', $billOpen->count())],
+      ];
+      break;
+    case 'receipts':
+      $toBank = $accounts->filter(fn ($a) => $a->paidInto);
+      $kpis = [
+        [__('Payments received'), $accounts->sum('total'), 'text-success', $count($accounts->count())],
+        [__('Into bank'), $toBank->sum('total'), '', $count($toBank->count())],
+        [__('Cash / not recorded'), $accounts->sum('total') - $toBank->sum('total'), '', $count($accounts->count() - $toBank->count())],
+      ];
+      break;
+    case 'income':
+      $kpis = [
+        [__('Total income'), collect($months)->sum('income'), 'text-success', ''],
+        [__('Fees collected'), collect($months)->sum('collected'), '', ''],
+        [__('Extra income'), collect($months)->sum('extra'), 'text-info', $count($extra->count())],
+      ];
+      break;
+    case 'expenses':
+      $kpis = [
+        [__('Total spent'), $payments->sum('amount') + $food->sum('total'), 'text-danger', $count($payments->count() + $food->count())],
+        [__('Expenses'), $payments->sum('amount'), '', $count($payments->count())],
+        [__('Food purchase'), $food->sum('total'), '', $count($food->count())],
+      ];
+      break;
+    case 'lunch':
+      $kpis = [
+        [__('Lunch cost'), $days->sum('total'), 'text-danger', trans_choice(':count day|:count days', $days->count())],
+        [__('Sets'), null, '', '', $days->sum(fn ($d) => $d->sets())],
+        [__('Students'), null, '', '', $days->sum(fn ($d) => count($d->student_ids))],
+        [__('Teachers'), null, '', '', $days->sum(fn ($d) => count($d->teacher_ids))],
+      ];
+      break;
+    case 'transport':
+      $kpis = [[__('Transport spend'), $payments->sum('amount'), 'text-danger', $count($payments->count())]];
+      break;
+    case 'payroll':
+      $kpis = [
+        [__('Net pay'), $salaries->sum('net_pay'), '', trans_choice(':count person|:count people', $salaries->count())],
+        [__('Gross'), $salaries->sum('gross_pay'), '', ''],
+        [__('Employer total'), $salaries->sum('employer_total_paid'), 'text-danger', ''],
+        [__('Not paid'), $salaries->whereNull('paid_at')->sum('net_pay'), 'text-warning', trans_choice(':count person|:count people', $salaries->whereNull('paid_at')->count())],
+      ];
+      break;
+  }
+@endphp
+@if ($kpis)
+  <div class="tb-stats">
+    @foreach ($kpis as $k)
+      <div class="tb-stat">
+        <div class="tb-stat-head"><span class="tb-stat-label">{{ $k[0] }}</span></div>
+        <div class="tb-stat-value {{ $k[2] }}">{{ $k[1] !== null ? 'RM '.$rm($k[1]) : number_format($k[4]) }}</div>
+        @if ($k[3] !== '')<div class="tb-stat-sub">{{ $k[3] }}</div>@endif
       </div>
     @endforeach
   </div>
 @endif
-<div class="card mb-4">
-  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __(\App\Http\Controllers\ReportController::TYPES[$type]) }}</h6></div>
-  <div class="card-body">
+<div class="card">
+  <div class="tb-card-head">
+    <div>
+      <h2 class="tb-card-title">{{ __(\App\Http\Controllers\ReportController::TYPES[$type]) }}</h2>
+      <p class="text-xs text-secondary mb-0">{{ $branchName }} · {{ $period }}</p>
+    </div>
+  </div>
+  <div class="card-body p-0">
     <div class="table-responsive">
     @switch($type)
       @case('summary')
@@ -149,12 +231,11 @@
           $base = fn ($kind) => (float) ($single ? $months[$cur][$kind === 'in' ? 'income' : 'costs'] : $total[$kind === 'in' ? 'income' : 'costs']);
           $span = count($show) + 3;
         @endphp
-        <p class="text-xs text-secondary mb-2 d-print-none">{{ __('Click a number to see the entries behind it.') }}</p>
         <table class="table tb-rep tb-pl mb-0">
           <thead><tr><th></th>
             @foreach ($show as $ym)<th class="num">{{ $lbl($ym) }}@if ($single && $ym === $prev)<span class="d-block fw-normal text-xxs">{{ __('last month') }}</span>@endif</th>@endforeach
             @if ($single)<th class="num">{{ __('Change') }}</th>@else<th class="num">{{ __('Total') }}</th>@endif
-            <th class="num">{{ __('Share') }}</th>
+            <th class="num" title="{{ __('Share = this line as a % of total income (money in) or of total expenses (money out).') }}">{{ __('Share') }} <i class="fa-regular fa-circle-question d-print-none"></i></th>
           </tr></thead>
           <tbody>
             @foreach ($lines as [$kind, $label, $note, $val, $link])
@@ -190,13 +271,13 @@
         @break
 
       @case('billing')
-        <p class="text-xs mb-2">@foreach ($months as $mo)<a href="{{ route('account_month.edit', $mo) }}" class="me-2">{{ __('Monthly account') }} {{ $ymLabel($mo->year, $mo->month) }}</a>@endforeach</p>
+        <p class="text-xs mb-0 px-3 py-2 border-bottom">@foreach ($months as $mo)<a href="{{ route('account_month.edit', $mo) }}" class="me-2">{{ __('Monthly account') }} {{ $ymLabel($mo->year, $mo->month) }}</a>@endforeach</p>
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Student') }}</th><th class="num">{{ __('Total') }}</th><th>{{ __('Status') }}</th><th>{{ __('Paid on') }}</th></tr></thead>
           <tbody>
             @foreach ($accounts as $a)
               <tr><td>{{ $a->month ? $ymLabel($a->month->year, $a->month->month) : '' }}</td><td>{{ $a->student?->name }}</td><td class="num">{{ $rm($a->total) }}</td>
-                <td>@if ($a->paid)<span class="text-success">{{ __('Paid') }}</span>@else<span class="text-danger">{{ __('Unpaid') }}</span>@endif</td><td>{{ $a->paid ? \Carbon\Carbon::parse($a->paid)->format('d/m/Y') : '' }}</td></tr>
+                <td>@if ($a->paid)<x-status tone="success" :label="__('Paid')" />@else<x-status tone="danger" :label="__('Unpaid')" />@endif</td><td>{{ $a->paid ? \Carbon\Carbon::parse($a->paid)->format('d/m/Y') : '' }}</td></tr>
             @endforeach
           </tbody>
           <tfoot><tr><td colspan="2">{{ __('Total') }} ({{ $accounts->count() }})</td><td class="num">{{ $rm($accounts->sum('total')) }}</td><td colspan="2">{{ __('Paid') }} {{ $rm($accounts->whereNotNull('paid')->sum('total')) }} · {{ __('Outstanding') }} {{ $rm($accounts->whereNull('paid')->sum('total')) }}</td></tr></tfoot>
@@ -204,11 +285,11 @@
         @break
 
       @case('income')
-        <table class="table table-striped align-middle tb-rep mb-3 w-auto">
+        <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th class="num">{{ __('Fees collected') }}</th><th class="num">{{ __('Extra income') }}</th><th class="num">{{ __('Total') }}</th></tr></thead>
           <tbody>@foreach ($months as $ymKey => $m)<tr><td>{{ \App\Support\BranchPerformance::label($ymKey) }}</td><td class="num">{{ $rm($m['collected']) }}</td><td class="num">{{ $rm($m['extra']) }}</td><td class="num">{{ $rm($m['income']) }}</td></tr>@endforeach</tbody>
         </table>
-        <h6>{{ __('Extra earnings') }}</h6>
+        <h3 class="tb-card-title px-3 pt-3 pb-2 mb-0 border-top">{{ __('Extra earnings') }}</h3>
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Title') }}</th><th>{{ __('Description') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
           <tbody>@forelse ($extra as $e)<tr><td>{{ $ymLabel($e->year, $e->month) }}</td><td>{{ $e->title }}</td><td>{{ \Illuminate\Support\Str::limit($e->description, 60) }}</td><td class="num">{{ $rm($e->amount) }}</td></tr>@empty<tr><td colspan="4" class="text-secondary">{{ __('No extra earnings.') }}</td></tr>@endforelse</tbody>
@@ -220,15 +301,15 @@
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Category') }}</th><th>{{ __('Title') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
           <tbody>
-            @foreach ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td>{{ $p->categoryLabel() }}</td><td>{{ $p->shownTitle() }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@endforeach
-            @foreach ($food as $fd)<tr><td>{{ $ymLabel($fd->year, $fd->month) }}</td><td>{{ __('Food purchase') }}</td><td>{{ $fd->item }}</td><td class="num">{{ $rm($fd->total) }}</td></tr>@endforeach
+            @foreach ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td><span class="tb-status tb-status-neutral">{{ $p->categoryLabel() }}</span></td><td>{{ $p->shownTitle() }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@endforeach
+            @foreach ($food as $fd)<tr><td>{{ $ymLabel($fd->year, $fd->month) }}</td><td><span class="tb-status tb-status-neutral">{{ __('Food purchase') }}</span></td><td>{{ $fd->item }}</td><td class="num">{{ $rm($fd->total) }}</td></tr>@endforeach
           </tbody>
           <tfoot><tr><td colspan="3">{{ __('Total') }}</td><td class="num">{{ $rm($payments->sum('amount') + $food->sum('total')) }}</td></tr></tfoot>
         </table>
         @break
 
       @case('lunch')
-        <table class="table table-striped align-middle tb-rep mb-0 w-auto">
+        <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Date') }}</th><th class="num">{{ __('Students') }}</th><th class="num">{{ __('Teachers') }}</th><th class="num">{{ __('Extra') }}</th><th class="num">{{ __('Sets') }}</th><th class="num">{{ __('Cost') }}</th></tr></thead>
           <tbody>@forelse ($days as $d)<tr><td><a href="{{ route('lunch.index', ['date' => $d->date->toDateString()]) }}">{{ $d->date->format('D d/m/Y') }}</a></td><td class="num">{{ count($d->student_ids) }}</td><td class="num">{{ count($d->teacher_ids) }}</td><td class="num">{{ $d->extra_sets }}</td><td class="num">{{ $d->sets() }}</td><td class="num">{{ $rm($d->total) }}</td></tr>@empty<tr><td colspan="6" class="text-secondary">{{ __('No lunch saved.') }}</td></tr>@endforelse</tbody>
           <tfoot><tr><td>{{ __('Total') }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->student_ids)) }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->teacher_ids)) }}</td><td class="num">{{ $days->sum('extra_sets') }}</td><td class="num">{{ $days->sum(fn ($d) => $d->sets()) }}</td><td class="num">{{ $rm($days->sum('total')) }}</td></tr></tfoot>
@@ -287,7 +368,7 @@
         <table class="table table-striped align-middle tb-rep mb-0">
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Staff') }}</th><th class="num">{{ __('Basic') }}</th><th class="num">{{ __('Teaching commission') }}</th><th class="num">{{ __('Handling commission') }}</th><th class="num">{{ __('Gross') }}</th><th class="num">{{ __('Net pay') }}</th><th class="num">{{ __('Employer total') }}</th><th>{{ __('Status') }}</th></tr></thead>
           <tbody>@forelse ($salaries as $s)<tr><td>{{ $s->year_month }}</td><td>{{ $s->user?->name }}</td><td class="num">{{ $rm($s->basic) }}</td><td class="num">{{ $rm($s->commission) }}</td><td class="num">{{ $rm($s->handling_commission) }}</td><td class="num">{{ $rm($s->gross_pay) }}</td><td class="num">{{ $rm($s->net_pay) }}</td><td class="num">{{ $rm($s->employer_total_paid) }}</td>
-            <td><a href="{{ route('salary.pay', $s) }}">@if ($s->paid_at)<span class="text-success">{{ __('Paid') }}</span>@else<span class="text-danger">{{ __('Not paid') }}</span>@endif</a></td></tr>@empty<tr><td colspan="8" class="text-secondary">{{ __('No salaries.') }}</td></tr>@endforelse</tbody>
+            <td><a href="{{ route('salary.pay', $s) }}">@if ($s->paid_at)<x-status tone="success" :label="__('Paid')" />@else<x-status tone="danger" :label="__('Not paid')" />@endif</a></td></tr>@empty<tr><td colspan="8" class="text-secondary">{{ __('No salaries.') }}</td></tr>@endforelse</tbody>
           <tfoot><tr><td colspan="2">{{ __('Total') }}</td><td class="num">{{ $rm($salaries->sum('basic')) }}</td><td class="num">{{ $rm($salaries->sum('commission')) }}</td><td class="num">{{ $rm($salaries->sum('handling_commission')) }}</td><td class="num">{{ $rm($salaries->sum('gross_pay')) }}</td><td class="num">{{ $rm($salaries->sum('net_pay')) }}</td><td class="num">{{ $rm($salaries->sum('employer_total_paid')) }}</td><td></td></tr></tfoot>
         </table>
         @break
@@ -295,10 +376,26 @@
     </div>
   </div>
 </div>
+@if ($type === 'receipts' && $accounts->isNotEmpty())
+  <div class="card">
+    <div class="tb-card-head"><div><h2 class="tb-card-title">{{ __('By account') }}</h2><p class="text-xs text-secondary mb-0">{{ __('Where the payments went') }}</p></div></div>
+    <div class="card-body p-0 table-responsive">
+      <table class="table align-middle tb-rep mb-0">
+        <thead><tr><th>{{ __('Paid into') }}</th><th class="num">{{ __('Payments') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
+        <tbody>
+          @foreach ($accounts->groupBy(fn ($a) => $a->paidInto ? trim(($a->paidInto->bank?->name ?? '').' '.$a->paidInto->account_name) : __('Cash / not recorded')) as $where => $list)
+            <tr><td class="fw-bold">{{ $where }}</td><td class="num">{{ $list->count() }}</td><td class="num fw-bold">{{ $rm($list->sum('total')) }}</td></tr>
+          @endforeach
+        </tbody>
+        <tfoot><tr><td>{{ __('Total') }}</td><td class="num">{{ $accounts->count() }}</td><td class="num">{{ $rm($accounts->sum('total')) }}</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+@endif
 @if ($type === 'summary' && $byBranch->isNotEmpty())
-  <div class="card mb-4">
-    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Compare branches') }} <span class="text-sm text-secondary font-weight-normal">· {{ $period }}</span></h6></div>
-    <div class="card-body table-responsive">
+  <div class="card">
+    <div class="tb-card-head"><div><h2 class="tb-card-title">{{ __('Compare branches') }}</h2><p class="text-xs text-secondary mb-0">{{ $period }}</p></div></div>
+    <div class="card-body p-0 table-responsive">
       <table class="table table-striped align-middle tb-rep mb-0">
         <thead><tr><th>{{ __('Branch') }}</th><th class="num">{{ __('Money in') }}</th><th class="num">{{ __('Money out') }}</th><th class="num">{{ __('Net profit') }}</th><th class="num">{{ __('Fees not collected yet') }}</th></tr></thead>
         <tbody>

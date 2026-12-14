@@ -22,7 +22,7 @@
 @endpush
 
 @section('body')
-<x-page-header :title="__('Branch Performance')" />
+<x-page-header :subtitle="__('Compare branch income, costs and salaries month by month.')" :title="__('Branch Performance')" />
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" action="{{ route('branch.performance') }}" class="row g-3 align-items-end">
@@ -54,25 +54,15 @@
 
 <h6 class="tb-card-title mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $from)) }} – {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $to)) }}</span></h6>
 
-<div class="row g-3 mb-4">
+<div class="tb-stats">
   @foreach ($cards as [$label, $value, $icon, $color])
-    <div class="col-6 col-md-4 col-xl">
-      <div class="card h-100">
-        <div class="card-body p-3">
-          <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-          <h5 class="font-weight-bolder mb-0 {{ $color }}">RM {{ $rm($value) }}</h5>
-        </div>
-      </div>
+    <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span><span class="tb-stat-label">{{ $label }}</span></div>
+      <div class="tb-stat-value {{ $color }}">RM {{ $rm($value) }}</div>
     </div>
   @endforeach
-  <div class="col-6 col-md-4 col-xl">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <p class="tb-stat-label mb-1"><i class="fa-solid fa-users me-1"></i>{{ __('People now') }}</p>
-        <h5 class="font-weight-bolder mb-0">{{ $chosenHeads['students'] }} <span class="text-sm font-weight-normal">{{ __('students') }}</span></h5>
-        <p class="text-sm mb-0">{{ $chosenHeads['teachers'] }} {{ __('teachers') }}</p>
-      </div>
-    </div>
+  <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span><span class="tb-stat-label">{{ __('People now') }}</span></div>
+    <div class="tb-stat-value">{{ $chosenHeads['students'] }} <span class="text-sm fw-normal">{{ __('students') }}</span></div>
+    <div class="tb-stat-sub">{{ $chosenHeads['teachers'] }} {{ __('teachers') }}</div>
   </div>
 </div>
 

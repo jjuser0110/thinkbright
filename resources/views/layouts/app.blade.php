@@ -19,7 +19,8 @@
       document.documentElement.setAttribute('data-theme', theme);
     })();
   </script>
-  <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ asset('css/nucleo-icons.css') }}">
   <link rel="stylesheet" href="{{ asset('css/nucleo-svg.css') }}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -34,16 +35,22 @@
 <body class="g-sidenav-show bg-gray-100">
   @include('layouts.partials.sidebar')
 
-  <main class="main-content position-relative max-height-vh-100 h-100 mt-1 border-radius-lg">
+  <main class="main-content position-relative max-height-vh-100 h-100">
     @include('layouts.partials.topbar')
 
     <div class="container-fluid py-4">
-      {{-- Tabs for pages that share one sidebar entry (see App\Support\Ui::tabGroups). --}}
-      <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />
+      @php $pageBody = $__env->yieldContent('body'); @endphp
+      {{-- Tabs for pages that share one sidebar entry (see App\Support\Ui::tabGroups): drawn under the page header
+           by x-page-header; pages without that header get them here. --}}
+      @unless (str_contains($pageBody, 'tb-page-header'))
+        <x-page-tabs :tabs="\App\Support\Ui::currentTabs(auth()->user())" class="no-print" />
+      @endunless
       @include('layouts.flash-message')
-      @yield('body')
+      {!! $pageBody !!}
     </div>
   </main>
+  {{-- Dark backdrop behind the sidebar drawer on tablets and phones; tapping it closes the drawer. --}}
+  <div class="tb-sidenav-overlay" data-sidenav-close aria-hidden="true"></div>
 
   <script src="{{ asset('js/core/popper.min.js') }}"></script>
   <script src="{{ asset('js/core/bootstrap.min.js') }}"></script>
@@ -87,6 +94,22 @@
     // Coming back with the browser's Back button shows the page from cache: make the buttons usable again.
     window.addEventListener('pageshow', function () {
       document.querySelectorAll('.tb-busy').forEach(function (btn) { btn.disabled = false; btn.classList.remove('tb-busy'); });
+    });
+    // Sidebar drawer (below 1200px): close it when the backdrop or a menu link is tapped, using Soft UI's own toggle.
+    document.addEventListener('click', function (e) {
+      if (! document.body.classList.contains('g-sidenav-pinned')) return;
+      if (e.target.closest('[data-sidenav-close]') || e.target.closest('#sidenav-main a.nav-link')) {
+        var toggle = document.getElementById('iconNavbarSidenav');
+        if (toggle) toggle.click();
+      }
+    });
+    // Every table scrolls sideways inside its card on small screens instead of stretching the page.
+    document.querySelectorAll('table.table').forEach(function (table) {
+      if (table.closest('.table-responsive, .tb-table-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'tb-table-wrap';
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
     });
     if (navigator.platform.indexOf('Win') > -1 && document.querySelector('#sidenav-scrollbar')) {
       Scrollbar.init(document.querySelector('#sidenav-scrollbar'), { damping: '0.5' });

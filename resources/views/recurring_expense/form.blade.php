@@ -3,11 +3,12 @@
 @section('title', $item->exists ? __('Edit monthly bill') : __('Add monthly bill'))
 
 @section('body')
-<x-page-header :title="$item->exists ? __('Edit monthly bill') : __('Add monthly bill')" />
-<div class="card">
-  <div class="card-body">
-    <form method="POST" action="{{ $item->exists ? route('recurring_expense.update', $item) : route('recurring_expense.store') }}" class="row g-3 mt-1">
+<x-page-header :title="$item->exists ? __('Edit monthly bill') : __('Add monthly bill')" :subtitle="__('Bills you pay every month, like rent, internet or driver pay.')" />
+    <form method="POST" action="{{ $item->exists ? route('recurring_expense.update', $item) : route('recurring_expense.store') }}">
       @csrf
+      <x-form-layout :title="__('Monthly bill')" icon="fa-file-invoice" :back="route('recurring_expense.index')"
+        :summary="[__('What') => 'title', __('Category') => 'category', __('Usual amount') => 'amount', __('Paid from') => 'bank_account_id', __('How often') => 'every_months', __('Starts') => 'start_ym', __('Active') => 'is_active']">
+      <div class="row g-3">
       @include('branch._field', ['record' => $item, 'class' => 'col-md-12'])
       <div class="col-md-6"><label class="form-label" for="title">{{ __('What') }}</label>
         <input class="form-control" id="title" name="title" required maxlength="255" value="{{ old('title', $item->title) }}" placeholder="{{ __('e.g. Shop rent, Driver Ali, Unifi internet') }}"></div>
@@ -40,8 +41,7 @@
         <label class="form-check-label" for="is_active">{{ __('Active (untick to pause)') }}</label></div></div>
       <div class="col-12"><label class="form-label" for="description">{{ __('Note') }}</label>
         <textarea class="form-control" id="description" name="description" rows="2">{{ old('description', $item->description) }}</textarea></div>
-      <div class="col-12"><button class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button></div>
+      </div>
+      </x-form-layout>
     </form>
-  </div>
-</div>
 @endsection

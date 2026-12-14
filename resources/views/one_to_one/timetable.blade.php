@@ -9,50 +9,40 @@
 @endphp
 
 @section('body')
-<x-page-header :title="__('1-to-1 Timetable')" :subtitle="$weekStart->format('d M').' – '.$weekStart->copy()->addDays(6)->format('d M Y')" />
-<div class="row g-3 mb-3">
+<x-page-header :title="__('1-to-1 Timetable').($teacherName ? ' · '.$teacherName : '')" :subtitle="$weekStart->format('d M').' – '.$weekStart->copy()->addDays(6)->format('d M Y').' · '.__('always up to date')">
+  <div class="d-flex flex-wrap gap-2 align-items-center no-print">
+    @include('one_to_one._week_nav')
+    @if ($admin)
+      <form method="GET">
+        <select name="teacher_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
+          <option value="">{{ __('All teachers') }}</option>
+          @foreach ($teachers as $t)
+            <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
+          @endforeach
+        </select>
+      </form>
+    @endif
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
+  </div>
+</x-page-header>
+<div class="tb-stats mb-4">
   @foreach ([
-    [__('This week'), __(':n lesson(s)', ['n' => $weekLessons]), 'fa-calendar-week', ''],
-    [$monthName, __(':n lesson(s)', ['n' => $thisMonth]), 'fa-calendar-days', 'text-primary'],
-  ] + ($admin && $clashCount ? [[__('Time clash'), __(':n lesson(s)', ['n' => $clashCount]), 'fa-triangle-exclamation', 'text-warning']] : []) as [$label, $value, $icon, $color])
-    <div class="col-6 col-md-3">
-      <div class="card h-100"><div class="card-body p-3">
-        <p class="text-xs mb-1 text-secondary text-uppercase font-weight-bold"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-        <h5 class="mb-0 {{ $color }}">{{ $value }}</h5>
-      </div></div>
-    </div>
+    [__('This week'), __(':n lesson(s)', ['n' => $weekLessons]), 'fa-calendar-week'],
+    [$monthName, __(':n lesson(s)', ['n' => $thisMonth]), 'fa-calendar-days'],
+  ] + ($admin && $clashCount ? [[__('Time clash'), __(':n lesson(s)', ['n' => $clashCount]), 'fa-triangle-exclamation']] : []) as [$label, $value, $icon])
+    <x-stat-card :icon="$icon" :label="$label" :value="$value" :class="$icon === 'fa-triangle-exclamation' ? 'tb-stat-warn' : ''" />
   @endforeach
 </div>
 
-<div class="card">
-  <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <div>
-      <h6 class="tb-card-title">{{ __('1-to-1 weekly timetable') }}@if ($teacherName) · {{ $teacherName }}@endif</h6>
-      <p class="text-sm text-secondary mb-0">{{ $weekStart->format('d M') }} – {{ $weekStart->copy()->addDays(6)->format('d M Y') }} · {{ __('always up to date') }}</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center no-print">
-      @include('one_to_one._week_nav')
-      @if ($admin)
-        <form method="GET">
-          <select name="teacher_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('Teacher') }}">
-            <option value="">{{ __('All teachers') }}</option>
-            @foreach ($teachers as $t)
-              <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
-            @endforeach
-          </select>
-        </form>
-      @endif
-      <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
-    </div>
-  </div>
-  <div class="card-body">
+<div>
+  <div>
     <div class="table-responsive">
       <table class="table table-bordered tb-timetable mb-0">
         <thead>
           <tr>
             @foreach ($week as $day => $slots)
               @php $date = $weekStart->copy()->addDays($day - 1); @endphp
-              <th class="text-center {{ $date->isToday() ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}<span class="d-block text-xs font-weight-normal">{{ $date->format('d M') }}</span></th>
+              <th class="text-center {{ $date->isToday() ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}<span class="d-block text-xs font-weight-normal">{{ $date->format('d M') }}</span><span class="tb-day-count">{{ __(':n lesson(s)', ['n' => count($slots)]) }}</span></th>
             @endforeach
           </tr>
         </thead>

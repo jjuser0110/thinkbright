@@ -16,7 +16,7 @@
   $unpaid = $salaries->reject->isPaid();
 @endphp
 @include('layouts.partials.sheet_css')
-<x-page-header :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)">
+<x-page-header :subtitle="__('Every teacher\'s pay this month: pay them and print payslips.')" :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <form method="GET" action="{{ route('salary.run') }}">
       <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Salary for month') }}">
@@ -27,18 +27,15 @@
   </div>
 </x-page-header>
 
-<div class="row g-3 mb-3">
+<div class="tb-stats">
   @foreach ([
     [__('Teachers'), 'fa-users', '', $salaries->count()],
     [__('Total net pay'), 'fa-file-invoice', '', 'RM '.number_format($salaries->sum(fn ($s) => (float) $s->net_pay), 2)],
     [__('Paid'), 'fa-check', 'text-success', 'RM '.number_format($salaries->filter->isPaid()->sum(fn ($s) => (float) $s->net_pay), 2).' ('.$salaries->filter->isPaid()->count().')'],
     [__('Not paid yet'), 'fa-hourglass-half', 'text-danger', 'RM '.number_format($unpaid->sum(fn ($s) => (float) $s->net_pay), 2).' ('.$unpaid->count().')'],
   ] as [$label, $icon, $color, $value])
-    <div class="col-6 col-md">
-      <div class="card h-100"><div class="card-body p-3">
-        <p class="tb-stat-label mb-1"><i class="fa-solid {{ $icon }} me-1"></i>{{ $label }}</p>
-        <h6 class="mb-0 {{ $color }}">{{ $value }}</h6>
-      </div></div>
+    <div class="tb-stat"><div class="tb-stat-head"><span class="tb-stat-icon" aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span><span class="tb-stat-label">{{ $label }}</span></div>
+      <div class="tb-stat-value {{ $color }}">{{ $value }}</div>
     </div>
   @endforeach
 </div>
@@ -65,8 +62,7 @@
             <th class="text-end">{{ __('Net pay') }}</th>
             <th class="text-center">{{ __('Paid') }}</th>
             <th class="text-center">{{ __('Payslip') }}</th>
-            <th class="text-center">{{ __('Edit') }}</th>
-            <th></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -101,9 +97,11 @@
               <td class="text-center">
                 @if ($s->isPaid())<button type="button" class="tb-act text-primary" onclick="openPDF({{ json_encode(['id' => $s->id]) }})" title="{{ __('Download payslip PDF') }}" aria-label="{{ __('Download payslip PDF') }} · {{ $s->user?->name }}"><i class="fa-solid fa-file-arrow-down"></i></button>@endif
               </td>
-              <td class="text-center"><a href="{{ route('salary.edit', $s) }}" class="tb-act" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} · {{ $s->user?->name }}"><i class="fas fa-pencil-alt"></i></a></td>
-              <td class="text-center">
-                @unless ($s->isPaid())<button type="button" class="tb-act text-danger" title="{{ __('Delete') }}" onclick="if (confirm(this.dataset.q)) window.location.href='{{ route('salary.destroy', $s) }}'" data-q="{{ __('Delete this salary?') }}"><i class="fas fa-trash-alt"></i></button>@endunless
+              <td class="text-end">
+                <x-actions>
+                  <a href="{{ route('salary.edit', $s) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} · {{ $s->user?->name }}"><i class="fas fa-pencil-alt"></i></a>
+                  @unless ($s->isPaid())<button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if (confirm(this.dataset.q)) window.location.href='{{ route('salary.destroy', $s) }}'" data-q="{{ __('Delete this salary?') }}"><i class="fas fa-trash-alt"></i></button>@endunless
+                </x-actions>
               </td>
             </tr>
           @endforeach
@@ -115,7 +113,7 @@
             @allbranches<td></td>@endallbranches
             @foreach ($cols as $k => $label)<td class="text-end">{{ number_format($salaries->sum(fn ($s) => (float) $s->{$k}), 2) }}</td>@endforeach
             <td class="text-end">{{ number_format($salaries->sum(fn ($s) => (float) $s->net_pay), 2) }}</td>
-            <td colspan="4"></td>
+            <td colspan="3"></td>
           </tr>
         </tfoot>
       </table>

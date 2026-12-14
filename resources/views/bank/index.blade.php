@@ -3,9 +3,10 @@
 @section('title', __('Banks'))
 
 @section('body')
-<x-page-header :title="__('Banks')">
+<x-page-header :subtitle="__('Bank names used for bank accounts and staff salaries.')" :title="__('Banks')">
   <a href="{{ route('bank.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Bank') }}</a>
 </x-page-header>
+<x-filter-row table="#example1" />
 <div>
   <div class="card">
       <div class="card-body p-3">
@@ -15,7 +16,7 @@
               <thead>
                 <tr>
                   <th>{{ __('Name') }}</th>
-                  <th></th>
+                  <th class="no-sort text-end">{{ __('Action') }}</th>
                 </tr>
               </thead>
               <tbody>

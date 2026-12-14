@@ -2,15 +2,24 @@
 @section('title', __('Payroll'))
 
 @section('body')
-<x-page-header :title="__('Payroll')">
-  <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
+<x-page-header :title="__('Payroll')" :subtitle="__('One row per month. Open a month to see every teacher, pay them and print payslips.')">
+  <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
 </x-page-header>
 {{-- Salary: one row per month, like Monthly Account. "Open" shows that month's sheet (every teacher, pay, payslips). --}}
-<div class="card">
-  <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('Months') }}</h6>
+@if ($months->isNotEmpty())
+  @php $latest = $months->sortByDesc('ym')->first(); @endphp
+  <div class="tb-stats mb-4">
+    <x-stat-card icon="payroll" :label="__('Latest month')" :value="'RM '.number_format($latest['total'], 2)" :sub="\Carbon\Carbon::createFromFormat('Y-m-d', $latest['ym'].'-01')->format('F Y').' · '.trans_choice(':count teacher|:count teachers', $latest['count'])" />
+    <x-stat-card icon="fa-circle-check" :label="__('Paid (latest month)')" :value="'RM '.number_format($latest['paid'], 2)" />
+    <x-stat-card icon="fa-hourglass-half" :label="__('Waiting to be paid')" :value="'RM '.number_format($months->sum('unpaid'), 2)" :sub="__('All months')" />
   </div>
-  <div class="card-body p-3">
+@endif
+<x-filter-row table="#salary-months" :placeholder="__('Search month or branch...')" />
+<div class="card">
+  <div class="tb-card-head">
+    <h2 class="tb-card-title">{{ __('Months') }}</h2>
+  </div>
+  <div class="card-body">
     <div class="table-responsive">
       <table id="salary-months" class="table table-striped align-middle tb-list mb-0">
         <thead>
@@ -22,7 +31,7 @@
             <th class="text-end">{{ __('Total net pay') }} (RM)</th>
             <th class="text-end">{{ __('Paid') }} (RM)</th>
             <th class="text-end">{{ __('Not paid yet') }} (RM)</th>
-            <th class="no-sort"></th>
+            <th class="no-sort text-end">{{ __('Action') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -35,13 +44,13 @@
               <td class="text-end">{{ number_format($m['total'], 2) }}</td>
               <td class="text-end text-success">{{ number_format($m['paid'], 2) }}</td>
               <td class="text-end">@if ($m['unpaidCount'])<span class="text-warning fw-bold">{{ number_format($m['unpaid'], 2) }}</span> <span class="text-xs text-secondary">({{ trans_choice(':count teacher|:count teachers', $m['unpaidCount']) }})</span>@else<span class="text-secondary">0.00</span>@endif</td>
-              <td class="text-end tb-act"><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a>
+              <td class="text-end"><x-actions><a href="{{ route('salary.run', ['month' => $m['ym']]) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a>
                 @if ($m['paid'] > 0 || $m['unpaidCount'] < $m['count'])
-                  <button type="button" disabled title="{{ __('Some salaries are paid: cannot delete the whole month') }}" style="opacity:.35"><i class="fas fa-trash-alt"></i></button>
+                  <button type="button" class="tb-act-danger" disabled title="{{ __('Some salaries are paid: cannot delete the whole month') }}"><i class="fas fa-trash-alt"></i></button>
                 @else
-                  <form method="POST" action="{{ route('salary.destroy_month', $m['ym']) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete payroll for this month? Nobody has been paid yet.')))">@csrf<button title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
+                  <form method="POST" action="{{ route('salary.destroy_month', $m['ym']) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete payroll for this month? Nobody has been paid yet.')))">@csrf<button class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
                 @endif
-              </td>
+              </x-actions></td>
             </tr>
           @endforeach
         </tbody>

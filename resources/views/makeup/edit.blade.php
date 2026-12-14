@@ -7,20 +7,15 @@
   $class = $lesson->oneToOneClass;
   $plan = old('plan', $lesson->plan ?? ($lesson->reason === 'teacher_leave' ? 'cover' : 'makeup'));
 @endphp
-<div class="row justify-content-center">
-  <div class="col-lg-7">
+<x-page-header :title="__('Arrange make-up')" :subtitle="__('Scheduling make-up for :name (:subject)', ['name' => $lesson->student?->name, 'subject' => $class->subject])" />
+<form method="POST" action="{{ route('makeup.update', $lesson) }}">
+  @csrf
+  @method('PUT')
+<div class="row g-4 tb-form-layout">
+  <div class="col-lg-8">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Arrange make-up') }}</h6></div>
+      <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-regular fa-calendar-plus"></i>{{ __('Arrange make-up') }}</h2></div>
       <div class="card-body">
-        <div class="p-3 mb-3 rounded bg-gray-100 text-sm">
-          <strong>{{ $lesson->student?->name }}</strong> · {{ $class->subject }}<br>
-          {{ __('Missed lesson') }}: {{ $lesson->missed_date->format('l, d M Y') }} · {{ $class->timeRange() }} · {{ $class->teacher?->name }}<br>
-          {{ __('Reason') }}: {{ $lesson->reasonLabel() }}
-        </div>
-
-        <form method="POST" action="{{ route('makeup.update', $lesson) }}">
-          @csrf
-          @method('PUT')
           <div class="mb-3">
             @foreach (\App\Models\MakeupLesson::PLANS as $key => $label)
               <div class="form-check">
@@ -32,7 +27,7 @@
 
           <div class="row g-3" id="when" @if ($plan !== 'makeup') style="display:none" @endif>
             <div class="col-12">
-              <button type="button" class="btn btn-sm bg-gradient-info mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
+              <button type="button" class="btn btn-sm btn-outline-primary mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
               <span class="text-xs text-secondary ms-2">{{ __('See one week: who is free, and when the student is busy. Click a time to fill the date and time.') }}</span>
             </div>
             <div class="col-md-4">
@@ -73,15 +68,32 @@
           </div>
 
           <div class="mt-4">@include('layouts.partials.class_clash')</div>
-          <div class="mt-4 d-flex gap-2">
-            <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-            <a href="{{ route('makeup.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-          </div>
-        </form>
+      </div>
+    </div>
+  </div>
+
+  {{-- The missed lesson, with Back / Save: stays in view on desktop, at the bottom on phones. --}}
+  <div class="col-lg-4">
+    <div class="card tb-summary-card">
+      <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Missed lesson') }}</h2></div>
+      <div class="card-body">
+        <div class="tb-summary text-sm">
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Student') }}</span><strong class="text-end">{{ $lesson->student?->name }}</strong></div>
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Subject') }}</span><strong class="text-end">{{ $class->subject }}</strong></div>
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Date') }}</span><strong class="text-end">{{ $lesson->missed_date->format('l, d M Y') }}</strong></div>
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Time') }}</span><strong class="text-end">{{ $class->timeRange() }}</strong></div>
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Teacher') }}</span><strong class="text-end">{{ $class->teacher?->name }}</strong></div>
+          <div class="d-flex justify-content-between gap-2"><span>{{ __('Reason') }}</span><span>{{ $lesson->reasonLabel() }}</span></div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
+          <a href="{{ route('makeup.index') }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
+          <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
+</form>
 @php($calFrom = today()->max($lesson->missed_date)->toDateString())
 @include('one_to_one._calendar')
 @push('scripts')

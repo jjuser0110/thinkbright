@@ -4,14 +4,12 @@
 
 @section('body')
 @php($r = $extra_received ?? $copy)
-<x-page-header :title="$extra_received ? __('Edit income') : __('Add income')" />
-<div class="card">
-  <div class="card-header pb-0"><h6 class="tb-card-title">{{ $extra_received ? __('Edit income') : __('Add income') }}</h6>
-    <p class="tb-help mb-0">{{ __('Money received besides school fees, e.g. room rent. It counts in the month you received it.') }}</p>
-  </div>
-  <div class="card-body">
-    <form method="POST" action="{{ $extra_received ? route('extra_received.update', $extra_received) : route('extra_received.store') }}" class="row g-3">
+<x-page-header :title="$extra_received ? __('Edit income') : __('Add income')" :subtitle="__('Money received besides school fees, e.g. room rent. It counts in the month you received it.')" />
+    <form method="POST" action="{{ $extra_received ? route('extra_received.update', $extra_received) : route('extra_received.store') }}">
       @csrf
+      <x-form-layout :title="__('Income')" icon="income" :back="route('extra_received.index')"
+        :summary="[__('Date received') => 'received_date', __('Type') => 'category', __('Received from') => 'payer', __('What for') => 'title', __('Amount') => 'amount', __('Paid into') => 'bank_account_id']">
+      <div class="row g-3">
       @include('branch._field', ['record' => $extra_received, 'class' => 'col-sm-6'])
       <div class="col-sm-4">
         <label class="form-label" for="received_date">{{ __('Date received') }}</label>
@@ -58,11 +56,7 @@
         <label class="form-label" for="description">{{ __('Note') }}</label>
         <input type="text" class="form-control" id="description" name="description" maxlength="1000" value="{{ old('description', $r->description ?? '') }}">
       </div>
-      <div class="col-12">
-        <button type="submit" class="btn bg-gradient-primary mb-0">{{ __('Save') }}</button>
-        <a class="btn btn-outline-secondary mb-0 ms-2" href="{{ route('extra_received.index') }}">{{ __('Back') }}</a>
       </div>
+      </x-form-layout>
     </form>
-  </div>
-</div>
 @endsection

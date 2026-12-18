@@ -54,6 +54,22 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | First superadmin login (SuperAdminSeeder)
+    |--------------------------------------------------------------------------
+    |
+    | Like the admin login: superadmin / superadmin123456 unless set in .env.
+    | The password must be changed at first login.
+    |
+    */
+
+    'superadmin' => [
+        'username' => env('SUPERADMIN_USERNAME', 'superadmin'),
+        'password' => env('SUPERADMIN_PASSWORD', 'superadmin123456'),
+        'name' => env('SUPERADMIN_NAME', 'Super Admin'),
+    ],
+
     'asset_url' => env('ASSET_URL', null),
 
     /*

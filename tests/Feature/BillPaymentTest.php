@@ -53,9 +53,11 @@ class BillPaymentTest extends TestCase
         $this->assertSame(400.0, (float) $maybank->fresh()->amount);
 
         // Listed under Reports > Payments received, with where the money went.
+        $this->asSuperadmin(function () {
         $this->get(route('report.index', ['type' => 'receipts', 'from' => '2026-12', 'to' => '2026-12']))->assertOk()
             ->assertSee('2026120001')->assertSee('Ali')->assertSee('Centre · Bank transfer')->assertSee('IBG 123')->assertSee('400.00');
         $this->get(route('report.index', ['type' => 'receipts', 'from' => '2026-12', 'to' => '2026-12', 'into' => 'cash']))->assertOk()->assertDontSee('2026120001');
+        });
 
         // Not paid after all: the deposit goes, the receipt number stays for next time.
         $this->postJson(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'paid', 'value' => 'no'])->assertOk();

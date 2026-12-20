@@ -12,5 +12,5 @@ Route::prefix('/student')->as('student.')->middleware(['auth', 'admin'])->group(
     Route::get('/timetable/{student}', 'StudentController@timetable')->name('timetable');
     Route::get('/edit/{student}', 'StudentController@edit')->name('edit');
     Route::post('/update/{student}', 'StudentController@update')->name('update');
-    Route::get('/destroy/{student}', 'StudentController@destroy')->name('destroy');
+    // No delete: students are only set to Inactive (their bills and attendance must stay).
 });

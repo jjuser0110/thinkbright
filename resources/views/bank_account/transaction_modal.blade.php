@@ -29,7 +29,7 @@
 
                     <div class="form-group">
                         <label class="form-label tb-required" for="amount">{{ __('Amount') }} (RM)</label>
-                        <input type="number" class="form-control" name="amount" id="amount" required>
+                        <input type="number" step="0.01" min="0.01" class="form-control" name="amount" id="amount" required>
                     </div>
 
                     <div class="form-group">

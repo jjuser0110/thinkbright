@@ -22,11 +22,12 @@ class BillRefresh
     public static function values(Student $student, int $year, int $month): array
     {
         $charges = $student->monthlyCharges($year, $month);
+        $food = $charges['bath_lunch'] + $charges['bath'] + $charges['lunch'] + $charges['tea_break'];
 
         return [
             'tuition' => $student->daycare ? $charges['daycare'] : null,
-            // Bath & Lunch, or lunches eaten without it (charged per meal).
-            'food' => $student->bath_lunch || $charges['bath_lunch'] > 0 ? $charges['bath_lunch'] : null,
+            // Bath & Lunch, Bath, Lunch and Tea break together, single lunches and tea breaks included.
+            'food' => $student->bath_lunch || $food > 0 ? $food : null,
             'transport' => $student->transport ? $charges['transport'] : null,
             'one_to_one' => $charges['one_to_one'] > 0 ? $charges['one_to_one'] : null,
         ];

@@ -10,4 +10,7 @@ Route::prefix('/lunch')->as('lunch.')->middleware(['auth', 'admin'])->group(func
     Route::get('/week', 'LunchController@week')->name('week');
     Route::post('/', 'LunchController@store')->name('store');
     Route::post('/auto', 'LunchController@auto')->name('auto');
+    // Pay the caterer for all unpaid lunches up to a date (shown on Expenses, Lunch tab).
+    Route::post('/caterer', 'LunchSettlementController@store')->name('caterer.pay');
+    Route::post('/caterer/{lunchSettlement}/undo', 'LunchSettlementController@destroy')->name('caterer.destroy');
 });

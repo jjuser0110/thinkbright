@@ -59,7 +59,7 @@ class CreateParentLoginsCommandTest extends TestCase
             ->assertSuccessful();
 
         $father = User::allBranches()->where('username', '0123456789')->firstOrFail();
-        $this->assertTrue($father->must_change_password && Hash::check('456789', $father->password));
+        $this->assertTrue(Hash::check('456789', $father->password));
         $this->assertSame(['Abu', 'Ali'], $father->children()->pluck('name')->all());
         $this->assertSame('Mr Tan', $father->name);   // named from the brother's record
         $this->assertTrue(User::allBranches()->where('username', '0198765432')->exists());
@@ -73,7 +73,7 @@ class CreateParentLoginsCommandTest extends TestCase
         $this->assertStringNotContainsString('0171112222', $csv);
 
         // Second run: nothing new, passwords untouched.
-        $father->forceFill(['password' => Hash::make('changed'), 'must_change_password' => false])->save();
+        $father->forceFill(['password' => Hash::make('changed')])->save();
         $this->artisan('parents:create-logins')->doesntExpectOutputToContain('Created')->assertSuccessful();
         $this->assertSame(3, User::allBranches()->where('role', 'parent')->count());
         $this->assertTrue(Hash::check('changed', $father->fresh()->password));

@@ -456,6 +456,11 @@ a:hover { color: var(--tb-primary-hover); }
   background: var(--tb-surface) !important; border-right: 1px solid var(--tb-border) !important; box-shadow: none !important;
   display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: flex-start !important; overflow: hidden !important; z-index: 1040;
 }
+/* Only the menu list scrolls; the logo and the user line stay put. The list holds its own scrollbar (position:
+   relative), and the sidebar itself cannot scroll at all (clip), else the user line moved up with the menu. */
+.sidenav.tb-sidebar { height: 100dvh; max-height: 100dvh; }
+@supports (overflow: clip) { .sidenav.tb-sidebar { overflow: clip !important; } }
+.tb-sidebar #sidenav-collapse-main { position: relative; overscroll-behavior: contain; }
 .tb-sidebar .tb-side-brand { flex: 0 0 auto; padding: 1rem 1rem .75rem; height: auto; }
 .tb-sidebar .navbar-brand { padding: 0 !important; gap: .6rem; white-space: normal; }
 .tb-side-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex: 0 0 auto; }
@@ -598,9 +603,18 @@ a.tb-stat-link:hover { transform: none; border-color: #d4d4d8; }
 .form-control:focus, .form-select:focus { border-color: var(--tb-primary) !important; box-shadow: var(--tb-ring) !important; }
 .form-control::placeholder { color: var(--tb-text-faint); }
 .input-group-text { border-color: var(--tb-control-border); }
+/* Tick boxes (not switches): the theme leaves them borderless outside .form-check, so they vanish on white in light mode */
+:root:not([data-theme="dark"]) .form-check-input[type="checkbox"]:not(:checked):not(:indeterminate):not(.form-switch *) { border: 1.5px solid #7c8798; }
+/* Ticked: purple with a white check, in both themes; the theme's own icon-font check is dropped so there is only one */
+:root .form-check-input[type="checkbox"]:checked:not(.form-switch *) { border: 1.5px solid var(--tb-primary); background: var(--tb-primary) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10l3 3l6-6'/%3e%3c/svg%3e") center / contain no-repeat; }
+:root .form-check-input[type="checkbox"]:checked:not(.form-switch *):after { content: none; }
 .form-check-input:checked { background-color: var(--tb-primary); border-color: var(--tb-primary); }
 .form-switch .form-check-input:checked { background-color: var(--tb-primary) !important; border-color: var(--tb-primary) !important; }
 .form-check-input:focus { box-shadow: var(--tb-ring); border-color: var(--tb-primary); }
+/* Tick boxes in tables: the theme sizes them in em, so the small header text made the select-all box smaller and rounder than the rows' */
+.table .form-check-input[type="checkbox"]:not(.form-switch *) { width: 1rem; height: 1rem; margin-top: .11rem; }
+/* The purple focus ring on a tick box is for keyboard use only, not after a mouse click */
+.form-check-input[type="checkbox"]:focus:not(:focus-visible):not(.form-switch *) { box-shadow: none; }
 .select2-container--default .select2-selection--single, .select2-container--default .select2-selection--multiple { min-height: 38px; border-color: var(--tb-control-border); border-radius: 8px; }
 .select2-container--default.select2-container--focus .select2-selection--single,
 .select2-container--default.select2-container--focus .select2-selection--multiple,
@@ -672,6 +686,9 @@ button.tb-svc:focus-visible { outline: 0; box-shadow: var(--tb-ring); }
 button.tb-svc.is-off:hover { color: #71717a; border-color: #d4d4d8; }
 .tb-svc-daycare.is-on { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
 .tb-svc-bath_lunch.is-on { background: #fffaeb; color: #b54708; border-color: #fedf89; }
+.tb-svc-bath.is-on { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+.tb-svc-lunch.is-on { background: #fff4ed; color: #c4320a; border-color: #fecdca; }
+.tb-svc-tea_break.is-on { background: #fdf2fa; color: #c11574; border-color: #fcceee; }
 .tb-svc-transport.is-on { background: #eff8ff; color: #175cd3; border-color: #b2ddff; }
 .tb-svc-one_to_one.is-on { background: #ecfdf3; color: #067647; border-color: #abefc6; }
 button.tb-svc.is-on:hover { filter: brightness(.96); }
@@ -1038,3 +1055,53 @@ th.text-end + th, td.text-end > .tb-actions { justify-content: flex-end; }
 .main-content > .container-fluid > div:not([class]) > :not(script):not(style):not(template):not(.modal):not(input):not(.d-none) { margin-top: 0 !important; margin-bottom: var(--tb-gap) !important; }
 .main-content > .container-fluid > form > :last-child,
 .main-content > .container-fluid > div:not([class]) > :last-child { margin-bottom: 0 !important; }
+
+/* EPF, SOCSO and SIP: one row each, employee and employer side by side. */
+.tb-contrib { width: 100%; }
+.tb-contrib th { font-size: var(--tb-fs-help); font-weight: 600; color: var(--tb-text-faint); padding: 0 .5rem .25rem; }
+.tb-contrib tbody th { font-size: .875rem; color: inherit; width: 4.5rem; padding: .25rem .5rem .25rem 0; white-space: nowrap; }
+.tb-contrib td { padding: .25rem .5rem; vertical-align: top; }
+.tb-contrib th:last-child, .tb-contrib td:last-child { padding-right: 0; }
+
+/* ---------- Item rows (Lunch): item, sets, price, amount, remove; on phones the item is on its own line ---------- */
+.tb-items { width: 100%; table-layout: fixed; }
+.tb-items th { font-size: var(--tb-fs-help); font-weight: 600; padding: 0 .5rem .35rem .25rem; }
+.tb-items td { padding: 0 .5rem .5rem 0; vertical-align: middle; }
+.tb-items th:nth-child(2) { width: 5.5rem; }
+.tb-items th:nth-child(3) { width: 6.5rem; }
+.tb-items th:nth-child(4) { width: 7rem; }
+.tb-items th:nth-child(5) { width: 2rem; padding-right: 0; }
+.tb-items td:last-child { padding-right: 0; }
+.tb-items tfoot td { border-top: 1px solid var(--tb-border); padding-top: .5rem; font-weight: 600; }
+@media (max-width: 575.98px) {
+  .tb-items, .tb-items tbody, .tb-items tfoot { display: block; }
+  .tb-items thead { display: none; }
+  .tb-items tr { display: grid; grid-template-columns: 1fr 1fr 1fr 2rem; align-items: end; margin-bottom: .5rem; }
+  .tb-items tbody td:first-child { grid-column: 1 / 4; }
+  .tb-items tbody td:last-child { grid-column: 4; grid-row: 1; align-self: center; }
+  .tb-items td[data-label]::before { content: attr(data-label); display: block; font-size: var(--tb-fs-help); color: var(--tb-text-faint); }
+  .tb-items tbody td:nth-child(4) { align-self: stretch; }
+  .tb-items tfoot tr { border-top: 1px solid var(--tb-border); }
+  .tb-items tfoot td { border-top: 0; }
+  .tb-items tfoot td:nth-child(3) { display: none; }
+  .tb-items tbody .tb-line-total { display: block; padding-top: .5rem; }
+}
+/* Students page: 8 tiles, two rows of four on a desktop. */
+@media (min-width: 1200px) { .tb-stats.tb-stats-4 { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Lunch day page: names side by side (2 on a phone, 3 on a desktop), and narrower item columns in the right card. */
+.tb-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+.tb-names .form-check-label { overflow-wrap: anywhere; }
+@media (min-width: 768px) { .tb-names { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 576px) {
+  .tb-lunch-buy .tb-items th:nth-child(2) { width: 4.25rem; }
+  .tb-lunch-buy .tb-items th:nth-child(3) { width: 4.75rem; }
+  .tb-lunch-buy .tb-items th:nth-child(4) { width: 5.25rem; }
+  .tb-lunch-buy .tb-items th:nth-child(5) { width: 1.25rem; }
+  .tb-lunch-buy .tb-items .form-control { padding-left: .5rem; padding-right: .5rem; }
+}
+/* Lunch page tabs: the list that is not shown takes no space above the other. */
+.main-content .row.g-4.tb-form-layout > [class*="col"] > .card[hidden] + .card { margin-top: 0 !important; }
+/* Price typed under a ticked name (lunch or tea break not paid monthly). */
+.tb-meal-price { display: flex; align-items: center; gap: .35rem; margin: .15rem 0 .4rem; font-size: .8rem; }
+.tb-meal-price[hidden] { display: none; }
+.tb-meal-price .form-control { width: 5.5rem; }

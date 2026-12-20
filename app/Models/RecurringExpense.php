@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 /** A regular expense set up once (rent, driver pay, bills) that is confirmed as paid each month. */
 class RecurringExpense extends Model
@@ -12,7 +13,6 @@ class RecurringExpense extends Model
     use Concerns\BelongsToBranch;
     use SoftDeletes;
 
-    public const EVERY = [1 => 'Every month', 2 => 'Every 2 months', 3 => 'Every 3 months', 6 => 'Every 6 months', 12 => 'Every year'];
 
     protected $fillable = ['title', 'category', 'amount', 'amount_varies', 'bank_account_id', 'day', 'every_months', 'start_ym', 'end_ym', 'is_active', 'description'];
 
@@ -28,15 +28,10 @@ class RecurringExpense extends Model
         return $this->hasMany(Payment::class);
     }
 
-    /** True when this expense is due in month "YYYY-MM" (active, inside start/end, on its every-N-months step). */
+    /** True when this bill is due in month "YYYY-MM": active and inside start/end (every month). */
     public function isDue(string $ym): bool
     {
-        if (! $this->is_active || $ym < $this->start_ym || ($this->end_ym && $ym > $this->end_ym)) {
-            return false;
-        }
-        $months = Carbon::createFromFormat('!Y-m', $ym)->diffInMonths(Carbon::createFromFormat('!Y-m', $this->start_ym), true);
-
-        return ((int) round($months)) % max(1, (int) $this->every_months) === 0;
+        return $this->is_active && $ym >= $this->start_ym && (! $this->end_ym || $ym <= $this->end_ym);
     }
 
     public function isSkipped(string $ym): bool
@@ -52,21 +47,38 @@ class RecurringExpense extends Model
         return $this->payments()->where('year', $y)->whereIn('month', [$m, (string) (int) $m])->first();
     }
 
-    /** Usual pay date in that month (day kept inside the month). */
+    /**
+     * Every bill due up to this month that is neither paid nor skipped, oldest month first,
+     * for the branch being viewed (or all). The amount is the usual one; null when none is set.
+     *
+     * @return Collection<int, array{bill: self, month: Carbon, amount: ?float}>
+     */
+    public static function unpaid(): Collection
+    {
+        $bills = self::with('branch')->where('is_active', true)->orderBy('title')->get();
+        $paid = Payment::whereIn('recurring_expense_id', $bills->pluck('id'))->get(['recurring_expense_id', 'year', 'month'])
+            ->mapWithKeys(fn ($p) => [$p->recurring_expense_id.'|'.sprintf('%04d-%02d', $p->year, $p->month) => true]);
+        $unpaid = collect();
+        foreach ($bills as $bill) {
+            for ($m = Carbon::createFromFormat('!Y-m', $bill->start_ym); $m->lte(now()); $m = $m->copy()->addMonth()) {
+                $ym = $m->format('Y-m');
+                if ($bill->isDue($ym) && ! $bill->isSkipped($ym) && ! $paid->has($bill->id.'|'.$ym)) {
+                    $unpaid->push(['bill' => $bill, 'month' => $m, 'amount' => $bill->amount === null ? null : (float) $bill->amount]);
+                }
+            }
+        }
+
+        return $unpaid->sortBy(fn ($u) => $u['month']->format('Y-m'))->values();
+    }
+
+    /** Pay date suggested on the Expenses page: today for this month, else the 1st of that month. */
     public function dateIn(string $ym): string
     {
-        $d = Carbon::createFromFormat('!Y-m', $ym);
-
-        return $d->day(min((int) $this->day, $d->daysInMonth))->toDateString();
+        return $ym === now()->format('Y-m') ? now()->toDateString() : Carbon::createFromFormat('!Y-m', $ym)->startOfMonth()->toDateString();
     }
 
     public function categoryLabel(): string
     {
         return __(Payment::CATEGORIES[$this->category] ?? $this->category);
-    }
-
-    public function everyLabel(): string
-    {
-        return __(self::EVERY[$this->every_months] ?? 'Every :n months', ['n' => $this->every_months]);
     }
 }

@@ -38,8 +38,9 @@
     <button type="submit" class="btn btn-sm btn-primary mb-0">{{ __('Show') }}</button>
   </form>
 </x-filter-row>
-<div class="row g-4">
-  <div class="col-12">
+{{-- Side by side on a computer: lessons left, attendance rate right; one above the other on smaller screens. --}}
+<div class="row g-4 align-items-start">
+  <div class="col-xl-8">
     <div class="card">
       <div class="tb-card-head">
         <h2 class="tb-card-title">{{ __('Classes') }} <span class="text-secondary fw-normal">· {{ __($month->format('F')) }} {{ $month->format('Y') }}</span></h2>
@@ -54,9 +55,7 @@
               <th>{{ __('Student') }}</th>
               <th>{{ __('Date') }}</th>
               <th>{{ __('Class') }}</th>
-              <th>{{ __('Teacher') }}</th>
               <th>{{ __('Attendance') }}</th>
-              <th>{{ __('Last updated') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -65,12 +64,11 @@
               <tr>
                 <td>@if ($st)<span class="tb-att-name">{{ $st->name }}</span>@if ($st->c_name)<span class="tb-att-sub">{{ $st->c_name }}</span>@endif @else — @endif</td>
                 <td class="text-sm text-nowrap" data-order="{{ $r['date']->format('Y-m-d') }}{{ $r['class']->start_time }}">{{ $r['date']->format('d M') }} <span class="text-xs text-secondary">{{ __($r['date']->format('D')) }}</span><br><span class="text-xs text-secondary">{{ $r['class']->timeRange() }}</span></td>
-                <td class="text-sm">{{ \App\Support\ClassSessions::title($r['class']) }}</td>
-                <td class="text-sm">{{ $r['class']->teacher?->name ?? '-' }}</td>
+                <td class="text-sm">{{ $r['class']->subject }}<span class="tb-att-sub">{{ $r['class']->teacher?->name ?? '-' }}</span></td>
                 <td class="text-sm" data-order="{{ $r['marked']->isEmpty() ? 0 : 1 }}">
                   @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $m, 'back' => request()->fullUrl()])
+                  @if ($m)<span class="tb-att-sub" title="{{ __('Last updated') }}">{{ $m->updated_at?->format('d M H:i') }} · {{ $m->markedBy?->name }}</span>@endif
                 </td>
-                <td class="text-xs text-secondary text-nowrap" data-order="{{ $m?->updated_at?->format('YmdHi') }}">@if ($m){{ $m->updated_at?->format('d M H:i') }}<span class="d-block">{{ $m->markedBy?->name }}</span>@else — @endif</td>
               </tr>
             @endforeach
           </tbody>
@@ -79,7 +77,7 @@
     </div>
   </div>
 
-  <div class="col-12">
+  <div class="col-xl-4">
     <div class="card">
       <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary fw-normal">· {{ __('attendance rate') }}</span></h2></div>
       <div class="card-body table-responsive">
@@ -87,30 +85,25 @@
           <thead>
             <tr>
               <th>{{ __('Student') }}</th>
-              <th class="text-center">{{ __('Attended') }}</th>
-              <th class="text-center">{{ __('Absent') }}</th>
-              <th class="text-center">{{ __('On leave') }}</th>
-              <th class="text-end">{{ __('Rate') }}</th>
+              <th class="text-end"><span style="margin-right:1rem">{{ __('Rate') }}</span></th>
             </tr>
           </thead>
           <tbody>
             @foreach ($students as $s)
               @php $came = ($s['counts']['present'] ?? 0) + ($s['counts']['late'] ?? 0); @endphp
               <tr>
-                <td class="text-sm">@if ($s['student'])<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@endif</td>
-                <td class="text-sm text-center">{{ $came }}</td>
-                <td class="text-sm text-center {{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ $s['counts']['absent'] ?? 0 }}</td>
-                <td class="text-sm text-center">{{ $s['counts']['leave'] ?? 0 }}</td>
+                <td class="text-sm">@if ($s['student'])<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@endif
+                  <span class="tb-att-sub">{{ __('Attended') }} {{ $came }} · <span class="{{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ __('Absent') }} {{ $s['counts']['absent'] ?? 0 }}</span> · {{ __('On leave') }} {{ $s['counts']['leave'] ?? 0 }}</span></td>
                 <td class="text-sm text-end font-weight-bold {{ $s['rate'] !== null && $s['rate'] < 80 ? 'text-danger' : 'text-success' }}" data-order="{{ $s['rate'] ?? -1 }}">{{ $s['rate'] !== null ? $s['rate'].'%' : '-' }}</td>
               </tr>
             @endforeach
           </tbody>
         </table>
-        <p class="tb-help mt-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
+        <p class="tb-help px-3 pb-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
       </div>
     </div>
   </div>
 </div>
 @include('layouts.partials.datatables', ['table' => '#att-sessions', 'options' => ['order' => [[1, 'desc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No classes in this month.')]]])
-@include('layouts.partials.datatables', ['table' => '#att-students', 'options' => ['order' => [[4, 'asc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No attendance marked in this month.')]]])
+@include('layouts.partials.datatables', ['table' => '#att-students', 'options' => ['order' => [[1, 'asc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No attendance marked in this month.')]]])
 @endsection

@@ -36,6 +36,14 @@ class ActivityRecorder
         }
     }
 
+    /** An update that is not a column of the row itself: ['field' => [old, new]]. */
+    public static function note(Model $model, array $changes): void
+    {
+        if (Auth::user()) {
+            self::write('updated', $model, $changes);
+        }
+    }
+
     public static function record(string $action, Model $model): void
     {
         $user = Auth::user();
@@ -53,11 +61,18 @@ class ActivityRecorder
             return;
         }
 
+        self::write($action, $model, $changes);
+    }
+
+    private static function write(string $action, Model $model, array $changes): void
+    {
+        $user = Auth::user();
+        $class = get_class($model);
         $request = app()->runningInConsole() && ! app()->runningUnitTests() ? null : request();
         ActivityLog::create([
             'user_id' => $user->getKey(),
             'user_role' => $user->role,
-            'branch_id' => $model->getAttribute('branch_id') ?? $user->branch_id,
+            'branch_id' => $model->getAttribute('branch_id') ?? ($user->role === 'admin' ? BranchContext::filterId() : $user->branch_id),
             'action' => $action,
             'subject_type' => $class,
             'subject_id' => $model->getKey(),

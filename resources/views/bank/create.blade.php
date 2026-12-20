@@ -3,7 +3,7 @@
 @section('title', isset($bank) ? __('Edit Bank') : __('Add Bank'))
 
 @section('body')
-<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" :subtitle="__('Bank names used for bank accounts and staff salaries.')" />
+<x-page-header :title="isset($bank) ? __('Edit Bank') : __('Add Bank')" :subtitle="__('Bank names used for bank accounts and teacher salaries.')" />
 <form enctype="multipart/form-data" @if (isset($bank)) method="post" action="{{ route('bank.update', $bank) }}" @else method="post" action="{{ route('bank.store') }}" @endif>
   @csrf
   <x-form-layout :title="__('Bank')" icon="banks" :back="route('bank.index')" :summary="[__('Bank Name') => 'name']">

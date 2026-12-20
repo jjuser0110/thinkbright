@@ -37,9 +37,6 @@
       <a href="{{ route('my_leave.index') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Apply leave') }}</a>
     </div>
     @include('my_leave._balances')
-    <div class="mt-4">
-      @include('dashboard._today_timetable')
-    </div>
   </div>
 </div>
 @endsection

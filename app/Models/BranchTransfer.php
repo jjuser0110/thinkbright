@@ -39,12 +39,12 @@ class BranchTransfer extends Model
      * Move a student or a staff member to another branch and keep a history row.
      * - Student: their running and future 1-to-1 classes move too. Old bills stay with the old branch.
      * - Staff: their pending leave moves too, so the new branch admin can approve it.
-     *   Salaries, approved leave and timetable slots stay with the old branch.
-     * Returns null when nothing changed (same branch, or the superadmin).
+     *   Salaries and approved leave stay with the old branch.
+     * Returns null when nothing changed (same branch, or not a teacher: an admin's branches are set on the Admins page).
      */
     public static function move(Student|User $person, Branch $to, ?string $note = null): ?self
     {
-        if ((int) $person->branch_id === $to->id || ($person instanceof User && $person->isSuperadmin())) {
+        if ((int) $person->branch_id === $to->id || ($person instanceof User && ! $person->isTeacher())) {
             return null;
         }
 

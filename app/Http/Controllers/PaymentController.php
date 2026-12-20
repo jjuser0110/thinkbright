@@ -34,16 +34,75 @@ class PaymentController extends Controller
         }
 
         // Regular expenses due this month, with the expense already recorded for each (if any).
-        $regular = ! \Illuminate\Support\Facades\Schema::hasTable('recurring_expenses') ? collect() : \App\Models\RecurringExpense::with(['branch'])->orderBy('day')->orderBy('title')->get()->filter->isDue($ym)->values()
+        $regular = ! \Illuminate\Support\Facades\Schema::hasTable('recurring_expenses') ? collect() : \App\Models\RecurringExpense::with(['branch'])->orderBy('title')->get()->filter->isDue($ym)->values()
             ->each(fn ($r) => $r->recorded = $all->firstWhere('recurring_expense_id', $r->id));
 
         $tab = array_key_exists((string) $request->query('tab'), Payment::TABS) ? $request->query('tab') : 'all';
 
+        // Lunches: paid by a caterer payment (settlement), from the bank on their own, or still unpaid.
+        $lunches = \App\Support\LunchCaterer::withDates($all->where('category', 'lunch'));
+        $settled = $this->settlements($lunches, $ym);
+        $start = \App\Support\LunchCaterer::start();
+        $lunches->each(function ($p) use ($settled, $start) {
+            $p->settlement = $settled->get($p->lunch_settlement_id);
+            $p->unpaid = ! $p->settlement && ! $p->bank_tx && $p->lunch_date->toDateString() >= $start;
+        });
+
+        // Lunches paid together are listed as one row (the days stay inside it).
+        $payment = $tab === 'all' ? $all : $all->filter(fn ($p) => $p->tab() === $tab);
+        $paid = $payment->filter(fn ($p) => $p->settlement);
+
         return view('payment.index', [
+            'caterer' => $tab === 'lunch' ? $this->caterer() : collect(),
+            'settlements' => $settled,
             'ym' => $ym, 'tab' => $tab, 'all' => $all, 'regular' => $regular,
-            'payment' => $tab === 'all' ? $all : $all->filter(fn ($p) => $p->tab() === $tab),
+            'payment' => $payment,
+            'rows' => $payment->reject(fn ($p) => $p->settlement),
+            'lunchPaid' => $this->lunchPaid($paid),
             'byCategory' => $all->groupBy(fn ($p) => $p->categoryLabel())->map->sum('amount')->sortDesc(),
         ]);
+    }
+
+    /** The caterer payments of a month (lunches of it, up to a day in it, or paid in it), newest first, by id. */
+    private function settlements($lunches, string $ym)
+    {
+        if (! \App\Support\LunchCaterer::ready()) {
+            return collect();
+        }
+        $month = [$ym.'-01', Carbon::parse($ym.'-01')->endOfMonth()->toDateString()];
+
+        return \App\Models\LunchSettlement::with(['branch', 'bankAccount.bank', 'payments'])
+            ->where(fn ($q) => $q->whereIn('id', $lunches->pluck('lunch_settlement_id')->filter()->unique())->orWhereBetween('up_to', $month)->orWhereBetween('paid_on', $month))
+            ->orderByDesc('up_to')->orderByDesc('id')->get()->keyBy('id')
+            ->each(function ($s) {
+                $list = \App\Support\LunchCaterer::withDates($s->payments);
+                $s->range = $list->isEmpty() ? $s->up_to->format('j M Y') : \App\Support\LunchCaterer::range($list);
+            });
+    }
+
+    /** One row per caterer payment, with this month's lunches only; "diff" is what changed in all its lunches since paying. */
+    private function lunchPaid($lunches)
+    {
+        return $lunches->groupBy('lunch_settlement_id')->map(function ($list) {
+            $paid = $list->first()->settlement;
+
+            return ['branch' => $list->first()->branch, 'paid' => $paid, 'days' => $list->sortBy('lunch_date')->values(),
+                'count' => \App\Support\LunchCaterer::days($list), 'amount' => $list->sum('amount'), 'range' => \App\Support\LunchCaterer::range($list),
+                'diff' => round((float) $paid->payments->sum('amount') - (float) $paid->amount, 2)];
+        })->values();
+    }
+
+    /** One row per branch with unpaid lunches up to today (any month), for "Pay caterer". */
+    private function caterer()
+    {
+        $unpaid = \App\Support\LunchCaterer::unpaid(today()->toDateString())->groupBy('branch_id')->sortKeys()
+            ->filter(fn ($list) => \App\Support\LunchCaterer::sum($list));
+        $branches = \App\Models\Branch::whereIn('id', $unpaid->keys())->get()->keyBy('id');
+        $accounts = \App\Models\BankAccount::with('bank')->orderBy('account_name')->get();
+
+        return $unpaid->map(fn ($list, $id) => \App\Support\LunchCaterer::sum($list) + ['branch_id' => $id, 'branch' => $branches->get($id),
+            'accounts' => $accounts->where('branch_id', $id),
+            'byDay' => $list->groupBy(fn ($p) => $p->lunch_date->toDateString())->map(fn ($day) => round((float) $day->sum('amount'), 2))]);
     }
 
     public function create()
@@ -105,8 +164,8 @@ class PaymentController extends Controller
      */
     private function syncBank(Request $request, Payment $payment): void
     {
-        // Expenses made from a salary or a lunch day keep their own bank record.
-        if ($payment->source_type) {
+        // Expenses made from a salary or a lunch day keep their own bank record; a lunch paid with the caterer is paid already.
+        if ($payment->source_type || $payment->lunch_settlement_id) {
             return;
         }
         if (! $request->has('bank_account_id')) {

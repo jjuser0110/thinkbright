@@ -8,49 +8,38 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-/** The first superadmin has a default login like admin, .env values win, and an existing user is never changed. */
+/** The first superadmin has a fixed login (also on a live site), and an existing user is never changed. */
 class SuperAdminSeederTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function boss(): ?User
+    private function bosses()
     {
-        return User::withoutGlobalScopes()->where('username', 'boss')->first();
+        return User::withoutGlobalScopes()->where('role', 'superadmin')->get();
     }
 
-    public function test_default_login_like_admin(): void
+    public function test_makes_the_superadmin_once_who_then_chooses_a_password(): void
     {
-        config(['app.superadmin.username' => null, 'app.superadmin.password' => null]);
-        $this->seed(SuperAdminSeeder::class);
+        $this->app['env'] = 'production';
+        app(SuperAdminSeeder::class)->run();
+        $this->app['env'] = 'testing';
+        $boss = $this->bosses()->sole();
+        $this->assertSame('superadmin', $boss->username);
+        $this->assertTrue(Hash::check('superadmin123456', $boss->password));
+        $this->assertFalse((bool) $boss->must_change_password);
 
-        $user = User::withoutGlobalScopes()->where('username', 'superadmin')->first();
-        $this->assertNotNull($user);
-        $this->assertSame('superadmin', $user->role);
-        $this->assertTrue(Hash::check('superadmin123456', $user->password));
-        $this->assertTrue($user->must_change_password);
+        $this->actingAs($boss);
+        $change = fn (string $new) => $this->post(route('user.changePassword'), ['current_password' => 'superadmin123456', 'password' => $new, 'password_confirmation' => $new]);
+        $change('1234567')->assertSessionHasErrors('password');
+        $change('12345678')->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->seed(SuperAdminSeeder::class);
+        $this->assertTrue(Hash::check('12345678', $this->bosses()->sole()->password));
     }
 
-    public function test_creates_the_superadmin_once_and_never_changes_it(): void
+    public function test_somebody_elses_username_is_left_alone(): void
     {
-        config(['app.superadmin.username' => 'boss', 'app.superadmin.password' => 'Secret-12345', 'app.superadmin.name' => 'Boss']);
+        User::forceCreate(['name' => 'T', 'username' => 'superadmin', 'role' => 'teacher', 'is_active' => 1, 'password' => 'x']);
         $this->seed(SuperAdminSeeder::class);
-
-        $boss = $this->boss();
-        $this->assertSame('superadmin', $boss->role);
-        $this->assertTrue(Hash::check('Secret-12345', $boss->password));
-        $this->assertTrue($boss->must_change_password);
-
-        // Run again with another password: the existing user is left alone.
-        config(['app.superadmin.password' => 'Other-12345']);
-        $this->seed(SuperAdminSeeder::class);
-        $this->assertTrue(Hash::check('Secret-12345', $this->boss()->password));
-        $this->assertSame(1, User::withoutGlobalScopes()->where('username', 'boss')->count());
-    }
-
-    public function test_short_password_is_refused(): void
-    {
-        config(['app.superadmin.username' => 'boss', 'app.superadmin.password' => 'short']);
-        $this->seed(SuperAdminSeeder::class);
-        $this->assertNull($this->boss());
+        $this->assertCount(0, $this->bosses());
     }
 }

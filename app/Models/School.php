@@ -12,7 +12,7 @@ class School extends Model
 	use SoftDeletes;
 	protected $fillable = [
         'name',
-        'transport_fee',
+        'transport_fee',   // not used any more (each student has their own price); old values are kept
         'address',
         'am_pickup_time',
         'pm_pickup_time',

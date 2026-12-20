@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Account;
 use App\Models\DaycareAttendance;
 use App\Models\LeaveApplication;
 use App\Models\LunchDay;
@@ -14,27 +15,68 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Who eats lunch on a day. Suggested: active students with Bath & Lunch who are not on leave
+ * Who eats lunch on a day. Suggested: active students with Bath & Lunch or Lunch who are not on leave
  * (leave request, or marked on leave), and active teachers not on approved leave. The admin ticks the
- * final list; saving it records the day and its "lunch" expense (sets x price per set).
+ * final list; saving it records the day and its "lunch" expense (sets x price per set). No money leaves
+ * the bank here: the caterer is paid for many days at once (LunchCaterer).
  */
 class LunchList
 {
-    /** @return array{students: Collection, teachers: Collection} suggested people for $date */
-    public static function suggested(Carbon $date): array
+    /** Students known to be on leave that day: asked for leave, or marked on leave. */
+    private static function onLeave(Carbon $date): Collection
     {
         $d = $date->toDateString();
-        $onLeave = StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
-        // Lunch is ordered before the day starts: someone absent on the day still counts; only leave known ahead does not.
-        $away = DaycareAttendance::whereDate('date', $d)->where('status', 'leave')->pluck('student_id');
-        $students = Student::active()->where('bath_lunch', true)->orderBy('name')->get(['id', 'name', 'bath_lunch', 'lunch_days'])
-            ->filter(fn ($s) => $s->eatsLunchOn($date))   // their usual lunch days only
-            ->reject(fn ($s) => $onLeave->contains($s->id) || $away->contains($s->id))->values();
-        $teacherLeave = LeaveApplication::where('status', 'approved')->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('user_id');
-        $teachers = User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
-            ->reject(fn ($t) => $teacherLeave->contains($t->id))->values();
 
-        return ['students' => $students, 'teachers' => $teachers];
+        // Lunch is ordered before the day starts: someone absent on the day still counts; only leave known ahead does not.
+        return StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id')
+            ->merge(DaycareAttendance::whereDate('date', $d)->where('status', 'leave')->pluck('student_id'));
+    }
+
+    /**
+     * Who has a bath and who has tea break on a school day, less those on leave. The usual list: nothing to pay here.
+     *
+     * @return array{bath: Collection, tea_break: Collection}
+     */
+    public static function careFor(Carbon $date): array
+    {
+        $leave = $date->isWeekday() ? self::onLeave($date) : collect();
+        $students = $date->isWeekday() ? Student::active()->orderBy('name')->get()->reject(fn ($s) => $leave->contains($s->id)) : collect();
+
+        return ['bath' => $students->filter(fn ($s) => $s->takes('bath'))->values(), 'tea_break' => $students->filter(fn ($s) => $s->takes('tea_break'))->values()];
+    }
+
+    /** @return array{students: Collection, teachers: Collection} suggested people for $date, one meal each */
+    public static function suggested(Carbon $date): array
+    {
+        $onLeave = self::onLeave($date);
+        $students = Student::active()->orderBy('name')->get()
+            ->filter(fn ($s) => $s->eatsLunchOn($date))   // their usual lunch days only
+            ->reject(fn ($s) => $onLeave->contains($s->id))->values();
+
+        return ['students' => $students, 'teachers' => self::teachersIn($date)];
+    }
+
+    /** Active teachers not on approved leave that day. */
+    private static function teachersIn(Carbon $date): Collection
+    {
+        $d = $date->toDateString();
+        $leave = LeaveApplication::where('status', 'approved')->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('user_id');
+
+        return User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name'])->reject(fn ($t) => $leave->contains($t->id))->values();
+    }
+
+    /** Teachers who have tea break when the day is not saved yet: those ticked the last time it was saved by hand, less those on leave. */
+    private static function teaTeachers(Carbon $date): Collection
+    {
+        if (! $date->isWeekday() || ! LunchDay::recordsTea()) {
+            return collect();
+        }
+        $last = LunchDay::whereDate('date', '<', $date->toDateString())->where('is_auto', false)->whereNotNull('tea_break')->orderByDesc('date');
+        // All branches together: the last time of each branch.
+        $days = BranchContext::filterId() ? $last->limit(1)->get() : $last->get(['id', 'branch_id', 'date', 'tea_break'])->unique('branch_id');
+        $ids = $days->flatMap(fn ($day) => $day->tea_break['teachers'] ?? []);
+
+        return $ids->isEmpty() ? collect() : self::teachersIn($date)->whereIn('id', $ids)->values();
     }
 
     public static function forDate(Carbon $date): ?LunchDay
@@ -51,7 +93,7 @@ class LunchList
     public static function people(Carbon $date): array
     {
         if ($day = self::forDate($date)) {
-            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get(['id', 'name', 'c_name', 'bath_lunch']);
+            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get();
             $teachers = User::allBranches()->whereIn('id', $day->teacher_ids ?? [])->orderBy('name')->get(['id', 'name']);
 
             return ['students' => $students, 'teachers' => $teachers, 'extra' => (int) $day->extra_sets, 'count' => $day->sets(), 'saved' => true, 'auto' => (bool) $day->is_auto];
@@ -60,6 +102,23 @@ class LunchList
 
         return ['students' => $s['students'], 'teachers' => $s['teachers'], 'extra' => 0,
             'count' => $s['students']->count() + $s['teachers']->count(), 'saved' => false, 'auto' => false];
+    }
+
+    /**
+     * Who has tea break on a day and how many portions to prepare: as ticked when the day was saved, else
+     * the students who pay for it and the teachers of the last time, not on leave. Anyone else is charged the price typed that day (charges).
+     *
+     * @return array{students: Collection, teachers: Collection, extra: int, count: int, saved: bool}
+     */
+    public static function tea(Carbon $date): array
+    {
+        $day = self::forDate($date);
+        $saved = $day?->tea_break;
+        $students = $saved ? Student::allBranches()->whereIn('id', $saved['students'] ?? [])->orderBy('name')->get() : self::careFor($date)['tea_break'];
+        $teachers = $saved ? User::allBranches()->whereIn('id', $saved['teachers'] ?? [])->orderBy('name')->get(['id', 'name']) : self::teaTeachers($date);
+        $extra = $saved ? (int) $day->tea_break_extra : 0;
+
+        return ['students' => $students, 'teachers' => $teachers, 'extra' => $extra, 'count' => $students->count() + $teachers->count() + $extra, 'saved' => (bool) $saved];
     }
 
     /** Head count for the dashboard: the saved day, or the suggestion. */
@@ -75,14 +134,14 @@ class LunchList
 
     /**
      * Lunch is the same every school day unless something changes: fill in Mon-Fri of this month up
-     * to today that have no lunch yet, from the suggested people and the foods, prices and bank of
+     * to today that have no lunch yet, from the suggested people and the foods and prices of
      * the last day saved by hand. Once made, a day stays as ordered (absences later do not change it).
      * Runs when the Dashboard, Lunch or Expenses page opens (no server job needed).
      */
     public static function autoFill(?Carbon $today = null): int
     {
         $user = auth()->user();
-        if (! $user || ! $user->branch_id || ! $user->isAdmin() || ! \App\Models\Setting::get('lunch_auto', 1)) {
+        if (! $user || $user->role !== 'admin' || ! BranchContext::filterId() || ! \App\Models\Setting::get('lunch_auto', 1)) {
             return 0;   // superadmin has no branch of their own; switched off
         }
         $today = ($today ?? today())->copy()->startOfDay();
@@ -107,39 +166,108 @@ class LunchList
                 $items[0]['sets'] = max(0, $people - $others);
                 $items = array_values(array_filter($items, fn ($l) => $l['sets'] > 0));
             }
-            $new = self::save($d->copy(), $s['students']->pluck('id')->all(), $s['teachers']->pluck('id')->all(), 0, (float) $template->price_per_set, null, $items, true);
-
-            $from = Payment::where('source_type', $template->getMorphClass())->where('source_id', $template->id)->first();
-            $bank = $from ? BankLedger::for($from)?->bank_account_id : null;
-            $expense = Payment::where('source_type', $new->getMorphClass())->where('source_id', $new->id)->first();
-            if ($expense && $bank && $new->total > 0) {
-                BankLedger::debit($expense, $bank, (float) $new->total, $d->toDateString(), $expense->title);
-            } elseif ($expense) {
-                BankLedger::remove($expense);
-            }
+            self::save($d->copy(), $s['students']->pluck('id')->all(), $s['teachers']->pluck('id')->all(), 0, (float) $template->price_per_set, null, $items, true,
+                ['students' => self::careFor($d->copy())['tea_break']->pluck('id')->all(), 'teachers' => self::teaTeachers($d->copy())->pluck('id')->all(), 'extra' => 0]);
             $made++;
         }
 
         return $made;
     }
 
-    /** $items: what was bought [{name, sets, price}]; none = everyone ticked x $price. */
-    /** Lunches a student was on the list for between two dates (any branch). */
-    public static function mealsOf(int $studentId, Carbon $from, Carbon $to): int
+    /**
+     * Single lunches and tea breaks on one month's bill of a student: the prices typed on those days.
+     *
+     * @return array{lunch: list<array{date: string, price: float}>, tea_break: list<array{date: string, price: float}>}
+     */
+    public static function chargesOf(int $studentId, int $year, int $month): array
     {
-        return LunchDay::allBranches()->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get(['student_ids'])
-            ->filter(fn ($d) => in_array($studentId, array_map('intval', $d->student_ids ?? []), true))->count();
+        $out = ['lunch' => [], 'tea_break' => []];
+        if (! LunchDay::recordsCharges()) {
+            return $out;
+        }
+        $key = sprintf('%04d-%02d', $year, $month);
+        $days = LunchDay::allBranches()->whereRaw("JSON_CONTAINS_PATH(charges, 'one', ?, ?)", ['$.lunch."'.$studentId.'"', '$.tea_break."'.$studentId.'"'])
+            ->orderBy('date')->get(['id', 'date', 'charges']);
+        foreach ($days as $day) {
+            foreach (array_keys($out) as $kind) {
+                $c = $day->charges[$kind][$studentId] ?? null;
+                if ($c && $c['month'] === $key && $c['price'] > 0) {
+                    $out[$kind][] = ['date' => $day->date->format('j/n'), 'price' => (float) $c['price']];
+                }
+            }
+        }
+
+        return $out;
     }
 
-    public static function save(Carbon $date, array $studentIds, array $teacherIds, int $extra, float $price, ?string $note, array $items = [], bool $auto = false): LunchDay
+    /** A bill that does not change any more: paid, or of a month that is over. */
+    public static function billClosed(int $studentId, string $month): bool
     {
-        $before = self::forDate($date)?->student_ids ?? [];
-        $day = DB::transaction(function () use ($date, $studentIds, $teacherIds, $extra, $price, $note, $items, $auto) {
+        [$y, $m] = array_map('intval', explode('-', $month));
+
+        return $month < now()->format('Y-m')
+            || Account::allBranches()->where('student_id', $studentId)->whereNotNull('paid')
+                ->whereHas('month', fn ($q) => $q->where('year', $y)->where('month', $m))->exists();
+    }
+
+    /** The bill a new charge goes on: the month of the day, or the next one that is still open. */
+    private static function billMonth(int $studentId, Carbon $date): string
+    {
+        $m = $date->copy()->startOfMonth()->max(now()->startOfMonth());
+        while (self::billClosed($studentId, $m->format('Y-m'))) {
+            $m->addMonth();
+        }
+
+        return $m->format('Y-m');
+    }
+
+    /**
+     * Who is charged for one day, and on which bill. Students who pay for it monthly are not; a charge already
+     * made stays (also when they start paying monthly later), and once its bill is closed its price is fixed.
+     *
+     * @param  array  $old  student id => {price, month} as saved before
+     * @param  array  $prices  student id => price typed
+     */
+    private static function charge(string $service, Carbon $date, array $ids, array $old, array $prices): array
+    {
+        $out = [];
+        foreach (Student::allBranches()->whereIn('id', $ids)->get() as $s) {
+            $was = $old[$s->id] ?? null;
+            $price = $prices[$s->id] ?? null;
+            if ($was && ($price === null || self::billClosed($s->id, $was['month']))) {
+                $out[$s->id] = $was;
+            } elseif ($price !== null && ($was || ! $s->takes($service))) {
+                $out[$s->id] = ['price' => round((float) $price, 2), 'month' => $was['month'] ?? self::billMonth($s->id, $date)];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * $items: what was bought [{name, sets, price}]; none = everyone ticked x $price.
+     * $tea: who has tea break {students, teachers, extra}; null = leave as it is.
+     * $prices: {lunch: {student id: price}, tea_break: {...}} for those who do not pay for it monthly.
+     */
+    public static function save(Carbon $date, array $studentIds, array $teacherIds, int $extra, float $price, ?string $note, array $items = [], bool $auto = false, ?array $tea = null, array $prices = []): LunchDay
+    {
+        $before = LunchDay::recordsCharges() ? (self::forDate($date)?->charges ?? []) : [];
+        $day = DB::transaction(function () use ($date, $studentIds, $teacherIds, $extra, $price, $note, $items, $auto, $tea, $prices, $before) {
             $day = self::forDate($date) ?? new LunchDay(['date' => $date->toDateString()]);
             $day->fill(['student_ids' => array_values(array_map('intval', $studentIds)), 'teacher_ids' => array_values(array_map('intval', $teacherIds)),
                 'extra_sets' => $extra, 'price_per_set' => $price, 'note' => $note]);
             $day->items = $items ?: null;
             $day->is_auto = $auto;
+            if ($tea !== null && LunchDay::recordsTea()) {
+                $day->tea_break = ['students' => array_values(array_map('intval', $tea['students'])), 'teachers' => array_values(array_map('intval', $tea['teachers']))];
+                $day->tea_break_extra = (int) $tea['extra'];
+            }
+            if (LunchDay::recordsCharges()) {
+                $day->charges = [
+                    'lunch' => self::charge('lunch', $date, $day->student_ids, $before['lunch'] ?? [], $prices['lunch'] ?? []),
+                    'tea_break' => $tea === null ? ($before['tea_break'] ?? []) : self::charge('tea_break', $date, $day->tea_break['students'] ?? [], $before['tea_break'] ?? [], $prices['tea_break'] ?? []),
+                ];
+            }
             $day->total = $items ? round(array_sum(array_map(fn ($l) => $l['sets'] * $l['price'], $items)), 2) : round($day->sets() * $price, 2);
             $day->save();
 
@@ -153,9 +281,9 @@ class LunchList
             return $day;
         });
 
-        // Students without Bath & Lunch pay per meal: their unpaid bill follows the list.
-        $changed = array_unique(array_merge(array_map('intval', $before), array_map('intval', $studentIds)));
-        Student::allBranches()->whereIn('id', $changed)->where('bath_lunch', false)->get()->each(fn ($s) => BillRefresh::student($s));
+        // Their unpaid bills follow the prices typed here.
+        $charged = collect([$before, $day->charges ?? []])->flatMap(fn ($c) => [...array_keys($c['lunch'] ?? []), ...array_keys($c['tea_break'] ?? [])])->unique();
+        Student::allBranches()->whereIn('id', $charged)->get()->each(fn ($s) => BillRefresh::student($s));
 
         return $day;
     }

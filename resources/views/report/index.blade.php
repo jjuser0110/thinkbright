@@ -42,11 +42,11 @@
 @php
   $subtitles = [
     'summary' => __('Money in, money out and profit for any period.'),
-    'billing' => __('Every bill in the period: paid and not paid yet.'),
+    'billing' => __('Every bill in the period, and how much each service brings in.'),
     'receipts' => __('Fee payments received, and where the money went.'),
     'income' => __('Fees collected and other income, month by month.'),
-    'expenses' => __('Every expense entry and food purchase in the period.'),
-    'lunch' => __('Lunch sets and cost for each day saved.'),
+    'expenses' => __('Every expense entry in the period.'),
+    'lunch' => __('Lunch sets, tea break portions and cost for each day saved.'),
     'transport' => __('Transport expenses in the period.'),
     'payroll' => __('Salaries on the payroll sheets in the period.'),
   ];
@@ -151,16 +151,20 @@
     case 'expenses':
       $kpis = [
         [__('Total spent'), $payments->sum('amount') + $food->sum('total'), 'text-danger', $count($payments->count() + $food->count())],
-        [__('Expenses'), $payments->sum('amount'), '', $count($payments->count())],
-        [__('Food purchase'), $food->sum('total'), '', $count($food->count())],
+        [__('Lunch'), $payments->where('category', 'lunch')->sum('amount') + $food->sum('total'), '', $count($payments->where('category', 'lunch')->count() + $food->count())],
+        [__('Transport'), $payments->whereIn('category', ['transport', 'driver'])->sum('amount'), '', $count($payments->whereIn('category', ['transport', 'driver'])->count())],
+        [__('Other expenses'), $payments->whereNotIn('category', ['lunch', 'transport', 'driver'])->sum('amount'), '', $count($payments->whereNotIn('category', ['lunch', 'transport', 'driver'])->count())],
       ];
       break;
     case 'lunch':
+      // Tea break portions (null = not recorded that day) and prices typed for one-off meals, added to the bills.
+      $teaOf = fn ($d) => $d->tea_break === null ? null : count($d->tea_break['students'] ?? []) + count($d->tea_break['teachers'] ?? []) + (int) $d->tea_break_extra;
+      $chargedOf = fn ($d) => collect($d->charges ?? [])->flatMap(fn ($list) => array_column($list, 'price'))->sum();
       $kpis = [
         [__('Lunch cost'), $days->sum('total'), 'text-danger', trans_choice(':count day|:count days', $days->count())],
-        [__('Sets'), null, '', '', $days->sum(fn ($d) => $d->sets())],
-        [__('Students'), null, '', '', $days->sum(fn ($d) => count($d->student_ids))],
-        [__('Teachers'), null, '', '', $days->sum(fn ($d) => count($d->teacher_ids))],
+        [__('Lunch sets'), null, '', __('Students').' '.$days->sum(fn ($d) => count($d->student_ids)).' · '.__('Teachers').' '.$days->sum(fn ($d) => count($d->teacher_ids)), $days->sum(fn ($d) => $d->sets())],
+        [__('Tea break portions'), null, '', '', $days->sum($teaOf)],
+        [__('Added to bills'), $days->sum($chargedOf), 'text-success', __('One-off lunches and tea breaks')],
       ];
       break;
     case 'transport':
@@ -185,6 +189,24 @@
         @if ($k[3] !== '')<div class="tb-stat-sub">{{ $k[3] }}</div>@endif
       </div>
     @endforeach
+  </div>
+@endif
+@if ($type === 'billing' && $byService)
+  {{-- The bills below, added up per service. --}}
+  <div class="card">
+    <div class="tb-card-head"><div><h2 class="tb-card-title">{{ __('By service') }}</h2><p class="text-xs text-secondary mb-0">{{ $branchName }} · {{ $period }}</p></div></div>
+    <div class="card-body p-0 table-responsive">
+      <table class="table table-striped align-middle tb-rep mb-0">
+        <thead><tr><th>{{ __('Service') }}</th><th class="num">{{ __('Bills') }}</th><th class="num">{{ __('Total billed') }}</th><th class="num">{{ __('Paid') }}</th><th class="num">{{ __('Outstanding') }}</th></tr></thead>
+        <tbody>
+          @foreach ($byService as $key => $s)
+            <tr><td>{{ __(\App\Support\FeeBreakdown::SERVICES[$key]) }}@if ($key === 'food') <i class="fa-regular fa-circle-question text-secondary text-xs d-print-none" title="{{ __('The fees or services changed after these bills, so the amount can not be split.') }}"></i>@endif</td>
+              <td class="num">{{ $s['bills'] }}</td><td class="num">{{ $rm($s['billed']) }}</td><td class="num">{{ $rm($s['paid']) }}</td><td class="num">{{ $rm(round($s['billed'] - $s['paid'], 2)) }}</td></tr>
+          @endforeach
+        </tbody>
+        <tfoot><tr><td>{{ __('Total') }}</td><td class="num">{{ $accounts->count() }}</td><td class="num">{{ $rm($accounts->sum('total')) }}</td><td class="num">{{ $rm($accounts->whereNotNull('paid')->sum('total')) }}</td><td class="num">{{ $rm($accounts->whereNull('paid')->sum('total')) }}</td></tr></tfoot>
+      </table>
+    </div>
   </div>
 @endif
 <div class="card">
@@ -214,7 +236,7 @@
             ['in', __('Fees collected'), __('Monthly Account bills marked paid'), fn ($ym) => $ym ? $months[$ym]['collected'] : $total['collected'], fn ($ym) => $go('billing', $ym, ['status' => 'paid'])],
             ['in', __('Other income'), __('Other Income entries'), fn ($ym) => $ym ? $months[$ym]['extra'] : $total['extra'], fn ($ym) => $go('income', $ym)],
             ['sum-in', __('Total income'), '', fn ($ym) => $ym ? $months[$ym]['income'] : $total['income'], null],
-            ['out', __('Salaries'), __('Salaries marked paid, employer cost incl. EPF / SOCSO / SIP'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], ($canPayroll ? fn ($ym) => $go('payroll', $ym, ['status' => 'paid']) : null)],
+            ['out', __('Salaries'), __('Salaries marked paid, employer cost incl. EPF / SOCSO / EIS'), fn ($ym) => $ym ? $months[$ym]['salary'] : $total['salary'], ($canPayroll ? fn ($ym) => $go('payroll', $ym, ['status' => 'paid']) : null)],
           ];
           $catTotal = fn ($cat) => $single ? (float) $catSum($cat, $cur) : (float) $catSum($cat);
           uksort($cats, fn ($a, $b) => $catTotal($b) <=> $catTotal($a));
@@ -302,7 +324,7 @@
           <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Category') }}</th><th>{{ __('Title') }}</th><th class="num">{{ __('Amount') }}</th></tr></thead>
           <tbody>
             @foreach ($payments as $p)<tr><td>{{ $ymLabel($p->year, $p->month) }}</td><td><span class="tb-status tb-status-neutral">{{ $p->categoryLabel() }}</span></td><td>{{ $p->shownTitle() }}</td><td class="num">{{ $rm($p->amount) }}</td></tr>@endforeach
-            @foreach ($food as $fd)<tr><td>{{ $ymLabel($fd->year, $fd->month) }}</td><td><span class="tb-status tb-status-neutral">{{ __('Food purchase') }}</span></td><td>{{ $fd->item }}</td><td class="num">{{ $rm($fd->total) }}</td></tr>@endforeach
+            @foreach ($food as $fd)<tr><td>{{ $ymLabel($fd->year, $fd->month) }}</td><td><span class="tb-status tb-status-neutral">{{ __('Lunch') }}</span></td><td>{{ $fd->item }}</td><td class="num">{{ $rm($fd->total) }}</td></tr>@endforeach
           </tbody>
           <tfoot><tr><td colspan="3">{{ __('Total') }}</td><td class="num">{{ $rm($payments->sum('amount') + $food->sum('total')) }}</td></tr></tfoot>
         </table>
@@ -310,9 +332,9 @@
 
       @case('lunch')
         <table class="table table-striped align-middle tb-rep mb-0">
-          <thead><tr><th>{{ __('Date') }}</th><th class="num">{{ __('Students') }}</th><th class="num">{{ __('Teachers') }}</th><th class="num">{{ __('Extra') }}</th><th class="num">{{ __('Sets') }}</th><th class="num">{{ __('Cost') }}</th></tr></thead>
-          <tbody>@forelse ($days as $d)<tr><td><a href="{{ route('lunch.index', ['date' => $d->date->toDateString()]) }}">{{ $d->date->format('D d/m/Y') }}</a></td><td class="num">{{ count($d->student_ids) }}</td><td class="num">{{ count($d->teacher_ids) }}</td><td class="num">{{ $d->extra_sets }}</td><td class="num">{{ $d->sets() }}</td><td class="num">{{ $rm($d->total) }}</td></tr>@empty<tr><td colspan="6" class="text-secondary">{{ __('No lunch saved.') }}</td></tr>@endforelse</tbody>
-          <tfoot><tr><td>{{ __('Total') }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->student_ids)) }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->teacher_ids)) }}</td><td class="num">{{ $days->sum('extra_sets') }}</td><td class="num">{{ $days->sum(fn ($d) => $d->sets()) }}</td><td class="num">{{ $rm($days->sum('total')) }}</td></tr></tfoot>
+          <thead><tr><th>{{ __('Date') }}</th><th class="num">{{ __('Students') }}</th><th class="num">{{ __('Teachers') }}</th><th class="num">{{ __('Extra') }}</th><th class="num">{{ __('Sets') }}</th><th class="num">{{ __('Lunch cost') }}</th><th class="num">{{ __('Tea break (portions)') }}</th><th class="num">{{ __('Added to bills') }}</th></tr></thead>
+          <tbody>@forelse ($days as $d)<tr><td><a href="{{ route('lunch.index', ['date' => $d->date->toDateString()]) }}">{{ $d->date->format('D d/m/Y') }}</a></td><td class="num">{{ count($d->student_ids) }}</td><td class="num">{{ count($d->teacher_ids) }}</td><td class="num">{{ $d->extra_sets }}</td><td class="num">{{ $d->sets() }}</td><td class="num">{{ $rm($d->total) }}</td><td class="num">{{ $teaOf($d) ?? '–' }}</td><td class="num">{{ $chargedOf($d) ? $rm($chargedOf($d)) : '–' }}</td></tr>@empty<tr><td colspan="8" class="text-secondary">{{ __('No lunch saved.') }}</td></tr>@endforelse</tbody>
+          <tfoot><tr><td>{{ __('Total') }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->student_ids)) }}</td><td class="num">{{ $days->sum(fn ($d) => count($d->teacher_ids)) }}</td><td class="num">{{ $days->sum('extra_sets') }}</td><td class="num">{{ $days->sum(fn ($d) => $d->sets()) }}</td><td class="num">{{ $rm($days->sum('total')) }}</td><td class="num">{{ $days->sum($teaOf) }}</td><td class="num">{{ $rm($days->sum($chargedOf)) }}</td></tr></tfoot>
         </table>
         @break
 
@@ -366,7 +388,7 @@
 
       @case('payroll')
         <table class="table table-striped align-middle tb-rep mb-0">
-          <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Staff') }}</th><th class="num">{{ __('Basic') }}</th><th class="num">{{ __('Teaching commission') }}</th><th class="num">{{ __('Handling commission') }}</th><th class="num">{{ __('Gross') }}</th><th class="num">{{ __('Net pay') }}</th><th class="num">{{ __('Employer total') }}</th><th>{{ __('Status') }}</th></tr></thead>
+          <thead><tr><th>{{ __('Month') }}</th><th>{{ __('Teacher') }}</th><th class="num">{{ __('Basic') }}</th><th class="num">{{ __('Teaching commission') }}</th><th class="num">{{ __('Handling commission') }}</th><th class="num">{{ __('Gross') }}</th><th class="num">{{ __('Net pay') }}</th><th class="num">{{ __('Employer total') }}</th><th>{{ __('Status') }}</th></tr></thead>
           <tbody>@forelse ($salaries as $s)<tr><td>{{ $s->year_month }}</td><td>{{ $s->user?->name }}</td><td class="num">{{ $rm($s->basic) }}</td><td class="num">{{ $rm($s->commission) }}</td><td class="num">{{ $rm($s->handling_commission) }}</td><td class="num">{{ $rm($s->gross_pay) }}</td><td class="num">{{ $rm($s->net_pay) }}</td><td class="num">{{ $rm($s->employer_total_paid) }}</td>
             <td><a href="{{ route('salary.pay', $s) }}">@if ($s->paid_at)<x-status tone="success" :label="__('Paid')" />@else<x-status tone="danger" :label="__('Not paid')" />@endif</a></td></tr>@empty<tr><td colspan="8" class="text-secondary">{{ __('No salaries.') }}</td></tr>@endforelse</tbody>
           <tfoot><tr><td colspan="2">{{ __('Total') }}</td><td class="num">{{ $rm($salaries->sum('basic')) }}</td><td class="num">{{ $rm($salaries->sum('commission')) }}</td><td class="num">{{ $rm($salaries->sum('handling_commission')) }}</td><td class="num">{{ $rm($salaries->sum('gross_pay')) }}</td><td class="num">{{ $rm($salaries->sum('net_pay')) }}</td><td class="num">{{ $rm($salaries->sum('employer_total_paid')) }}</td><td></td></tr></tfoot>

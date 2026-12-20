@@ -31,7 +31,7 @@ class MakeupLessonController extends Controller
     {
         return view('makeup.edit', [
             'lesson' => $makeup->load(['oneToOneClass.teacher', 'student']),
-            'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             // Cover teacher works at the missed lesson's time: who is already taken then, and why.
             'coverBusy' => \App\Support\TeacherBusy::at($makeup->missed_date, $makeup->oneToOneClass->start_time, $makeup->oneToOneClass->end_time, $makeup->id, $makeup->one_to_one_class_id),
         ]);

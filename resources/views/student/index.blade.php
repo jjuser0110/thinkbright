@@ -3,13 +3,10 @@
 @section('title', __('Students'))
 
 @php
-  // One small coloured chip per service; the chip is the on / off switch (Daycare, Bath & lunch, Transport).
-  $services = [
-    'daycare' => [\App\Support\Ui::icon('daycare'), __('Daycare')],
-    'bath_lunch' => [\App\Support\Ui::icon('bath_lunch'), __('Bath & lunch')],
-    'transport' => [\App\Support\Ui::icon('transport'), __('Transport')],
-  ];
-  $serviceNames = ['daycare' => __('Daycare'), 'bath_lunch' => __('Bath & lunch'), 'transport' => __('Transport'), 'one_to_one' => __('1-to-1')];
+  // One small coloured chip per service; the chip is the on / off switch.
+  $serviceNames = ['daycare' => __('Daycare')] + \App\Models\Student::foodServices() + ['transport' => __('Transport')];
+  $services = collect($serviceNames)->map(fn ($name, $key) => [\App\Support\Ui::icon($key), $name])->all();
+  $serviceNames += ['one_to_one' => __('1-to-1')];
 @endphp
 
 @section('body')
@@ -18,11 +15,13 @@
 </x-page-header>
 
 {{-- Count cards: active students per service. Clicking one shows only those students; clicking it again shows everyone. --}}
-<div class="tb-stats mb-4">
+<div class="tb-stats tb-stats-4 mb-4">
   <x-stat-card icon="students" :label="__('Active students')" :value="$totals['students']" :sub="__(':n inactive', ['n' => $totals['inactive']])" :href="route('student.index')" :active="! $service" />
   @foreach ([
     ['daycare', __('Daycare students')],
-    ['bath_lunch', __('Bath & lunch students')],
+    ['bath', __('Bath')],
+    ['lunch', __('Lunch')],
+    ['tea_break', __('Tea break')],
     ['transport', __('Transport students')],
     ['one_to_one', __('1-to-1 students')],
   ] as [$key, $label])

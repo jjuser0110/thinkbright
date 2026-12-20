@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Route;
 
-// Branch performance: the superadmin sees every branch, an admin sees their own.
-Route::get('/branches/performance', 'BranchController@performance')->middleware(['auth', 'admin'])->name('branch.performance');
+// Branch performance: superadmin only.
+Route::get('/branches/performance', 'BranchController@performance')->middleware(['auth', 'superadmin'])->name('branch.performance');
+
+// Top bar: the superadmin picks any branch, an admin one of their own.
+Route::post('/branches/switch', 'BranchController@switch')->middleware(['auth', 'admin'])->name('branch.switch');
 
 // Branch management: superadmin only.
 Route::prefix('/branches')->as('branch.')->middleware(['auth', 'superadmin'])->group(function () {
@@ -16,7 +19,6 @@ Route::prefix('/branches')->as('branch.')->middleware(['auth', 'superadmin'])->g
     Route::get('/edit/{branch}', 'BranchController@edit')->name('edit');
     Route::post('/update/{branch}', 'BranchController@update')->name('update');
     Route::post('/destroy/{branch}', 'BranchController@destroy')->name('destroy');
-    Route::post('/switch', 'BranchController@switch')->name('switch');
     Route::get('/transfer', 'BranchController@transfer')->name('transfer');
     Route::post('/transfer', 'BranchController@transferStore')->name('transfer.store');
 });

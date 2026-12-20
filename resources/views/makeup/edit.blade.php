@@ -20,7 +20,7 @@
             @foreach (\App\Models\MakeupLesson::PLANS as $key => $label)
               <div class="form-check">
                 <input class="form-check-input" type="radio" name="plan" id="plan_{{ $key }}" value="{{ $key }}" @checked($plan === $key)>
-                <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}</label>
+                <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}@if ($key === 'makeup') ({{ __('no deduction') }})@elseif ($key === 'none') ({{ __('deduct RM:amount', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }})@endif</label>
               </div>
             @endforeach
           </div>
@@ -56,10 +56,9 @@
             <div class="form-text" id="cover-hint" @if ($plan !== 'cover') style="display:none" @endif>{{ __(':free teachers free at :time on :date. Busy ones are greyed out.', ['free' => $teachers->count() - count(array_intersect_key($coverBusy, $teachers->keyBy('id')->all())), 'time' => $class->timeRange(), 'date' => $lesson->missed_date->format('d M')]) }}</div>
           </div>
 
-          <div class="mt-3">
-            <label class="form-label" for="apply_month">{{ __('Deduct the fee from the bill of (if cancelled)') }}</label>
+          <div class="mt-3" id="deduct" @if ($plan !== 'none') style="display:none" @endif>
+            <label class="form-label" for="apply_month">{{ __('Deduct RM:amount from the bill of', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }}</label>
             <input type="month" class="form-control" id="apply_month" name="apply_month" value="{{ old('apply_month', $lesson->plan === 'none' ? ($lesson->apply_month ?? $lesson->nextMonth()) : $lesson->nextMonth()) }}">
-            <div class="form-text">{{ __('Absent in :month. Cancelled: one lesson (RM:price) comes off the bill of this month. Make-up: counted in the month of the make-up date.', ['month' => $lesson->missed_date->format('M Y'), 'price' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }}</div>
           </div>
 
           <div class="mt-3">
@@ -123,6 +122,7 @@
     r.addEventListener('change', function () {
       document.getElementById('when').style.display = this.value === 'makeup' ? '' : 'none';
       document.getElementById('who').style.display = this.value === 'none' ? 'none' : '';
+      document.getElementById('deduct').style.display = this.value === 'none' ? '' : 'none';
       coverMode(this.value === 'cover');
     });
   });

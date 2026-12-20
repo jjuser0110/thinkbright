@@ -5,6 +5,10 @@
 {{-- Every card: same header (title · date, link on the right) and a body that scrolls when long. --}}
 @push('styles')
 <style>
+  .tb-counts .tb-stat { padding-left: .75rem; padding-right: .5rem; }
+  .tb-counts .tb-stat-head { gap: .4rem; }
+  .tb-counts .tb-stat-label { font-size: .75rem; min-width: 0; }
+  @media (min-width: 1200px) and (max-width: 1320px) { .tb-counts .tb-stat-icon { display: none; } }
   .tb-dash .card-body { max-height: 340px; overflow-y: auto; }
   .tb-dash .tb-sub { font-size: .65rem; text-transform: uppercase; letter-spacing: .02em; color: #8392ab; font-weight: 700; margin: .75rem 0 .35rem; }
   .tb-dash .tb-sub:first-child { margin-top: 0; }
@@ -21,6 +25,7 @@
   $attention = array_filter([
     $leaveWaiting ? [route('leave.index'), 'fa-plane-departure', __(':n leave application(s) waiting for approval', ['n' => $leaveWaiting])] : null,
     $waitingMakeups ? [route('makeup.index'), 'fa-rotate', __(':n lesson(s) waiting for make-up', ['n' => $waitingMakeups])] : null,
+    $daycareToday['left']->isNotEmpty() ? [route('daycare_attendance.index'), 'fa-clipboard-check', __(':n daycare student(s) not marked today', ['n' => $daycareToday['left']->count()])] : null,
     (! $lunch['saved'] && now()->isWeekday()) ? [route('lunch.index'), 'fa-utensils', __('Lunch list not saved')] : null,
   ]);
 @endphp
@@ -29,26 +34,26 @@
     <div class="card-body py-3 d-flex flex-wrap gap-2 align-items-center">
       <span class="tb-overline me-1"><i class="fa-solid fa-bell me-1"></i>{{ __('Needs attention') }}</span>
       @foreach ($attention as [$url, $icon, $text])
-        <a href="{{ $url }}" class="tb-status tb-status-warning text-decoration-none"><i class="fa-solid {{ $icon }}"></i>{{ $text }}</a>
+        <a href="{{ $url }}" class="tb-status tb-status-warning text-decoration-none text-wrap"><i class="fa-solid {{ $icon }}"></i>{{ $text }}</a>
       @endforeach
     </div>
   </div>
 @endif
 
-{{-- 1. Head counts: the same tiles as the Students page (gradient icon, label, number). --}}
-<div class="tb-stats">
+{{-- 1. How many today; the names are one click away. --}}
+<p class="tb-overline mb-2">{{ __('Today') }}</p>
+<div class="tb-stats tb-counts">
   @foreach ($stats as [$icon, $label, $value, $link])
-    {{-- 1-to-1 uses the same icon as on the Students page. --}}
-    <x-service-tile :icon="$icon === 'fa-chalkboard-user' ? \App\Support\Ui::icon('one_to_one') : $icon" :label="$label" :value="$value" :href="$link" />
+    <x-stat-card :icon="$icon" :label="$label" :value="$value" :href="$link" class="tb-tile" />
   @endforeach
 </div>
 
-{{-- 2. Today --}}
+{{-- 2. On leave --}}
 <div class="row g-4 mb-4 tb-dash">
-  <div class="col-lg-4">
+  <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Today') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('d/m') }}</span></h6>
+        <h6 class="tb-card-title">{{ __('On leave') }} <span class="text-sm text-secondary font-weight-normal">· {{ now()->format('d/m') }}</span></h6>
         <a href="{{ route('daycare_attendance.index') }}" class="text-sm">{{ __('Attendance') }}</a>
       </div>
       <div class="card-body">
@@ -58,46 +63,11 @@
             @if ($link)<a href="{{ $link }}"><strong>{{ $value }}</strong></a>@else<strong>{{ $value }}</strong>@endif
           </div>
         @endforeach
-        @if ($pickups->isNotEmpty())
-          <p class="tb-sub">{{ __('Pickups today') }}</p>
-          @foreach (\App\Support\TransportList::trips($pickups) as $person => $trips)
-            <div class="text-sm mb-1"><strong>{{ $person }}</strong>
-              @foreach ($trips as $list)
-                @php $first = $list->first(); @endphp
-                <span class="d-block text-xs text-secondary">{{ $first['time'] ?? '—' }} · {{ $first['school'] ?? '—' }} · {{ $list->pluck('student')->implode(', ') }} ({{ $list->count() }})</span>
-              @endforeach
-            </div>
-          @endforeach
-        @endif
       </div>
     </div>
   </div>
 
-  <div class="col-lg-4">
-    <div class="card h-100">
-      <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Lunch today') }} <span class="text-sm text-secondary font-weight-normal">· {{ __(':n set(s)', ['n' => $lunch['sets']]) }}</span></h6>
-        <a href="{{ route('lunch.index') }}" class="text-sm">{{ $lunch['saved'] ? __('Change') : __('Save list') }}</a>
-      </div>
-      <div class="card-body">
-        @if (! $lunch['saved'])
-          <p class="text-xs text-warning mb-2"><i class="fa-solid fa-circle-info me-1"></i>{{ now()->isWeekday() ? __('Not saved yet: this is the usual list.') : __('No lunch on weekends.') }}</p>
-        @endif
-        <p class="tb-sub">{{ __('Students') }} ({{ $lunch['students']->count() }})</p>
-        @forelse ($lunch['students'] as $s)
-          <div class="tb-row"><span>{{ $s->name }}</span>@if (isset($s->bath_lunch) && ! $s->bath_lunch)<span class="badge bg-gradient-warning">{{ __('per meal') }}</span>@endif</div>
-        @empty
-          <p class="text-sm text-secondary mb-0">—</p>
-        @endforelse
-        <p class="tb-sub">{{ __('Teachers') }} ({{ $lunch['teachers']->count() }})</p>
-        <p class="text-sm mb-0">{{ $lunch['teachers']->pluck('name')->implode(', ') ?: '—' }}</p>
-        @if ($lunch['extra'])<p class="text-sm mb-0 mt-1">{{ __('Extra') }}: {{ $lunch['extra'] }}</p>@endif
-        @if ($lunch['total'])<p class="text-sm mb-0 mt-2"><strong>{{ __('Cost') }}: RM {{ number_format($lunch['total'], 2) }}</strong></p>@endif
-      </div>
-    </div>
-  </div>
-
-  <div class="col-lg-4">
+  <div class="col-lg-6">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
         <h6 class="tb-card-title">{{ __('Leave & make-up') }}</h6>
@@ -165,9 +135,9 @@
   </div>
 </div>
 
-{{-- 3. Classes and daycare --}}
-<div class="row g-4 tb-dash">
-  <div class="col-lg-6">
+{{-- 3. Classes --}}
+<div class="row g-4 mb-4 tb-dash">
+  <div class="col-12">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
         <h6 class="tb-card-title">{{ __('Upcoming 1-to-1 classes') }}</h6>
@@ -177,9 +147,6 @@
         @include('my_classes._upcoming', ['sessions' => $sessions, 'showTeacher' => true])
       </div>
     </div>
-  </div>
-  <div class="col-lg-6">
-    @include('dashboard._today_timetable')
   </div>
 </div>
 @endsection

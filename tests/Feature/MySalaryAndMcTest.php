@@ -76,15 +76,15 @@ class MySalaryAndMcTest extends TestCase
         $amy = $this->user('teacher', 'Amy Teacher');
         $this->actingAs($admin)->post(route('user.update', $amy), [
             'name' => $amy->name, 'username' => $amy->username, 'role' => 'teacher', 'is_active' => 1,
-            'basic_salary' => 2800, 'epf' => 308, 'employer_epf' => 364, 'socso' => 14.75, 'eis' => 5.9, 'employer_eis' => 5.9,
+            'basic_salary' => 2800, 'allowances' => 150, 'contributions' => ['form' => 1, 'epf' => 1, 'epf_employee' => 12, 'sip' => 1],
         ])->assertSessionHasNoErrors();
-        $this->assertEquals(308, $amy->fresh()->epf);
 
         $this->actingAs($admin)->getJson(route('salary.prefill', ['user_id' => $amy->id, 'year_month' => '2026-12']))->assertOk()
             ->assertJsonPath('basic', '2800.00')
-            ->assertJsonPath('fixed.epf', '308.00')
-            ->assertJsonPath('fixed.employee_s_p', '5.90')
-            ->assertJsonPath('fixed.employer_s_p', '5.90')
+            ->assertJsonPath('fixed.allowances', '150.00')
+            ->assertJsonPath('rates.epf_employee', 12)
+            ->assertJsonPath('rates.on', ['epf' => true, 'socso' => false, 'sip' => true])
+            ->assertJsonMissingPath('fixed.epf')   // EPF, SOCSO and EIS come from the official tables
             ->assertJsonMissingPath('fixed.income_tax');
     }
 }

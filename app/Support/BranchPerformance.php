@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  *   billed / collected  - monthly bills (accounts), by billing month; collected = bills marked paid
  *   extra               - Extra Received
  *   expenses            - Payments (rent, bills, supplies)
- *   food                - Food purchases
+ *   food                - Food purchases (old records; counted as lunch)
+ *   lunch / transport / other_costs - expenses + food, split the way the Expenses page does
  *   salary              - Salaries marked paid (employer total paid)
  *   salary_unpaid       - Salaries of the month not paid yet (not in costs, shown apart)
  *   net                 - collected + extra - expenses - food - salary (same as "Outstanding" on Monthly Account)
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BranchPerformance
 {
-    public const MONEY = ['billed', 'collected', 'extra', 'expenses', 'food', 'salary', 'salary_unpaid'];
+    public const MONEY = ['billed', 'collected', 'extra', 'expenses', 'food', 'lunch', 'transport', 'salary', 'salary_unpaid'];
 
     private ?Collection $loaded = null;
 
@@ -73,8 +74,25 @@ class BranchPerformance
         return collect($this->branchIds)->mapWithKeys(fn ($id) => [$id => [
             'students' => (int) ($students[$id] ?? 0),
             'teachers' => (int) $staff->where('branch_id', $id)->where('role', 'teacher')->sum('total'),
-            'admins' => (int) $staff->where('branch_id', $id)->where('role', 'admin')->sum('total'),
+            'admins' => \App\Models\User::adminsOfBranch($id)->where('is_active', 1)->count(),
         ]]);
+    }
+
+    /** Services counted by serviceCounts(), with their labels. */
+    public const SERVICES = ['daycare' => 'Daycare', 'bath_lunch' => 'Bath & Lunch', 'bath' => 'Bath', 'lunch' => 'Lunch', 'tea_break' => 'Tea break', 'transport' => 'Transport', 'one_to_one' => '1-to-1'];
+
+    /** Active students per branch id and service, now. */
+    public function serviceCounts(): Collection
+    {
+        $flags = array_diff(array_keys(self::SERVICES), ['one_to_one']);
+        $rows = DB::table('students')->whereNull('deleted_at')->where('is_active', 1)->whereIn('branch_id', $this->branchIds)->groupBy('branch_id')
+            ->selectRaw('branch_id, '.implode(', ', array_map(fn ($k) => "SUM(CASE WHEN {$k} = 1 THEN 1 ELSE 0 END) as {$k}", $flags)))->get()->keyBy('branch_id');
+        $oneToOne = DB::table('students')->whereNull('deleted_at')->where('is_active', 1)->whereIn('branch_id', $this->branchIds)
+            ->whereIn('id', \App\Models\OneToOneClass::allBranches()->currentlyActive()->select('student_id'))
+            ->groupBy('branch_id')->selectRaw('branch_id, COUNT(*) as total')->pluck('total', 'branch_id');
+
+        return collect($this->branchIds)->mapWithKeys(fn ($id) => [$id => collect($flags)
+            ->mapWithKeys(fn ($k) => [$k => (int) ($rows[$id]->{$k} ?? 0)])->all() + ['one_to_one' => (int) ($oneToOne[$id] ?? 0)]]);
     }
 
     public static function nextMonth(int $ym): int
@@ -93,6 +111,8 @@ class BranchPerformance
         foreach (self::MONEY as $key) {
             $m[$key] = round((float) $rows->sum($key), 2);
         }
+        $m['lunch'] = round($m['lunch'] + $m['food'], 2);
+        $m['other_costs'] = round($m['expenses'] + $m['food'] - $m['lunch'] - $m['transport'], 2);
         $m['income'] = $m['collected'] + $m['extra'];
         $m['costs'] = $m['expenses'] + $m['food'] + $m['salary'];
         $m['net'] = round($m['income'] - $m['costs'], 2);
@@ -133,7 +153,8 @@ class BranchPerformance
                 ->whereIn('branch_id', $this->branchIds)
                 ->whereRaw($ym($table).' BETWEEN ? AND ?', [$this->from, $this->to])
                 ->groupBy('branch_id', DB::raw($ym($table)))
-                ->selectRaw("branch_id, {$ym($table)} as ym, SUM({$column}) as {$key}")
+                ->selectRaw("branch_id, {$ym($table)} as ym, SUM({$column}) as {$key}".($table === 'payments'
+                    ? ", SUM(CASE WHEN category = 'lunch' THEN amount ELSE 0 END) as lunch, SUM(CASE WHEN category IN ('transport', 'driver') THEN amount ELSE 0 END) as transport" : ''))
                 ->get());
         }
 

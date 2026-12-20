@@ -7,7 +7,7 @@
             <form enctype="multipart/form-data" method="post" action="{{ route('account_month.store') }}">
               @csrf
               <x-form-layout :title="__('Account month')" icon="fees" :back="route('account_month.index')"
-                :summary="[__('Account Month') => 'month', __('Duplicate From') => 'duplicate_from']">
+                :summary="(auth()->user()->isSuperadmin() ? [__('Branch') => 'branch_id'] : []) + [__('Account Month') => 'month', __('Duplicate From') => 'duplicate_from']">
               <div class="row g-3">
                 @include('branch._field', ['class' => 'col-md-6'])
                 <div class="col-md-6">

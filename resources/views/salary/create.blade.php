@@ -1,274 +1,229 @@
 @extends('layouts.app')
 
-@section('title', __('Add/Edit Salary'))
+@php
+  $salary = $salary ?? null;
+  $paid = (bool) $salary?->isPaid();
+  $val = fn (string $k) => old($k, $salary?->{$k});
+  $back = $salary ? route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)])
+      : (request('month') ? route('salary.run', ['month' => request('month')]) : route('salary.index'));
+  $config = \App\Support\Statutory::config($salary?->user, $salary ? \Carbon\Carbon::create((int) $salary->year, (int) $salary->month, 1) : null);
+@endphp
+
+@section('title', $salary ? __('Edit salary') : __('Add salary'))
 
 @section('body')
-<style>
-  /* .dateformat {
-    position: relative;
-}
+<x-page-header :title="$salary ? __('Edit salary') : __('Add salary')" :subtitle="$salary?->user?->name" />
+<form method="post" id="salary-form" action="{{ $salary ? route('salary.update', $salary) : route('salary.store') }}">
+  @csrf
+  <div class="row g-4 tb-form-layout">
+    <div class="col-lg-8">
+      <div class="card mb-4">
+        <div class="tb-card-head">
+          <h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-user"></i>{{ __('Teacher & month') }}</h2>
+          @if ($salary && ! $paid)<button type="button" class="btn btn-link btn-sm text-secondary p-0 mb-0" id="refresh-btn"><i class="fa-solid fa-rotate me-1"></i>{{ __('Refresh basic & commission') }}</button>@endif
+        </div>
+        <div class="card-body">
+          @if ($paid)<x-alert type="warning" :dismissible="false" class="mb-3">{{ __('This salary is paid. Saving a change also changes its expense and bank record.') }}</x-alert>@endif
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label" for="user_id">{{ __('Teacher') }}</label>
+              <select name="user_id" id="user_id" class="form-select" required>
+                @foreach ($teacher as $user)<option value="{{ $user->id }}" @selected((string) old('user_id', $salary?->user_id) === (string) $user->id)>{{ $user->name }}</option>@endforeach
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="year_month">{{ __('Payment month') }}</label>
+              <input type="month" class="form-control @error('year_month') is-invalid @enderror" id="year_month" name="year_month" value="{{ old('year_month', $salary->year_month ?? request('month', now()->format('Y-m'))) }}" max="{{ max(now()->format('Y-m'), $salary->year_month ?? '') }}" required>
+              @error('year_month')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="payment_date">{{ __('Payment date') }}</label>
+              <input type="date" class="form-control" id="payment_date" name="payment_date" value="{{ old('payment_date', $salary->payment_date ?? now()->toDateString()) }}" required>
+            </div>
+            <div class="col-12 text-xs text-secondary mt-2" id="prefill-info"></div>
+          </div>
+        </div>
+      </div>
 
-.dateformat:before {
-    content: attr(data-date);
-}
+      @foreach ([
+        ['fa-coins', __('Earnings'), ['basic' => __('Basic'), 'commission' => __('Teaching commission'), 'handling_commission' => __('Handling commission'), 'allowances' => __('Allowance'), 'overtime' => __('Overtime'), 'extra' => __('Bonus'), 'reimbursement' => __('Claims (reimbursement)')]],
+        ['fa-minus', __('Other deductions'), ['income_tax' => __('Income tax (PCB)'), 'advance' => __('Advance')]],
+      ] as [$icon, $heading, $fields])
+        <div class="card mb-4">
+          <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid {{ $icon }}"></i>{{ $heading }} (RM)</h2></div>
+          <div class="card-body">
+            <div class="row g-3">
+              @foreach ($fields as $k => $label)
+                <div class="col-md-4">
+                  <label class="form-label" for="{{ $k }}">{{ $label }}</label>
+                  <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" class="form-control tb-num @error($k) is-invalid @enderror" id="{{ $k }}" name="{{ $k }}" value="{{ $val($k) }}" autocomplete="off">
+                </div>
+              @endforeach
+            </div>
+          </div>
+        </div>
+        @if ($loop->first)
+        <div class="card mb-4">
+          <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-building-columns"></i>{{ __('Contributions (RM)') }}</h2></div>
+          <div class="card-body">
+            <table class="tb-contrib">
+              <thead><tr><th></th><th>{{ __('Employee') }}</th><th>{{ __('Employer') }}</th></tr></thead>
+              <tbody>
+                @foreach (['EPF' => ['epf', 'employer_epf'], 'SOCSO' => ['socso', 'employer_socso'], 'EIS' => ['employee_s_p', 'employer_s_p']] as $name => $pair)
+                  <tr>
+                    <th scope="row" class="align-top pt-3">{{ __($name) }}</th>
+                    @foreach ($pair as $i => $f)
+                      <td>
+                        <div class="d-flex align-items-center gap-2">
+                          <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" class="form-control tb-num @error($f) is-invalid @enderror" id="{{ $f }}" name="{{ $f }}" value="{{ $val($f) }}" autocomplete="off" aria-label="{{ __($name) }} {{ $i ? __('Employer') : __('Employee') }}">
+                          <span class="text-sm text-secondary text-nowrap" style="min-width:2.75rem" data-rate="{{ $f }}"></span>
+                        </div>
+                        <div class="text-xs text-nowrap mt-1 d-none" data-manual="{{ $f }}"><span class="tb-status tb-status-warning">{{ __('Manual') }}</span>
+                          <a href="#" data-use-auto="{{ $f }}" class="ms-1">{{ __('Use auto') }}</a></div>
+                      </td>
+                    @endforeach
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+            <p class="text-sm text-warning mt-2 mb-0 d-none" data-typed-note>{{ __('60 or older: the rates are different, please type them yourself.') }}</p>
+          </div>
+        </div>
+        @endif
+      @endforeach
 
-.dateformat::-webkit-datetime-edit, .dateformat::-webkit-inner-spin-button, .dateformat::-webkit-clear-button {
-    display: none;
-}
-
-.dateformat::-webkit-calendar-picker-indicator {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    opacity: 1;
-} */
-  </style>
-<script src="{{ asset('js/jquery-3.4.1.min.js')}}"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.10.3/moment.min.js"></script>
-<div>
-  <div class="card">
-    <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Add/Edit Salary') }}</h6></div>
-      <div class="card-body p-3">
-        <div class="row">
-              
-            <form enctype="multipart/form-data" @if (isset($salary)) method="post" action="{{ route('salary.update',$salary) }}" @else method="post" action="{{ route('salary.store') }}" @endif>
-              @csrf
-              <div class="form-group row">
-                <div class="col-sm-4 margin_top">
-                <label for="name">Teacher</label>
-                <select name="user_id" id="user_id" class="form-control" required>
-                  @foreach($teacher as $user)
-                    <option value="{{$user->id}}" @selected(isset($salary) && $salary->user_id == $user->id)>{{$user->name}}</option>
-                  @endforeach
-                </select>
-                </div>
-                <div class="col-sm-4 margin_top">
-                <label for="name">Payment Month</label>
-                <input type="month" class="form-control @error('year_month') is-invalid @enderror" id="year_month" name="year_month" value="{{ old('year_month', $salary->year_month ?? request('month', '')) }}" required autocomplete="off">@error('year_month')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-                <div class="col-sm-4 margin_top">
-                <label for="name">Payment Date</label>
-                <input type="date" class="dateformat form-control" id="payment_date" name="payment_date" data-date="" data-date-format="DD MMMM YYYY" @if(isset($salary)) value="{{$salary->payment_date}}" @else value="<?php echo date('Y-m-d'); ?>" @endif required autocomplete="off">
-                </div>
-                <div class="col-sm-12 margin_top">
-                  <button type="button" class="btn btn-sm btn-outline-primary mb-0" id="prefill-btn">
-                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>{{ __('Fill basic salary & 1-to-1 commission') }}
-                  </button>
-                  <span class="text-xs text-secondary ms-2" id="prefill-info">{{ __('Uses the teacher\'s basic salary and the commission from 1-to-1 classes in the payment month.') }}</span>
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <p class="tb-overline mb-2">{{ __('Earnings') }}</p>
-                    </hr>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Basic</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="basic" name="basic"  @if(isset($salary)) value="{{$salary->basic}}" @endif autocomplete="off" onchange="calculateTotal()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Overtime</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="overtime" name="overtime"  @if(isset($salary)) value="{{$salary->overtime}}" @endif autocomplete="off" onchange="calculateTotal()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="commission">{{ __('Teaching commission') }}</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="commission" name="commission"  @if(isset($salary)) value="{{$salary->commission}}" @endif autocomplete="off" onchange="calculateTotal()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="handling_commission">{{ __('Handling commission') }}</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="handling_commission" name="handling_commission"  @if(isset($salary)) value="{{$salary->handling_commission}}" @endif autocomplete="off" onchange="calculateTotal()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Allowances</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="allowances" name="allowances"  @if(isset($salary)) value="{{$salary->allowances}}" @endif autocomplete="off" onchange="calculateTotal()">
-                    </div>
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <p class="tb-overline mb-2">{{ __('Deductions') }}</p>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">EPF</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="epf" name="epf"  @if(isset($salary)) value="{{$salary->epf}}" @endif autocomplete="off" onchange="calculateDeduction()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Socso</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="socso" name="socso"  @if(isset($salary)) value="{{$salary->socso}}" @endif autocomplete="off" onchange="calculateDeduction()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">SIP</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="employee_s_p" name="employee_s_p"  @if(isset($salary)) value="{{$salary->employee_s_p}}" @endif autocomplete="off" onchange="calculateDeduction()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Advance</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="advance" name="advance"  @if(isset($salary)) value="{{$salary->advance}}" @endif autocomplete="off" onchange="calculateDeduction()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Income Tax</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="income_tax" name="income_tax"  @if(isset($salary)) value="{{$salary->income_tax}}" @endif autocomplete="off" onchange="calculateDeduction()">
-                    </div>
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <p class="tb-overline mb-2">{{ __('Additions') }}</p>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Reimbursement</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="reimbursement" name="reimbursement"  @if(isset($salary)) value="{{$salary->reimbursement}}" @endif autocomplete="off" onchange="calculateAddition()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Additional/Bonus</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="extra" name="extra"  @if(isset($salary)) value="{{$salary->extra}}" @endif autocomplete="off" onchange="calculateAddition()">
-                    </div>
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <p class="tb-overline mb-2">{{ __('Employer') }}</p>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">EPF</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="employer_epf" name="employer_epf"  @if(isset($salary)) value="{{$salary->employer_epf}}" @endif autocomplete="off" onchange="calculateContribution()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">Socso</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="employer_socso" name="employer_socso"  @if(isset($salary)) value="{{$salary->employer_socso}}" @endif autocomplete="off" onchange="calculateContribution()">
-                    </div>
-                    <div class="col-sm-12 margin_top">
-                      <label for="name">SIP</label>
-                      <input type="number" min="0" step="0.01" class="form-control" id="employer_s_p" name="employer_s_p"  @if(isset($salary)) value="{{$salary->employer_s_p}}" @endif autocomplete="off" onchange="calculateContribution()">
-                    </div>
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name">Gross Pay <span style="color:red">(A)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="gross_pay" name="gross_pay" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->gross_pay}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name">Total Deduction <span style="color:red">(B)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_deduction" name="total_deduction" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_deduction}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name">Total Additions <span style="color:red">(C)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_additions" name="total_additions" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_additions}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name"> <b>Employer Total Contribution</b></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="total_contribution" name="total_contribution" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->total_contribution}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name">Net Pay(For Employee)  <span style="color:red">(A-B+C)</span></label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="net_pay" name="net_pay" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->net_pay}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-3 margin_top">
-                  <label for="name">Employer Total Pay</label>
-                  <input type="number" min="0" step="0.01" class="form-control" id="employer_total_paid" name="employer_total_paid" readonly tabindex="-1"  @if(isset($salary)) value="{{$salary->employer_total_paid}}" @endif autocomplete="off">
-                </div>
-                <div class="col-sm-12 margin_top">
-                  <label for="name">Remarks</label>
-                  <textarea class="form-control" id="remarks" name="remarks" rows="5">{{$salary->remarks??''}}</textarea>
-                </div>
-              </div>
-              <div class="form-group row">
-                <div class="col-sm-12 margin_top">
-                  <button type="submit" class="btn bg-gradient-primary mb-0 float-right ms-2">{{ __('Save') }}</button>
-                  <a class="btn btn-outline-secondary mb-0 float-right" href="{{ ($salary ?? null) ? route('salary.run', ['month' => sprintf('%04d-%02d', $salary->year, $salary->month)]) : (request('month') ? route('salary.run', ['month' => request('month')]) : route('salary.index')) }}">{{ __('Back') }}</a>
-                </div>
-              </div>
-            </form>
+      <div class="card">
+        <div class="card-body">
+          <label class="form-label" for="remarks">{{ __('Remarks') }}</label>
+          <textarea class="form-control" id="remarks" name="remarks" rows="3">{{ $val('remarks') }}</textarea>
         </div>
       </div>
     </div>
-</div>
 
-
+    <div class="col-lg-4">
+      <div class="card tb-summary-card" id="salary-summary">
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Summary') }} (RM)</h2></div>
+        <div class="card-body">
+          @php $line = fn ($label, $key, $class = '') => '<div class="d-flex justify-content-between gap-3 '.$class.'"><span class="text-secondary">'.e($label).'</span><strong data-sum="'.$key.'">0.00</strong></div>'; @endphp
+          <div class="tb-summary text-sm">
+            {!! $line(__('Gross pay'), 'gross_pay') !!}
+            {!! $line(__('Bonus'), 'extra') !!}
+            {!! $line(__('Claims (reimbursement)'), 'reimbursement') !!}
+            {!! $line('− '.__('EPF'), 'epf') !!}
+            {!! $line('− '.__('SOCSO'), 'socso') !!}
+            {!! $line('− '.__('EIS'), 'employee_s_p') !!}
+            {!! $line('− '.__('Income tax (PCB)'), 'income_tax') !!}
+            {!! $line('− '.__('Advance'), 'advance') !!}
+          </div>
+          <div class="d-flex justify-content-between align-items-baseline border-top mt-2 pt-2"><span class="font-weight-bold">{{ __('Net pay') }}</span><span class="h5 mb-0 text-success" data-sum="net_pay">0.00</span></div>
+          <p class="tb-overline mt-3 mb-1">{{ __('Employer') }}</p>
+          <div class="tb-summary text-sm">
+            {!! $line(__('EPF'), 'employer_epf') !!}
+            {!! $line(__('SOCSO'), 'employer_socso') !!}
+            {!! $line(__('EIS'), 'employer_s_p') !!}
+            {!! $line(__('Employer contributions'), 'total_contribution') !!}
+            {!! $line(__('Company cost'), 'employer_total_paid') !!}
+          </div>
+          <p class="tb-help mb-0 d-none" data-cost-note>{{ __('Company cost does not include the bonus and claims.') }}</p>
+          <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
+            <a class="btn btn-outline-secondary mb-0" href="{{ $back }}">{{ __('Back') }}</a>
+            <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+@include('salary._statutory_js')
+@push('scripts')
 <script>
-document.getElementById('prefill-btn').addEventListener('click', function () {
-  var month = document.getElementById('year_month').value;
-  var info = document.getElementById('prefill-info');
-  if (!month) { info.textContent = @json(__('Choose the payment month first.')); return; }
-  fetch(@json(route('salary.prefill')) + '?user_id=' + encodeURIComponent(document.getElementById('user_id').value) + '&year_month=' + encodeURIComponent(month), { headers: { 'Accept': 'application/json' } })
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (d.basic !== null) document.getElementById('basic').value = d.basic;
-      document.getElementById('commission').value = d.commission;
-      document.getElementById('handling_commission').value = d.handling_commission;
-      Object.keys(d.fixed || {}).forEach(function (k) { var el = document.getElementById(k); if (el) el.value = d.fixed[k]; });
-      info.textContent = d.message;
-      calculateTotal();
-      if (typeof calculateDeduction === 'function') calculateDeduction();
-      if (typeof calculateContribution === 'function') calculateContribution();
+  (function () {
+    var form = document.getElementById('salary-form'), info = document.getElementById('prefill-info');
+    var EARN = @json(\App\Support\Statutory::EARNINGS), STAT = @json(\App\Support\Statutory::FIELDS);
+    var isNew = @json(! $salary), paid = @json($paid), config = @json($config), typed = @json((bool) old('year_month'));
+    var manual = {};   // amounts typed by hand: these do not follow the earnings
+    var el = function (k) { return document.getElementById(k); };
+    var num = function (k) { return +el(k).value || 0; };
+    function autoAmounts() { var a = {}; EARN.forEach(function (k) { a[k] = num(k); }); return tbStatutory(a, config); }
+    // The rate shown beside each amount.
+    function rateOf(k) {
+      var g = k.indexOf('epf') !== -1 ? 'epf' : (k.indexOf('socso') !== -1 ? 'socso' : 'sip'), side = k.indexOf('employer') === 0 ? 'employer' : 'employee';
+      if (!config.on[g]) return @json(__('Off'));
+      if (config.typed.indexOf(g) !== -1) return '';
+      var high = k === 'employer_epf' && num('basic') + num('commission') + num('handling_commission') + num('allowances') > 5000;
+      return config[g + '_' + side + (high ? '_high' : '')] + '%';
+    }
+    var differs = function (k, auto) { return k in auto && Math.abs(num(k) - auto[k]) > 0.004; };
+
+    function show() {
+      var auto = autoAmounts();
+      STAT.forEach(function (k) {
+        if (k in auto && !manual[k]) el(k).value = auto[k].toFixed(2);
+        document.querySelector('[data-manual="' + k + '"]').classList.toggle('d-none', !manual[k] || !differs(k, auto));
+        document.querySelector('[data-rate="' + k + '"]').textContent = rateOf(k);
+      });
+      document.querySelector('[data-typed-note]').classList.toggle('d-none', !config.typed.length);
+      // The same totals as Salary::fillTotals(), which works them out again when saving.
+      var t = {};
+      EARN.concat(STAT, ['reimbursement', 'income_tax', 'advance']).forEach(function (k) { t[k] = num(k); });
+      t.gross_pay = t.basic + t.overtime + t.commission + t.handling_commission + t.allowances;
+      t.net_pay = t.gross_pay - t.epf - t.socso - t.employee_s_p - t.advance - t.income_tax + t.reimbursement + t.extra;
+      t.total_contribution = t.employer_epf + t.employer_socso + t.employer_s_p;
+      t.employer_total_paid = t.gross_pay + t.total_contribution;
+      document.querySelectorAll('#salary-summary [data-sum]').forEach(function (c) {
+        c.textContent = t[c.dataset.sum].toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      });
+      document.querySelector('[data-cost-note]').classList.toggle('d-none', !(t.extra + t.reimbursement));
+    }
+
+    // Saved amounts that are not the automatic ones stay as they are; a paid salary never changes by itself.
+    (function () {
+      var auto = autoAmounts();
+      STAT.forEach(function (k) { manual[k] = paid || (el(k).value !== '' && differs(k, auto)); });
+    })();
+    form.addEventListener('input', function (e) {
+      if (STAT.indexOf(e.target.id) !== -1) manual[e.target.id] = true;
+      show();
     });
-});
+    form.addEventListener('change', function (e) {   // emptied: back to automatic (type 0 for none)
+      if (STAT.indexOf(e.target.id) !== -1 && e.target.value === '' && !paid) { manual[e.target.id] = false; show(); }
+    });
+    form.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-use-auto]');
+      if (!a) return;
+      e.preventDefault();
+      el(a.dataset.useAuto).value = autoAmounts()[a.dataset.useAuto].toFixed(2);
+      manual[a.dataset.useAuto] = paid;
+      show();
+    });
 
-//   $("input[type='date']").on("change", function() {
-//     this.setAttribute(
-//         "data-date",
-//         moment(this.value, "YYYY-MM-DD")
-//         .format( this.getAttribute("data-date-format") )
-//     )
-// }).trigger("change");
-
-function calculateTotal(){
-  var basic = document.getElementById('basic').value;
-  var overtime = document.getElementById('overtime').value;
-  var commission = document.getElementById('commission').value;
-  var handling = document.getElementById('handling_commission').value;
-  var allowances = document.getElementById('allowances').value;
-  var gross_pay = +basic + +overtime + +allowances + +commission + +handling;
-
-  document.getElementById('gross_pay').value= gross_pay.toFixed(2);
-
-  var total_deduction = document.getElementById('total_deduction').value;
-  var total_additions = document.getElementById('total_additions').value;
-  var total_contribution = document.getElementById('total_contribution').value;
-  var net_pay = +gross_pay - +total_deduction + +total_additions;
-  var employer_total_paid = +gross_pay + +total_contribution;
-
-  document.getElementById('net_pay').value= net_pay.toFixed(2);
-  document.getElementById('employer_total_paid').value= employer_total_paid.toFixed(2);
-}
-
-
-function calculateDeduction(){
-  var epf = document.getElementById('epf').value;
-  var socso = document.getElementById('socso').value;
-  var advance = document.getElementById('advance').value;
-  var income_tax = document.getElementById('income_tax').value;
-  var employee_s_p = document.getElementById('employee_s_p').value;
-  var total_deduction = +epf + +socso + +advance + +income_tax+ +employee_s_p;
-
-  document.getElementById('total_deduction').value= total_deduction.toFixed(2);
-
-  var gross_pay = document.getElementById('gross_pay').value;
-  var total_additions = document.getElementById('total_additions').value;
-  var total_contribution = document.getElementById('total_contribution').value;
-  var net_pay = +gross_pay - +total_deduction + +total_additions;
-  var employer_total_paid = +gross_pay + +total_contribution;
-
-  document.getElementById('net_pay').value= net_pay.toFixed(2);
-  document.getElementById('employer_total_paid').value= employer_total_paid.toFixed(2);
-}
-
-
-function calculateAddition(){
-  var reimbursement = document.getElementById('reimbursement').value;
-  var extra = document.getElementById('extra').value;
-  var total_additions = +reimbursement + +extra;
-
-  document.getElementById('total_additions').value= total_additions.toFixed(2);
-
-  var gross_pay = document.getElementById('gross_pay').value;
-  var total_deduction = document.getElementById('total_deduction').value;
-  var total_contribution = document.getElementById('total_contribution').value;
-  var net_pay = +gross_pay - +total_deduction + +total_additions;
-  var employer_total_paid = +gross_pay + +total_contribution;
-
-  document.getElementById('net_pay').value= net_pay.toFixed(2);
-  document.getElementById('employer_total_paid').value= employer_total_paid.toFixed(2);
-}
-
-function calculateContribution(){
-  var employer_epf = document.getElementById('employer_epf').value;
-  var employer_socso = document.getElementById('employer_socso').value;
-  var employer_s_p = document.getElementById('employer_s_p').value;
-  var total_contribution = +employer_epf + +employer_socso + +employer_s_p;
-
-  document.getElementById('total_contribution').value= total_contribution.toFixed(2);
-
-  var gross_pay = document.getElementById('gross_pay').value;
-  var employer_total_paid = +gross_pay + +total_contribution;
-  document.getElementById('employer_total_paid').value= employer_total_paid.toFixed(2);
-}
-
+    // The teacher's basic, commission of that month, and usual allowance and tax.
+    var asked = 0;
+    function prefill() {
+      if (!el('user_id').value || !el('year_month').value) return;
+      var n = ++asked;
+      fetch(@json(route('salary.prefill')) + '?user_id=' + encodeURIComponent(el('user_id').value) + '&year_month=' + encodeURIComponent(el('year_month').value), { headers: { Accept: 'application/json' } })
+        .then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (d) {
+          if (n !== asked) return;   // another teacher was chosen meanwhile
+          ['basic', 'commission', 'handling_commission'].forEach(function (k) { el(k).value = d[k]; });
+          if (isNew) ['allowances', 'income_tax'].forEach(function (k) { el(k).value = (d.fixed || {})[k] || ''; });
+          config = d.rates;
+          if (isNew) STAT.forEach(function (k) { manual[k] = false; el(k).value = ''; });
+          info.textContent = d.message;
+          show();
+        })
+        .catch(function () { info.textContent = @json(__('Could not load this teacher\'s pay. Please type it.')); });
+    }
+    if (isNew) {
+      el('user_id').addEventListener('change', prefill);
+      el('year_month').addEventListener('change', prefill);
+      if (!typed) prefill();
+    } else if (el('refresh-btn')) {
+      el('refresh-btn').addEventListener('click', prefill);
+    }
+    show();
+  })();
 </script>
+@endpush
 @endsection

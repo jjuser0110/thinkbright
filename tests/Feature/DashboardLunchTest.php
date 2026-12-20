@@ -25,11 +25,11 @@ class DashboardLunchTest extends TestCase
         $abu = Student::create(['name' => 'Abu Meal', 'is_active' => 1, 'daycare' => 1]);
 
         // Not saved: the usual list (Bath & Lunch students).
-        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['Today', 'Lunch today', 'Leave &amp; make-up'], false)
-            ->assertSee('Ali Lunch')->assertDontSee('Abu Meal');
+        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['tb-counts', '>Lunch</span>', 'tb-stat-value">1<', '>Tea break</span>', '>Bath</span>', '>Transport</span>', 'Leave &amp; make-up'], false)
+            ->assertDontSee('Ali Lunch')->assertDontSee('enrolled')->assertDontSee('Active students');
 
-        // Saved with Abu too: he is shown with "per meal".
-        $this->post(route('lunch.store'), ['date' => '2026-12-08', 'student_ids' => [$ali->id, $abu->id], 'extra_sets' => 0, 'price_per_set' => 5]);
-        $this->get(route('dashboard'))->assertOk()->assertSee('Abu Meal')->assertSee('per meal')->assertSee('2 set(s)');
+        // Saved with Abu too: two today. Names and prices are on the lunch page only.
+        $this->post(route('lunch.store'), ['date' => '2026-12-08', 'student_ids' => [$ali->id, $abu->id], 'lunch_prices' => [$abu->id => 6], 'extra_sets' => 0, 'price_per_set' => 5]);
+        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['tb-counts', '>Lunch</span>', 'tb-stat-value">2<', '>Tea break</span>'], false);
     }
 }

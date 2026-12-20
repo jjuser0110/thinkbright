@@ -17,8 +17,9 @@ class TransactionController extends Controller
     {
         $request->validate([
             'bank_account_id' => 'required',
-            'amount'          => 'required|gt:0',
-            'date'            => 'required',
+            'amount'          => 'required|numeric|gt:0|max:9999999999',
+            'date'            => 'required|date',
+            'remarks'         => 'nullable|string|max:255',
         ]);
 
         $bankAccount = BankAccount::find($request->bank_account_id);
@@ -45,8 +46,9 @@ class TransactionController extends Controller
     {
         $request->validate([
             'bank_account_id' => 'required',
-            'amount'          => 'required|gt:0',
-            'date'            => 'required',
+            'amount'          => 'required|numeric|gt:0|max:9999999999',
+            'date'            => 'required|date',
+            'remarks'         => 'nullable|string|max:255',
         ]);
 
         $bankAccount = BankAccount::find($request->bank_account_id);
@@ -74,13 +76,15 @@ class TransactionController extends Controller
         $request->validate([
             'transaction_id'  => 'required',
             'bank_account_id' => 'required',
-            'amount'          => 'required|gt:0',
-            'date'            => 'required',
+            'amount'          => 'required|numeric|gt:0|max:9999999999',
+            'date'            => 'required|date',
+            'remarks'         => 'nullable|string|max:255',
         ]);
 
         $transaction = Transaction::find($request->transaction_id);
 
         if ($transaction) {
+            abort_if($transaction->source_type, 403);   // changed from its own salary, expense, bill...
             $bankAccount = $transaction->bankAccount;
             if (in_array($transaction->type, ['capital', 'deposit'])) {
                 $transaction->update([
@@ -105,6 +109,7 @@ class TransactionController extends Controller
 
     public function destroy(Transaction $transaction)
     {
+        abort_if($transaction->source_type, 403);   // changed from its own salary, expense, bill...
         $bankAccount = $transaction->bankAccount;
         $transaction->delete();
         $this->recalculate($bankAccount);

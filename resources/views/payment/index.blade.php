@@ -11,7 +11,7 @@
   $billsLeftRm = $regular->reject(fn ($r) => $r->recorded || $r->isSkipped($ym))->sum(fn ($r) => (float) $r->amount);
 @endphp
 {{-- 1. Which month and branch --}}
-<x-page-header :title="__('Expenses').' '.$date->format('m/Y')" :subtitle="__('Monthly bills, staff lunch, transport and other branch spending.')">
+<x-page-header :title="__('Expenses').' '.$date->format('m/Y')" :subtitle="__('Monthly bills, lunch, transport and other branch spending.')">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <a href="{{ route('payment.index', ['month' => $date->copy()->subMonth()->format('Y-m'), 'tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary mb-0" aria-label="{{ __('Previous month') }}">&lsaquo;</a>
     <form method="GET" action="{{ route('payment.index') }}"><input type="hidden" name="tab" value="{{ $tab }}">
@@ -48,6 +48,7 @@
     @endforeach
   </nav>
 </x-filter-row>
+@if ($tab === 'lunch')@include('payment._caterer')@endif
 <div class="card">
   {{-- Title and the total of what is listed, on one line --}}
   <div class="tb-card-head">
@@ -84,7 +85,8 @@
           </tr>
         </thead>
         <tbody>
-          @foreach ($payment as $c)
+          @foreach ($lunchPaid as $m)@include('payment._lunch_paid')@endforeach
+          @foreach ($rows as $c)
             <tr>
               @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
               @php($when = $c->bank_tx ? \Carbon\Carbon::parse($c->bank_tx->date) : $c->created_at)
@@ -92,7 +94,8 @@
               <td style="word-break:break-word">{{ $c->shownTitle() }}@if ($c->description && ! $c->hidesPerson())<div class="text-xs text-secondary">{{ $c->description }}</div>@endif</td>
               <td><span class="tb-status tb-status-neutral">{{ $c->categoryLabel() }}</span></td>
               <td class="text-end font-weight-bold" style="font-variant-numeric:tabular-nums">{{ $rm($c->amount) }}</td>
-              <td class="text-sm">@if ($c->bank_tx)<i class="fa-solid fa-building-columns text-secondary me-1"></i>{{ trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) }}@else<i class="fa-solid fa-money-bill text-secondary me-1"></i>{{ __('Cash') }}@endif</td>
+              <td class="text-sm">@if ($c->bank_tx)<i class="fa-solid fa-building-columns text-secondary me-1"></i>{{ trim(($c->bank_tx->bankAccount?->bank?->name ?? '').' '.$c->bank_tx->bankAccount?->account_name) }}@elseif ($c->unpaid)<x-status tone="warning" :label="__('Unpaid')" />
+                @else<i class="fa-solid fa-money-bill text-secondary me-1"></i>{{ __('Cash') }}@endif</td>
               <td class="text-nowrap text-end">
                 @if ($c->isAuto())
                   @if ($page = $c->sourcePage())

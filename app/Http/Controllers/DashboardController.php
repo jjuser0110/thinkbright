@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DaycareTimetable;
 use App\Models\LeaveApplication;
 use App\Models\OneToOneClass;
 use App\Models\Student;
@@ -15,28 +14,14 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         \App\Support\LunchList::autoFill();   // usual lunch for school days not saved yet (admins)
-        $todayTimetable = now()->isWeekday()
-            ? DaycareTimetable::with(['teacher', 'branch'])->where('day', now()->dayOfWeekIso)->orderBy('start_time')->get()
-            : collect();
 
         return $user->isAdmin()
-            ? $this->admin($todayTimetable)
-            : $this->teacher($user, $todayTimetable);
+            ? $this->admin()
+            : $this->teacher($user);
     }
 
-    private function admin($todayTimetable)
+    private function admin()
     {
-        $active = Student::active();
-
-        $stats = [
-            ['fa-user-graduate', __('Active students'), (clone $active)->count(), route('student.index')],
-            ['fa-house-chimney', __('Daycare'), (clone $active)->where('daycare', true)->count(), route('student.index', ['service' => 'daycare'])],
-            ['fa-utensils', __('Bath & lunch'), (clone $active)->where('bath_lunch', true)->count(), route('lunch.index')],
-            ['fa-bus', __('Transport'), (clone $active)->where('transport', true)->count(), route('transport.driver')],
-            ['fa-chalkboard-user', __('1-to-1 classes'), OneToOneClass::currentlyActive()->count(), route('one_to_one.index')],
-            ['fa-users', __('Teachers'), User::teachers()->where('is_active', 1)->count(), route('user.index')],
-        ];
-
         $classes = OneToOneClass::with(['student', 'teacher'])->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
             ->get();
@@ -56,18 +41,35 @@ class DashboardController extends Controller
         $studentLeaves = \App\Models\StudentLeave::with('student')->whereDate('end_date', '>=', now()->toDateString())
             ->whereDate('start_date', '<=', now()->addDays(7)->toDateString())->orderBy('start_date')->get();
 
+        $today = now()->startOfDay();
+        $lunch = $this->lunchToday();
+        $daycare = \App\Support\TodaySummary::daycare();
+        $teachers = User::teachers()->where('is_active', 1)->pluck('id');
+        $oneToOne = \App\Support\TodaySummary::oneToOne($classes);
+
+        // [icon, label, how many today, link to the names]. Totals enrolled are on the Students page.
+        $stats = [
+            ['daycare', __('Daycare'), $daycare['expected']->count(), route('daycare_attendance.index')],
+            ['fa-bowl-food', __('Lunch'), $lunch['sets'], route('lunch.index')],
+            ['fa-mug-hot', __('Tea break'), \App\Support\LunchList::tea($today)['count'], route('lunch.index', ['tab' => 'tea'])],
+            ['fa-shower', __('Bath'), \App\Support\LunchList::careFor($today)['bath']->count(), route('lunch.index', ['tab' => 'bath'])],
+            ['fa-bus', __('Transport'), \App\Support\TransportList::active($today)->count(), route('transport.driver')],
+            ['one_to_one', __('1-to-1 students'), $oneToOne['students'], route('one_to_one.index')],
+            ['fa-chalkboard-user', __('1-to-1 teachers'), $oneToOne['teachers'], route('one_to_one.index')],
+            ['fa-users', __('Teachers'), $teachers->diff($onLeaveToday->pluck('user_id'))->count(), route('user.index')],
+        ];
+
         return view('dashboard.admin', [
             'stats' => $stats,
             'today' => \App\Support\TodaySummary::make(),
-            'pickups' => \App\Support\TransportList::active(now()->startOfDay()),
             'pendingLeave' => $pendingLeave,
             'onLeaveToday' => $onLeaveToday,
             'leaveLessons' => $leaveLessons,
             'waitingMakeups' => $waitingMakeups,
             'studentLeaves' => $studentLeaves,
             'sessions' => OneToOneClass::upcomingSessions($classes, 3),
-            'todayTimetable' => $todayTimetable,
-            'lunch' => $this->lunchToday(),
+            'lunch' => $lunch,
+            'daycareToday' => $daycare,
         ]);
     }
 
@@ -76,7 +78,7 @@ class DashboardController extends Controller
     {
         $today = now()->startOfDay();
         if ($day = \App\Support\LunchList::forDate($today)) {
-            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get(['id', 'name', 'bath_lunch']);
+            $students = Student::allBranches()->whereIn('id', $day->student_ids ?? [])->orderBy('name')->get();
             $teachers = User::whereIn('id', $day->teacher_ids ?? [])->orderBy('name')->get(['id', 'name']);
 
             return ['saved' => true, 'students' => $students, 'teachers' => $teachers, 'extra' => (int) $day->extra_sets, 'sets' => $day->sets(), 'total' => (float) $day->total];
@@ -86,7 +88,7 @@ class DashboardController extends Controller
         return ['saved' => false, 'students' => $s['students'], 'teachers' => $s['teachers'], 'extra' => 0, 'sets' => $s['students']->count() + $s['teachers']->count(), 'total' => null];
     }
 
-    private function teacher(User $user, $todayTimetable)
+    private function teacher(User $user)
     {
         $classes = $user->oneToOneClasses()->with('student')->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
@@ -101,7 +103,6 @@ class DashboardController extends Controller
             'classCount' => $user->oneToOneClasses()->currentlyActive()->count(),
             'pendingLeave' => $user->leaveApplications()->where('status', 'pending')->count(),
             'makeups' => \App\Models\MakeupLesson::forTeacher($user->id),
-            'todayTimetable' => $todayTimetable,
         ]);
     }
 }

@@ -22,7 +22,7 @@
       <table id="bills-table" class="table table-striped align-middle tb-list mb-0">
         <thead><tr>
           @allbranches<th>{{ __('Branch') }}</th>@endallbranches
-          <th>{{ __('What') }}</th><th>{{ __('Category') }}</th><th class="text-end">{{ __('Amount') }} (RM)</th><th>{{ __('How often') }}</th><th>{{ __('Paid from') }}</th><th>{{ __('From') }}</th><th class="no-sort text-end">{{ __('Action') }}</th>
+          <th>{{ __('What') }}</th><th>{{ __('Category') }}</th><th class="text-end">{{ __('Amount') }} (RM)</th><th>{{ __('Paid from') }}</th><th>{{ __('From') }}</th><th class="no-sort text-end">{{ __('Action') }}</th>
         </tr></thead>
         <tbody>
           @foreach ($items as $r)
@@ -31,7 +31,6 @@
               <td>{{ $r->title }}@unless ($r->is_active) <x-status tone="neutral" :label="__('Paused')" />@endunless</td>
               <td>{{ $r->categoryLabel() }}</td>
               <td class="text-end">{{ $r->amount !== null ? number_format((float) $r->amount, 2) : '-' }}@if ($r->amount_varies)<div class="text-xs text-secondary">{{ __('changes each time') }}</div>@endif</td>
-              <td>{{ $r->everyLabel() }} · {{ __('day :d', ['d' => $r->day]) }}</td>
               <td class="text-sm">{{ $r->bankAccount ? trim($r->bankAccount->bank?->name.' '.$r->bankAccount->account_name) : __('Cash') }}</td>
               <td class="text-sm">{{ $r->start_ym }}@if ($r->end_ym) – {{ $r->end_ym }}@endif</td>
               <td class="text-end"><x-actions>

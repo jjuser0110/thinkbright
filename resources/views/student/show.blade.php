@@ -73,7 +73,7 @@
           </div>
         @endforeach
         @foreach (['1' => [$student->parent_name, $student->parent_contact], '2' => [$student->parent_name_2, $student->parent_contact_2]] as $which => [$name, $phone])
-          @continue(! $phone || $parents->contains('username', \App\Models\User::phoneUsername($phone)))
+          @continue(! $phone || $parents->contains(fn ($p) => $p->parentPhone() === \App\Models\User::phoneUsername($phone)))
           <form method="POST" action="{{ route('parent_account.store', $student) }}" class="mb-1">
             @csrf
             <input type="hidden" name="which" value="{{ $which }}">
@@ -98,7 +98,7 @@
         @php
           $lines = [
             ['daycare', __('Daycare'), $student->daycare, $charges['daycare']],
-            ['bath_lunch', __('Bath & lunch'), $student->bath_lunch, $charges['bath_lunch']],
+            ...collect(\App\Models\Student::foodServices())->map(fn ($n, $k) => [$k, $n, $student->{$k}, $charges[$k]])->values(),
             ['transport', __('Transport'), $student->transport, $charges['transport']],
             ['one_to_one', __('1-to-1 classes'), $charges['one_to_one'] > 0, $charges['one_to_one']],
           ];
@@ -174,6 +174,16 @@
       </div>
     </div>
 
+    @if ($results)
+      <div class="card mb-4" id="results-card">
+        <div class="tb-card-head">
+          <h2 class="tb-card-title">{{ __('Student results') }}</h2>
+          <a href="{{ route('student_result.create', $student) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add result') }}</a>
+        </div>
+        <div class="card-body p-0">@include('student_result._table')</div>
+      </div>
+    @endif
+
     @include('student._comments')
 
     {{-- Attendance --}}
@@ -186,7 +196,7 @@
       </div>
       <div class="card-body">
         @if ($attendanceRate === null)
-          <p class="text-sm text-secondary mb-0">{{ __('No attendance marked yet.') }}</p>
+          <x-empty :message="__('No attendance marked yet.')" icon="attendance" class="py-3" />
         @else
           <div class="d-flex flex-wrap gap-2 mb-3">
             @foreach (\App\Models\ClassAttendance::STATUSES as $value => $label)

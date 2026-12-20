@@ -36,11 +36,14 @@
               <input type="number" step="0.01" min="0" class="form-control" id="deposit" name="deposit" value="{{ old('deposit', $s->deposit ?? '') }}">
             </div>
             <div class="col-md-6">
+              @php $typing = (string) old('new_school') !== ''; @endphp
+              <button type="button" class="btn btn-link btn-sm p-0 mb-0 float-end" id="new-school-toggle" data-new="+ {{ __('New school') }}" data-cancel="{{ __('Cancel') }}">{{ $typing ? __('Cancel') : '+ '.__('New school') }}</button>
               <label class="form-label" for="school_id">{{ __('School') }}</label>
-              <select id="school_id" name="school_id" class="form-select">
+              <input type="text" class="form-control" id="new_school" name="new_school" value="{{ old('new_school') }}" maxlength="255" required autocomplete="off" aria-label="{{ __('New school') }}" @unless ($typing) hidden disabled @endunless>
+              <select id="school_id" name="school_id" class="form-select" @if ($typing) hidden @endif>
                 <option value="">{{ __('-- Select School --') }}</option>
                 @foreach ($school as $sc)
-                  <option value="{{ $sc->id }}" data-transport="{{ $sc->transport_fee }}" @selected(old('school_id', $s->school_id ?? null) == $sc->id)>{{ $sc->name }}</option>
+                  <option value="{{ $sc->id }}" @selected(old('school_id', $s->school_id ?? null) == $sc->id)>{{ $sc->name }}</option>
                 @endforeach
               </select>
             </div>
@@ -69,17 +72,33 @@
           @foreach (['' => __('Parent 1'), '_2' => __('Parent 2')] as $sfx => $title)
             <p class="tb-overline mb-2 {{ $sfx ? 'mt-3' : '' }}">{{ $title }}</p>
             <div class="row g-3">
-              <div class="col-md-5">
+              <div class="col-md-4">
                 <label class="form-label" for="parent_name{{ $sfx }}">{{ __('Name') }}</label>
                 <input type="text" class="form-control" id="parent_name{{ $sfx }}" name="parent_name{{ $sfx }}" value="{{ old('parent_name'.$sfx, $s?->{'parent_name'.$sfx}) }}" autocomplete="off">
               </div>
-              <div class="col-md-3">
+              <div class="col-md-4">
                 <label class="form-label" for="parent_relation{{ $sfx }}">{{ __('Relationship') }}</label>
                 <input type="text" class="form-control" id="parent_relation{{ $sfx }}" name="parent_relation{{ $sfx }}" value="{{ old('parent_relation'.$sfx, $s?->{'parent_relation'.$sfx}) }}" autocomplete="off">
               </div>
               <div class="col-md-4">
                 <label class="form-label" for="parent_contact{{ $sfx }}">{{ __('Contact No') }}</label>
                 <input type="text" class="form-control" id="parent_contact{{ $sfx }}" name="parent_contact{{ $sfx }}" value="{{ old('parent_contact'.$sfx, $s?->{'parent_contact'.$sfx}) }}" autocomplete="off">
+              </div>
+              {{-- Login: follows the phone number until something else is typed. A login that exists keeps its password unless "Change Password" is pressed. --}}
+              @php
+                $login = $s?->parents->first(fn ($p) => $p->parentPhone() === \App\Models\User::phoneUsername($s->{'parent_contact'.$sfx}));
+              @endphp
+              <div class="col-md-6">
+                <label class="form-label" for="parent_username{{ $sfx }}">{{ __('Username') }}</label>
+                <input type="text" class="form-control @error('parent_username'.$sfx) is-invalid @enderror" id="parent_username{{ $sfx }}" name="parent_username{{ $sfx }}" value="{{ old('parent_username'.$sfx, $login?->username) }}" maxlength="50" placeholder="{{ __('Phone number') }}" autocomplete="off" data-parent-login="{{ $sfx }}" data-phone="{{ $login?->parentPhone() }}" data-saved="{{ $login?->username }}">
+                @error('parent_username'.$sfx)<div class="invalid-feedback">{{ $message }}</div>@enderror
+              </div>
+              <div class="col-md-6">
+                <button type="button" class="btn btn-link btn-sm p-0 mb-0 float-end" id="parent_password_cancel{{ $sfx }}" hidden>{{ __('Cancel') }}</button>
+                <label class="form-label" for="parent_password{{ $sfx }}">{{ __('Password') }}</label>
+                <div id="parent_password_row{{ $sfx }}" hidden><button type="button" class="btn btn-outline-secondary mb-0" id="parent_password_open{{ $sfx }}"><i class="fa-solid fa-lock me-2"></i>{{ __('Change Password') }}</button></div>
+                <input type="text" class="form-control @error('parent_password'.$sfx) is-invalid @enderror" id="parent_password{{ $sfx }}" name="parent_password{{ $sfx }}" value="{{ old('parent_password'.$sfx) }}" minlength="6" maxlength="100" placeholder="{{ __('Last 6 digits of the phone number') }}" autocomplete="off">
+                @error('parent_password'.$sfx)<div class="invalid-feedback">{{ $message }}</div>@enderror
               </div>
             </div>
           @endforeach
@@ -97,31 +116,32 @@
           @php
             $services = [
               'daycare' => [__('Daycare class (Mon–Fri)'), __('Default RM:fee', ['fee' => number_format($defaultDaycareFee, 2)])],
-              'bath_lunch' => [__('Bath & lunch'), __('Default RM:fee', ['fee' => number_format($defaultBathLunchFee, 2)])],
-              'transport' => [__('Transport'), __("Default: school's transport fee")],
+              'bath_lunch' => [__('Bath & lunch (Mon–Fri)'), __('Default RM:fee', ['fee' => number_format($defaultBathLunchFee, 2)])],
+              ...collect(\App\Models\Student::foodServices())->except('bath_lunch')->map(fn ($n) => [$n.' '.__('(Mon–Fri)'), __('Type the price')])->all(),
+              'transport' => [__('Transport'), __('Type the price')],
             ];
+            $defaults = ['daycare' => $defaultDaycareFee, 'bath_lunch' => $defaultBathLunchFee];
           @endphp
+          <div class="row g-3">
           @foreach ($services as $key => [$label, $hint])
-            <div class="border rounded-3 p-3 mb-3">
+            <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
               <div class="form-check form-switch ps-0 d-flex align-items-center">
                 <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="{{ $key }}" name="{{ $key }}" value="1" data-service="{{ $key }}" @checked(old($key, $s->{$key} ?? false))>
                 <label class="form-check-label mb-0 font-weight-bold d-flex align-items-center" for="{{ $key }}"><x-service-icon :service="$key" class="icon-sm me-2" />{{ $label }}</label>
               </div>
-              <div class="mt-2">
-                <label class="form-label text-xs mb-1" for="{{ $key }}_fee">{{ __('Custom amount (RM / month)') }}</label>
-                <input type="number" step="0.01" min="0" class="form-control form-control-sm" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ old($key.'_fee', $s->{$key.'_fee'} ?? '') }}" placeholder="{{ $hint }}" data-service-fee="{{ $key }}" data-default="{{ ['daycare' => $defaultDaycareFee, 'bath_lunch' => $defaultBathLunchFee, 'transport' => 0][$key] }}" @if ($key === 'transport') data-transport-input @endif>
+              <div class="mt-2" id="{{ $key }}_price">
+                <label class="form-label text-xs mb-1" for="{{ $key }}_fee" id="{{ $key }}_fee_label">{{ __('Custom amount (RM / month)') }}</label>
+                {{-- Daycare and Bath & lunch: empty = the default shown in the box. The others have no default: a saved 0 is shown as empty, to be typed. --}}
+                @php $fee = old($key.'_fee', $s->{$key.'_fee'} ?? ''); @endphp
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm @error($key.'_fee') is-invalid @enderror" id="{{ $key }}_fee" name="{{ $key }}_fee" value="{{ ! isset($defaults[$key]) && (float) $fee == 0 ? '' : $fee }}" placeholder="{{ $hint }}" data-service-fee="{{ $key }}" data-default="{{ $defaults[$key] ?? 0 }}">
+                @error($key.'_fee')<div class="invalid-feedback">{{ $message }}</div>@enderror
               </div>
-              @if ($key === 'bath_lunch')
-                {{-- Usual lunch days; all ticked = every weekday. A change for one date is made on the Lunch page. --}}
-                @php $lunchDays = array_map('intval', old('lunch_days', $s?->lunch_days ?: [1, 2, 3, 4, 5])); @endphp
-                <div class="mt-2">
-                  <span class="form-label text-xs mb-1 d-block">{{ __('Usual lunch days') }}</span>
-                  @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri'] as $num => $short)
-                    <label class="me-2 text-sm"><input type="checkbox" name="lunch_days[]" value="{{ $num }}" @checked(in_array($num, $lunchDays, true))> {{ __($short) }}</label>
-                  @endforeach
-                </div>
-              @endif
-            </div>
+            </div></div>
+          @endforeach
+          </div>
+          {{-- Allowed, but said out loud. --}}
+          @foreach (['lunch' => __('Lunch'), 'bath' => __('Bath')] as $key => $name)
+            <p class="text-xs text-warning mb-0 mt-3" data-double="{{ $key }}" hidden><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('This student will be charged for both Bath & Lunch and :service.', ['service' => $name]) }}</p>
           @endforeach
         </div>
       </div>
@@ -131,21 +151,24 @@
       <div class="mt-4">@include('layouts.partials.class_clash')</div>
     </div>
 
-    {{-- Monthly fee summary with Back / Save: stays in view while scrolling on desktop, at the bottom on phones. --}}
+    {{-- Summary with Back / Save: stays in view while scrolling on desktop, at the bottom on phones. --}}
     <div class="col-xl-4">
       <div class="card tb-summary-card">
         <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Monthly fee summary') }}</h2></div>
         <div class="card-body">
-          <div class="text-sm" data-summary>
-            <p class="tb-overline mb-2">{{ __('Monthly fee') }}</p>
-            <div class="d-flex justify-content-between"><span>{{ __('Daycare services') }}</span><span>RM <span data-sum-services>0.00</span></span></div>
-            <div class="d-flex justify-content-between"><span>{{ __('1-to-1 classes') }}</span><span>RM <span data-sum-classes>0.00</span></span></div>
-            <div class="d-flex justify-content-between border-top mt-2 pt-2"><strong>{{ __('Total') }}</strong><strong>RM <span data-sum-total>0.00</span></strong></div>
-            <p class="tb-help mb-0">{{ __('Updates as you fill in the form. Before cancelled lessons and days off.') }}</p>
+          <div data-summary>
+            <p class="h6 mb-0" data-sum-name>—</p>
+            <p class="text-sm text-secondary mb-3" data-sum-info></p>
+            <div class="tb-summary text-sm">
+              @foreach (['daycare' => __('Daycare')] + \App\Models\Student::foodServices() + ['transport' => __('Transport'), 'classes' => __('1-to-1 classes')] as $key => $label)
+                <div data-sum-row="{{ $key }}" hidden><div class="d-flex justify-content-between gap-3"><span class="text-secondary">{{ $label }}</span><strong>RM <span data-sum-fee="{{ $key }}">0.00</span></strong></div></div>
+              @endforeach
+            </div>
+            <div class="d-flex justify-content-between align-items-baseline border-top mt-2 pt-2"><span class="font-weight-bold">{{ __('Total') }}</span><span class="h5 mb-0">RM <span data-sum-total>0.00</span></span></div>
           </div>
           @if ($s)
-            @if ($s->transportFeeMissing())
-              <p class="text-xs text-warning mb-0 mt-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Transport is ticked but this school has no transport fee set.') }}</p>
+            @if ($s->feeMissing('transport'))
+              <p class="text-xs text-warning mb-0 mt-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Transport is ticked but has no price.') }}</p>
             @endif
           @endif
           <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
@@ -160,36 +183,113 @@
 
 @push('scripts')
 <script>
-  // Show the selected school's transport fee as the placeholder for the transport amount.
-  (function () {
-    var school = document.getElementById('school_id');
-    var input = document.querySelector('[data-transport-input]');
-    function update() {
-      var fee = school.selectedOptions[0] && school.selectedOptions[0].dataset.transport;
-      input.placeholder = fee ? @json(__('Default RM')) + parseFloat(fee).toFixed(2) + ' (' + school.selectedOptions[0].text + ')' : @json(__('School has no transport fee set'));
+  // Parent login: the username is the phone number and the password its last 6 digits, until something else is typed.
+  document.querySelectorAll('[data-parent-login]').forEach(function (name) {
+    var sfx = name.dataset.parentLogin, el = function (id) { return document.getElementById(id + sfx); };
+    var phone = el('parent_contact'), pass = el('parent_password'), open = el('parent_password_open'), cancel = el('parent_password_cancel');
+    function digits() { var d = phone.value.replace(/\D+/g, ''); return d.indexOf('60') === 0 ? d.slice(1) : d; }
+    function usual() { var d = digits(), ok = d.length >= 9; return [ok ? d : '', ok ? d.slice(-6) : '']; }
+    function saved() { return name.dataset.phone !== '' && digits() === name.dataset.phone; }   // this phone has its login already
+    var hint = pass.placeholder, was = saved(), last = usual(), changing = was && pass.value !== '';
+    function showPassword() {
+      var button = saved() && !changing;
+      pass.hidden = pass.disabled = button;   // disabled: not sent
+      pass.required = saved() && changing;
+      el('parent_password_row').hidden = !button;
+      pass.placeholder = saved() ? '' : hint;
+      cancel.hidden = !(saved() && changing);
     }
-    school.addEventListener('change', update);
+    phone.addEventListener('input', function () {
+      var now = usual(), is = saved();
+      if (is !== was) {   // another number: another login; the old number again: the saved login
+        name.value = is ? name.dataset.saved : now[0];
+        pass.value = is ? '' : now[1];
+        changing = false;
+      } else if (!is) {
+        if (name.value === '' || name.value === last[0]) name.value = now[0];
+        if (pass.value === '' || pass.value === last[1]) pass.value = now[1];
+      }
+      was = is; last = now;
+      showPassword();
+    });
+    open.addEventListener('click', function () { changing = true; showPassword(); pass.focus(); });
+    cancel.addEventListener('click', function () { changing = false; pass.value = ''; showPassword(); open.focus(); });
+    if (!was) {
+      name.value = name.value || last[0];
+      pass.value = pass.value || last[1];
+    }
+    showPassword();
+  });
+  // "+ New school": type a name instead of picking one; Cancel goes back to the list with the school picked before.
+  (function () {
+    var button = document.getElementById('new-school-toggle'), input = document.getElementById('new_school');
+    var list = document.getElementById('school_id'), picked = list.value;
+    function tell() { ['input', 'change'].forEach(function (e) { list.dispatchEvent(new Event(e, { bubbles: true })); }); }
+    button.addEventListener('click', function () {
+      var typing = input.hidden;
+      if (typing) picked = list.value;
+      input.hidden = input.disabled = !typing;   // disabled: not sent
+      input.value = '';
+      list.hidden = typing;
+      list.value = typing ? '' : picked;
+      button.textContent = typing ? button.dataset.cancel : button.dataset.new;
+      tell();
+      (typing ? input : list).focus();
+    });
+  })();
+  // The price shows only when the service is on. No usual price (data-default 0): it must be typed.
+  document.querySelectorAll('[data-service]').forEach(function (box) {
+    var price = document.getElementById(box.id + '_fee'), typed = !parseFloat(price.dataset.default);
+    document.getElementById(box.id + '_fee_label').classList.toggle('tb-required', typed);
+    function update() {
+      document.getElementById(box.id + '_price').hidden = price.disabled = !box.checked;   // off: not sent, the saved price is kept
+      price.required = typed;
+      price.min = typed ? '0.01' : '0';
+    }
+    box.addEventListener('change', function () { update(); if (box.checked && !price.value) price.focus(); });
+    update();
+  });
+  // Bath & Lunch together with Lunch or Bath: charged for both.
+  (function () {
+    var both = document.getElementById('bath_lunch');
+    function update() {
+      document.querySelectorAll('[data-double]').forEach(function (p) {
+        var own = document.getElementById(p.dataset.double);
+        p.hidden = !(own && own.checked && both.checked);
+      });
+    }
+    document.getElementById('services').addEventListener('change', update);
     update();
   })();
   // Live monthly fee: ticked services (custom amount or default) + 1-to-1 classes kept + new class rows.
   (function () {
     function money(v) { return (Math.round(v * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
+    function put(key, text) { document.querySelectorAll('[data-sum-' + key + ']').forEach(function (e) { e.textContent = text || '—'; }); }
     function sum() {
-      var services = 0, classes = 0;
+      var services = 0, classes = 0, fees = {};
       document.querySelectorAll('[data-service]').forEach(function (box) {
         if (!box.checked) return;
         var input = document.querySelector('[data-service-fee="' + box.dataset.service + '"]'), v = parseFloat(input.value);
-        if (isNaN(v)) {
-          v = parseFloat(input.dataset.default) || 0;
-          if (box.dataset.service === 'transport') { var o = document.getElementById('school_id').selectedOptions[0]; v = o ? (parseFloat(o.dataset.transport) || 0) : 0; }
-        }
+        if (isNaN(v)) v = parseFloat(input.dataset.default) || 0;
         services += v;
+        fees[box.dataset.service] = v;
       });
       document.querySelectorAll('[data-existing-fee]').forEach(function (c) { classes += parseFloat(c.dataset.existingFee) || 0; });
       document.querySelectorAll('[data-class-row]').forEach(function (r) { classes += parseFloat(r.dataset.total) || 0; });
-      document.querySelectorAll('[data-sum-services]').forEach(function (e) { e.textContent = money(services); });
-      document.querySelectorAll('[data-sum-classes]').forEach(function (e) { e.textContent = money(classes); });
-      document.querySelectorAll('[data-sum-total]').forEach(function (e) { e.textContent = money(services + classes); });
+      if (classes > 0) fees.classes = classes;
+      document.querySelectorAll('[data-sum-row]').forEach(function (row) {
+        var fee = fees[row.dataset.sumRow];
+        row.hidden = fee === undefined;
+        row.querySelector('[data-sum-fee]').textContent = money(fee || 0);
+      });
+      // Level, status and (superadmin) branch in one line.
+      var status = document.getElementById('is_active').selectedOptions[0];
+      var branch = document.querySelector('#branch_id, [data-summary-name="branch_id"]');
+      put('name', val('name'));
+      put('info', [val('level') && @json(__('Level')) + ' ' + val('level'), status.text.trim(),
+        branch && (branch.selectedOptions ? branch.selectedOptions[0] && branch.selectedOptions[0].text.trim() : branch.value)].filter(Boolean).join(' · '));
+      put('total', money(services + classes));
     }
     document.getElementById('student-form').addEventListener('input', sum);
     document.getElementById('student-form').addEventListener('change', sum);

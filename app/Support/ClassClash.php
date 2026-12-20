@@ -2,15 +2,14 @@
 
 namespace App\Support;
 
-use App\Models\DaycareTimetable;
 use App\Models\OneToOneClass;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Finds weekly time clashes between 1-to-1 classes (and a teacher's daycare duty), for a
- * teacher or a student. Only classes that are active and not ended are counted, in every branch.
+ * Finds weekly time clashes between 1-to-1 classes, for a teacher or
+ * a student. Only classes that are active and not ended are counted, in every branch.
  * Clashes are a warning: the admin can still save after ticking "Save anyway".
  */
 class ClassClash
@@ -28,10 +27,8 @@ class ClassClash
         }
         $oneToOne = OneToOneClass::allBranches()->with('student')->where('teacher_id', $teacherId)->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))->get();
-        // The teacher's daycare duties (Daycare Timetable) count too.
-        $daycare = DaycareTimetable::allBranches()->where('teacher_id', $teacherId)->get();
 
-        return self::clashes($oneToOne->concat($daycare), $days, $start, $end, $ignore);
+        return self::clashes($oneToOne, $days, $start, $end, $ignore);
     }
 
     /** Classes the student already attends at an overlapping time. */
@@ -47,8 +44,8 @@ class ClassClash
     }
 
     /**
-     * Lessons on one date that overlap the given time: weekly 1-to-1 classes running that day,
-     * the teacher's daycare duty, and other scheduled make-up / cover lessons that day.
+     * Lessons on one date that overlap the given time: weekly 1-to-1 classes running that day
+     * and other scheduled make-up / cover lessons that day.
      *
      * @return string[]  one line per clash
      */
@@ -74,12 +71,6 @@ class ClassClash
             foreach ($makeups->filter(fn ($m) => $m->start_time && $overlaps($m->start_time, $m->end_time)) as $m) {
                 $lines[] = __('Make-up :subject with :student (:when)', ['subject' => $m->oneToOneClass?->subject, 'student' => $m->student?->name, 'when' => $day->format('D d M').' '.$m->timeRange()]);
             }
-            if ($column === 'teacher_id') {
-                $daycare = DaycareTimetable::allBranches()->where('teacher_id', $id)->where('day', $day->dayOfWeekIso)->get();
-                foreach ($daycare->filter(fn ($d) => $overlaps($d->start_time, $d->end_time)) as $d) {
-                    $lines[] = __('Daycare: :activity (:when)', ['activity' => $d->activity, 'when' => $day->format('D d M').' '.$d->timeRange()]);
-                }
-            }
         }
 
         return array_values(array_unique($lines));
@@ -97,7 +88,7 @@ class ClassClash
     }
 
     /** Weekdays a class runs on. */
-    public static function daysOf(OneToOneClass|DaycareTimetable $class): array
+    public static function daysOf(OneToOneClass $class): array
     {
         return [(int) $class->day];
     }
@@ -119,10 +110,7 @@ class ClassClash
                 continue;
             }
             $when = collect($sameDays)->map(fn ($d) => __(OneToOneClass::DAYS[$d]))->implode(', ').' '.$class->timeRange();
-            $lines[] = match (true) {
-                $class instanceof DaycareTimetable => __('Daycare: :activity (:when)', ['activity' => $class->activity, 'when' => $when]),
-                default => __('1-to-1 :subject with :student (:when)', ['subject' => $class->subject, 'student' => $class->student?->name, 'when' => $when]),
-            };
+            $lines[] = __('1-to-1 :subject with :student (:when)', ['subject' => $class->subject, 'student' => $class->student?->name, 'when' => $when]);
         }
 
         return $lines;

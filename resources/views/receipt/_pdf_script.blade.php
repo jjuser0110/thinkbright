@@ -44,8 +44,9 @@
 		  data.item.forEach(function (row) {
         doc.setFontType("normal");
         doc.text(21, height+=8, index.toFixed()+'.');
-        doc.text(41, height, row.item_name);
-        doc.text(190, height, row.cost.toFixed(2), null, null, 'right');
+        doc.text(190, height, Number(row.cost).toFixed(2), null, null, 'right');
+        // A long name (many dates) goes on to the next line.
+        doc.splitTextToSize(row.item_name, 115).forEach(function (part, i) { doc.text(41, i ? height += 4 : height, part); });
         index++;
       });
       index-=1;
@@ -59,7 +60,7 @@
       doc.setFontSize("12");
       doc.text(21, height+=6, 'Item Total :  ' + index.toFixed());
       doc.text(155, height, "Subtotal :", null, null, 'right');
-      doc.text(190, height, "RM "+ data.total.toFixed(2), null, null, 'right');
+      doc.text(190, height, "RM "+ Number(data.total).toFixed(2), null, null, 'right');
       doc.line(135, height+=2, 191, height);
       doc.line(135, height+=1, 191, height);
       doc.setFontSize("10");

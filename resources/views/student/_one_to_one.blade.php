@@ -9,7 +9,7 @@
   <div class="card-header pb-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <div>
       <h6 class="tb-card-title">{{ __('1-to-1 classes') }}</h6>
-      <p class="tb-help mb-0">{{ __('Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in from Fee Setting; change them if this class is different.', ['n' => $oneToOneLessons]) }}</p>
+      <p class="tb-help mb-0">{{ __('Each lesson is 1h30. :n lessons a month per day chosen. Fee and commission are filled in; change them if this class is different.', ['n' => $oneToOneLessons]) }}</p>
     </div>
     <button type="button" class="btn btn-sm btn-outline-primary mb-0" data-add-class><i class="fa-solid fa-plus me-1"></i>{{ __('Add 1-to-1 class') }}</button>
   </div>

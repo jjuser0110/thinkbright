@@ -59,7 +59,7 @@ class AttendanceController extends Controller
             'rows' => $rows->sortByDesc(fn ($r) => $r['date']->format('Y-m-d').' '.$r['class']->start_time)->values(),
             'notMarked' => $notMarked,
             'students' => $students,
-            'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             'teacherId' => $teacherId,
             'show' => $show,
         ]);

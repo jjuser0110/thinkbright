@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\BranchTransfer;
-use App\Models\DaycareTimetable;
 use App\Models\OneToOneClass;
 use App\Models\Student;
 use App\Models\User;
@@ -50,7 +49,8 @@ class BranchController extends Controller
     {
         return view('branch.show', [
             'branch' => $branch,
-            'staff' => User::ofBranch($branch->id)->whereIn('role', ['admin', 'teacher'])->orderByDesc('is_active')->orderBy('role')->orderBy('name')->get(),
+            'staff' => User::ofBranch($branch->id)->teachers()->orderByDesc('is_active')->orderBy('name')->get(),
+            'admins' => User::adminsOfBranch($branch->id)->where('is_active', 1)->orderBy('name')->get(),
             'students' => Student::ofBranch($branch->id)->with('school')->orderByDesc('is_active')->orderBy('name')->get(),
             'otherBranches' => Branch::options()->where('id', '!=', $branch->id),
         ]);
@@ -76,6 +76,10 @@ class BranchController extends Controller
             }
         }
 
+        if (User::hasBranchTable() && DB::table('admin_branch')->where('branch_id', $branch->id)->exists()) {
+            return back()->with('error', __('An admin still looks after this branch. Untick it on the Admins page first.'));
+        }
+
         $branch->delete();
         if (BranchContext::selectedId() === $branch->id) {
             BranchContext::select(null);
@@ -84,11 +88,13 @@ class BranchController extends Controller
         return redirect()->route('branch.index')->with('success', __('Branch deleted.'));
     }
 
-    /** Superadmin: choose which branch to work in (empty = all branches). */
+    /** Choose which branch to work in: the superadmin any (empty = all branches), an admin one of their own. */
     public function switch(Request $request)
     {
         $data = $request->validate(['branch_id' => ['nullable', 'integer', 'exists:branches,id']]);
-        BranchContext::select($data['branch_id'] ?? null);
+        $id = isset($data['branch_id']) ? (int) $data['branch_id'] : null;
+        abort_unless($request->user()->isSuperadmin() || in_array($id, $request->user()->branchIds(), true), 403);
+        BranchContext::select($id);
 
         // Go back, unless that page shows one record (it may belong to another branch).
         $previous = url()->previous();
@@ -113,7 +119,7 @@ class BranchController extends Controller
             'activeBranches' => Branch::options(),
             'toId' => $request->integer('to') ?: null,
             'students' => Student::allBranches()->orderBy('name')->get(['id', 'name', 'c_name', 'branch_id', 'is_active'])->groupBy('branch_id'),
-            'staff' => User::allBranches()->whereIn('role', ['admin', 'teacher'])->orderBy('name')->get(['id', 'name', 'role', 'branch_id', 'is_active'])->groupBy('branch_id'),
+            'staff' => User::allBranches()->teachers()->orderBy('name')->get(['id', 'name', 'role', 'branch_id', 'is_active'])->groupBy('branch_id'),
             'history' => BranchTransfer::with(['transferable', 'fromBranch', 'toBranch', 'transferredBy'])->latest()->take(100)->get(),
         ]);
     }
@@ -125,7 +131,7 @@ class BranchController extends Controller
             'people.*' => ['string', 'regex:/^(student|user):\d+$/'],
             'to_branch_id' => ['required', Rule::exists('branches', 'id')->where('is_active', true)->whereNull('deleted_at')],
             'note' => ['nullable', 'string', 'max:255'],
-        ], [], ['people' => __('students or staff'), 'to_branch_id' => __('branch')]);
+        ], [], ['people' => __('students or teachers'), 'to_branch_id' => __('branch')]);
 
         $to = Branch::findOrFail($data['to_branch_id']);
         $moved = 0;
@@ -135,7 +141,7 @@ class BranchController extends Controller
             [$type, $id] = explode(':', $item);
             $person = $type === 'student'
                 ? Student::allBranches()->find($id)
-                : User::allBranches()->whereIn('role', ['admin', 'teacher'])->find($id);
+                : User::allBranches()->teachers()->find($id);
             if (! $person) {
                 continue;
             }
@@ -164,12 +170,8 @@ class BranchController extends Controller
         if (! $oldBranchId) {
             return [];
         }
-        $slots = DaycareTimetable::ofBranch($oldBranchId)->where('teacher_id', $user->id)->count();
         $classes = OneToOneClass::ofBranch($oldBranchId)->where('teacher_id', $user->id)->currentlyActive()->count();
         $notes = [];
-        if ($slots) {
-            $notes[] = __(':name still has :count timetable slot(s) in the old branch.', ['name' => $user->name, 'count' => $slots]);
-        }
         if ($classes) {
             $notes[] = __(':name still teaches :count 1-to-1 class(es) in the old branch.', ['name' => $user->name, 'count' => $classes]);
         }
@@ -193,13 +195,13 @@ class BranchController extends Controller
         $fromYm = (int) str_replace('-', '', $from);
         $toYm = (int) str_replace('-', '', $to);
 
-        // The superadmin may look at any branch or all of them; an admin only at their own.
+        // The superadmin may look at any branch or all of them; an admin at the one picked in the top bar.
         $allBranches = Branch::orderBy('name')->get();
         if ($user->isSuperadmin()) {
             $branchId = $request->has('branch') ? ($request->integer('branch') ?: null) : BranchContext::selectedId();
             $branches = $allBranches;
         } else {
-            $branchId = $user->branch_id;
+            $branchId = BranchContext::filterId();
             $branches = $allBranches->where('id', $branchId);
         }
         $chosen = $branchId ? $branches->where('id', $branchId) : $branches;
@@ -220,6 +222,8 @@ class BranchController extends Controller
             'summary' => $selected->total(),
             'months' => $selected->byMonth(),
             'heads' => $heads,
+            'services' => $all->serviceCounts(),
+            'chosen' => $chosen,
             'chosenHeads' => [
                 'students' => $chosen->sum(fn ($b) => $heads[$b->id]['students'] ?? 0),
                 'teachers' => $chosen->sum(fn ($b) => $heads[$b->id]['teachers'] ?? 0),

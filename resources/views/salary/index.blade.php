@@ -3,7 +3,7 @@
 
 @section('body')
 <x-page-header :title="__('Payroll')" :subtitle="__('One row per month. Open a month to see every teacher, pay them and print payslips.')">
-  <a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>
+  @if ($next)<a href="{{ route('salary.run', ['month' => $next]) }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('New month') }} ({{ \Carbon\Carbon::createFromFormat('Y-m-d', $next.'-01')->format('M Y') }})</a>@endif
 </x-page-header>
 {{-- Salary: one row per month, like Monthly Account. "Open" shows that month's sheet (every teacher, pay, payslips). --}}
 @if ($months->isNotEmpty())

@@ -44,7 +44,7 @@
     function show() {
       cells.forEach(function (cell) {
         var name = cell.getAttribute('data-summary-of');
-        var els = form.querySelectorAll('[name="' + name + '"], [name="' + name + '[]"]');
+        var els = form.querySelectorAll('[name="' + name + '"], [name="' + name + '[]"], [data-summary-name="' + name + '"]');
         var parts = [];
         els.forEach(function (el) {
           if (el.type === 'hidden') return;

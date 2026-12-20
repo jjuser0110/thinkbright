@@ -50,6 +50,7 @@ class Transaction extends Model
             Payment::class => [__('Expense'), route('payment.edit', $this->source_id)],
             ExtraReceived::class => [__('Other income'), route('extra_received.edit', $this->source_id)],
             Account::class => [__('Bill payment'), ($bill = Account::allBranches()->find($this->source_id)) ? route('account_month.edit', $bill->account_month_id).'#row-'.$bill->id : null],
+            LunchSettlement::class => [__('Lunch caterer'), route('payment.index', array_filter(['month' => LunchSettlement::allBranches()->find($this->source_id)?->ym(), 'tab' => 'lunch']))],
             default => null,
         };
     }

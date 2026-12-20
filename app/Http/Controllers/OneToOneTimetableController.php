@@ -63,7 +63,7 @@ class OneToOneTimetableController extends Controller
             'monthName' => today()->format('F Y'),
             'count' => $classes->count(),
             'teachers' => $user->isAdmin()
-                ? User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
+                ? User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name'])
                 : collect(),
             'teacherId' => $teacherId,
             'weekStart' => $monday,

@@ -131,6 +131,9 @@ class OneToOneClassController extends Controller
             // From the student's page: that student is already chosen.
             'student_id' => $request->integer('student_id') ?: null,
             'start_date' => now()->startOfMonth(),
+            // Fee Setting: used unless changed here.
+            'monthly_fee' => \App\Models\Setting::oneToOneFee(),
+            'commission_percent' => \App\Models\Setting::oneToOneCommission(),
             'is_active' => true,
         ])));
     }
@@ -211,7 +214,7 @@ class OneToOneClassController extends Controller
 
     private function teachers()
     {
-        return User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
+        return User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
     }
 
     private function formData(OneToOneClass $class): array

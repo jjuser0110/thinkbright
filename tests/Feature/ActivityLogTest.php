@@ -32,9 +32,9 @@ class ActivityLogTest extends TestCase
         return $user;
     }
 
-    public function test_admin_create_update_delete_are_logged_with_old_and_new_values(): void
+    public function test_create_update_delete_are_logged_with_old_and_new_values(): void
     {
-        $admin = $this->user('admin');
+        $admin = $this->user('superadmin');   // Schools is for the superadmin only
 
         $this->actingAs($admin)->post(route('school.store'), ['name' => 'SK Taman'])->assertRedirect();
         $school = School::where('name', 'SK Taman')->firstOrFail();
@@ -44,7 +44,7 @@ class ActivityLogTest extends TestCase
         $logs = ActivityLog::where('subject_type', School::class)->where('subject_id', $school->id)->orderBy('id')->get();
         $this->assertSame(['created', 'updated', 'deleted'], $logs->pluck('action')->all());
         $this->assertSame($admin->id, $logs[0]->user_id);
-        $this->assertSame('admin', $logs[0]->user_role);
+        $this->assertSame('superadmin', $logs[0]->user_role);
         $this->assertSame($this->branch->id, $logs[0]->branch_id);
         $this->assertSame([null, 'SK Taman'], $logs[0]->changes['name']);
         $this->assertSame(['SK Taman', 'SK Taman Jaya'], $logs[1]->changes['name']);
@@ -90,7 +90,8 @@ class ActivityLogTest extends TestCase
         $admin = $this->user('admin');
         $boss = $this->user('superadmin', false);
 
-        $this->actingAs($admin)->post(route('school.store'), ['name' => 'Filter School']);
+        $this->actingAs($admin);
+        School::create(['name' => 'Filter School']);
         $this->actingAs($boss)->post(route('school.store'), ['name' => 'Boss School']);
 
         $this->actingAs($admin)->get(route('activity_log.index'))->assertForbidden();

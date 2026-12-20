@@ -28,9 +28,9 @@ class ParentAccountController extends Controller
     public function resetPassword(Student $student, int $parent)
     {
         $parent = $student->parents()->findOrFail($parent);
-        // Back to the first password (last 6 digits of the phone); the parent must change it again.
-        $password = User::initialParentPassword($parent->username);
-        $parent->forceFill(['password' => Hash::make($password), 'must_change_password' => true])->save();
+        // Back to the first password (last 6 digits of the phone).
+        $password = User::initialParentPassword($parent->parentPhone());
+        $parent->forceFill(['password' => Hash::make($password)])->save();
 
         return back()->with('success', __('New password for :name.', ['name' => $parent->name]))
             ->with('parent_logins', [['username' => $parent->username, 'password' => $password, 'name' => $parent->name]]);

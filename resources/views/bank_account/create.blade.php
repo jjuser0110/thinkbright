@@ -29,7 +29,7 @@
       </div>
       <div class="col-md-6">
         <label class="form-label" for="capital">Capital</label>
-        <input type="number" class="form-control" id="capital" name="capital" placeholder="Capital...." @if(isset($bankAccount)) value="{{ $bankAccount->capital }}" readonly @endif required autocomplete="off">
+        <input type="number" step="0.01" class="form-control" id="capital" name="capital" placeholder="Capital...." @if(isset($bankAccount)) value="{{ $bankAccount->capital }}" readonly @endif required autocomplete="off">
       </div>
     </div>
   </x-form-layout>

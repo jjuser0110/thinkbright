@@ -27,18 +27,9 @@ class ExtraReceived extends Model
 
     protected $casts = ['received_date' => 'date'];
 
-    /** Suggested types; any other type can be typed in (e.g. Book sales, Workshop). */
-    public const SUGGESTED = ['Room rental', 'Hall / event rental', 'Other'];
-
     public function categoryLabel(): string
     {
         return $this->category ? __($this->category) : __('Other');
-    }
-
-    /** Suggested types plus the ones used before. */
-    public static function types(): array
-    {
-        return collect(self::SUGGESTED)->merge(static::whereNotNull('category')->distinct()->pluck('category'))->unique()->values()->all();
     }
 
     /** "Dec 2026 – Feb 2027 (3 months)", or null when it is just the month received. */

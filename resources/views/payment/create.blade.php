@@ -3,7 +3,7 @@
 @section('title', __('Add/Edit Payment'))
 
 @section('body')
-<x-page-header :title="__('Add/Edit Payment')" :subtitle="__('Monthly bills, staff lunch, transport and other branch spending.')" />
+<x-page-header :title="__('Add/Edit Payment')" :subtitle="__('Monthly bills, lunch, transport and other branch spending.')" />
             <form enctype="multipart/form-data" @if (isset($payment)) method="post" action="{{ route('payment.update',$payment) }}" @else method="post" action="{{ route('payment.store') }}" @endif>
               @csrf
               <x-form-layout :title="__('Expense')" icon="expenses" :back="route('payment.index')"

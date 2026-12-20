@@ -16,11 +16,11 @@ class ReceiptController extends Controller
     /** Bill items that can go on a receipt, with the name shown when choosing them. */
     public const ITEMS = [
         'tuition' => 'Tuition',
-        'tuition_extra' => 'Additional Tuition Fees',
+        'tuition_extra' => 'TT Add',
         'one_to_one' => '1-to-1 Class',
         'food' => 'Bath & Lunch',
         'transport' => 'Transport',
-        'transport_extra' => 'Transport Extra',
+        'transport_extra' => 'Transport Add',
         'deposit' => 'Deposit',
         'material' => 'Material',
         'registration' => 'Registration',
@@ -80,7 +80,7 @@ class ReceiptController extends Controller
                   $item_name= "Tuition Fees";
                   break;
                 case "tuition_extra":
-                  $item_name = "Additional Tuition Fees";
+                  $item_name = "TT Add";
                   break;
                 case "one_to_one":
                   $item_name = "1-to-1 Class";
@@ -92,7 +92,7 @@ class ReceiptController extends Controller
                     $item_name = "Transport";
                   break;
                 case "transport_extra":
-                    $item_name = "Additional Transport";
+                    $item_name = "Transport Add";
                   break;
                 case "deposit":
                     $item_name = "Deposit";
@@ -118,7 +118,17 @@ class ReceiptController extends Controller
                 default:
                     $item_name = "Wrong";
             }
-            if($account->$row>0){
+            if($row==="food" && $account->food>0){
+                // Bath & Lunch, Bath, Lunch and Tea break: one line each, single ones with their dates.
+                $lines = \App\Support\FeeBreakdown::foodLines($account);
+                foreach($lines as $line){
+                    $item[] = ['item_name'=>$line['name'],'cost'=>number_format($line['cost'],2,'.','')];
+                    $total+=$line['cost'];
+                }
+                foreach(array_unique(array_column($lines,'service')) as $key){
+                    $field.=\App\Support\FeeBreakdown::FOOD[$key].",";
+                }
+            } elseif($account->$row>0){
                 $data = ['item_name'=>$item_name,'cost'=>$account->$row];
                 $total+=$account->$row;
                 array_push($item,$data);

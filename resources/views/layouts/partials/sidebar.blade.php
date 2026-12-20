@@ -21,6 +21,8 @@
    * reached through the tab row at the top of the page (see App\Support\Ui::tabGroups),
    * so every page stays reachable.
    */
+  // The same page for teachers (Teaching) and admins (Students); hidden until its table exists.
+  $results = fn (bool $admin) => \App\Models\StudentResult::ready() ? [['label' => 'Student results', 'icon' => $icon('results'), 'route' => 'student_result.index', 'pattern' => ['student_result.*'], 'admin' => $admin]] : [];
   $menu = [
     ['label' => 'Dashboard', 'icon' => $icon('dashboard'), 'route' => 'dashboard', 'pattern' => ['dashboard'], 'admin' => true],
 
@@ -30,7 +32,8 @@
     ['label' => 'Daycare attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*'], 'admin' => false],
     ['label' => 'My classes', 'icon' => $icon('classes'), 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
     ['label' => 'Student comments', 'icon' => $icon('comments'), 'route' => 'student_comment.index', 'pattern' => ['student_comment.*'], 'admin' => false],
-    ['label' => 'Timetables', 'icon' => $icon('timetable'), 'route' => 'timetable.view', 'pattern' => ['timetable.view', 'one_to_one_timetable'], 'admin' => false],
+    ...$results(false),
+    ['label' => '1-to-1 timetable', 'icon' => $icon('timetable'), 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => false],
     ['heading' => 'Me', 'admin' => false],
     ['label' => 'My leave', 'icon' => $icon('leave'), 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
     ['label' => 'My payslips', 'icon' => $icon('payslip'), 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
@@ -38,42 +41,42 @@
     // Parent menu
     ['label' => 'My children', 'icon' => $icon('children'), 'route' => 'parent.home', 'pattern' => ['parent.*'], 'parent' => true],
 
-    // Admin menu: Daily, Records, Staff, Money, Branches (superadmin), Settings.
-    // Leave applications stays after Payroll, as before (the menu order is covered by SalaryRunTest).
+    // Admin menu: what is used every day first, what is set up once last (Master settings, superadmin only; an admin has Schools under Students).
     ['heading' => 'Daily', 'admin' => true],
     ['label' => 'Attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*', 'attendance.*'], 'admin' => true],
-    ['label' => 'Lunch', 'icon' => $icon('lunch'), 'route' => 'lunch.week', 'pattern' => ['lunch.*'], 'admin' => true],
+    ['label' => 'Bath, lunch & tea break', 'icon' => $icon('lunch'), 'route' => 'lunch.week', 'pattern' => ['lunch.*'], 'admin' => true],
     ['label' => 'Transport', 'icon' => $icon('transport'), 'route' => 'transport.driver', 'pattern' => ['transport.*'], 'admin' => true],
     ['label' => 'Make-up classes', 'icon' => $icon('makeup'), 'route' => 'makeup.index', 'pattern' => ['makeup.*'], 'admin' => true, 'badge' => $waitingMakeup],
 
-    ['heading' => 'Students & Classes', 'admin' => true],
+    ['heading' => 'Students', 'admin' => true],
     ['label' => 'Students', 'icon' => $icon('students'), 'route' => 'student.index', 'pattern' => ['student.*'], 'admin' => true],
     ['label' => '1-to-1 classes', 'icon' => $icon('one_to_one'), 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*'], 'admin' => true],
-    ['label' => 'Timetables', 'icon' => $icon('timetable'), 'route' => 'timetable.index', 'pattern' => ['timetable.*', 'one_to_one_timetable'], 'admin' => true],
+    ['label' => '1-to-1 timetable', 'icon' => $icon('timetable'), 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => true],
+    ...$results(true),
+    ['label' => 'Schools', 'icon' => $icon('schools'), 'route' => 'school.index', 'pattern' => ['school.*'], 'admin' => true, 'superadmin' => false],
 
-    ['heading' => 'Staff', 'admin' => true],
-    ['label' => 'Staff & teachers', 'icon' => $icon('staff'), 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.edit'], 'admin' => true],
-    ['label' => 'Payroll', 'icon' => $icon('payroll'), 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true, 'superadmin' => true],
-    ['label' => 'Leave applications', 'icon' => $icon('leave'), 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
-
-    ['heading' => 'Finance', 'admin' => true],
+    ['heading' => 'Accounts', 'admin' => true],
     ['label' => 'Monthly fees', 'icon' => $icon('fees'), 'route' => 'account_month.index', 'pattern' => ['account_month.*', 'receipt.*'], 'admin' => true],
     ['label' => 'Other income', 'icon' => $icon('income'), 'route' => 'extra_received.index', 'pattern' => ['extra_received.*'], 'admin' => true],
     ['label' => 'Expenses', 'icon' => $icon('expenses'), 'route' => 'payment.index', 'pattern' => ['payment.*', 'recurring_expense.*'], 'admin' => true],
     ['label' => 'Bank accounts', 'icon' => $icon('bank_account'), 'route' => 'bank_account.index', 'pattern' => ['bank_account.*'], 'admin' => true],
-    ['label' => 'Reports', 'icon' => $icon('reports'), 'route' => 'report.index', 'pattern' => ['report.*'], 'admin' => true],
-    ['label' => 'Branch performance', 'icon' => $icon('performance'), 'route' => 'branch.performance', 'pattern' => ['branch.performance'], 'admin' => true, 'superadmin' => false],
 
-    ['heading' => 'Branches', 'superadmin' => true],
-    ['label' => 'Branches', 'icon' => $icon('branches'), 'route' => 'branch.index', 'pattern' => ['branch.index', 'branch.create', 'branch.show', 'branch.edit'], 'superadmin' => true],
-    ['label' => 'Transfers', 'icon' => $icon('transfer'), 'route' => 'branch.transfer', 'pattern' => ['branch.transfer'], 'superadmin' => true],
+    ['heading' => 'Teachers', 'admin' => true],
+    ['label' => 'Teachers', 'icon' => $icon('staff'), 'route' => 'user.index', 'pattern' => ['user.index', 'user.create', 'user.show', 'user.edit'], 'admin' => true],
+    ['label' => 'Payroll', 'icon' => $icon('payroll'), 'route' => 'salary.index', 'pattern' => ['salary.*'], 'admin' => true],
+    ['label' => 'Leave applications', 'icon' => $icon('leave'), 'route' => 'leave.index', 'pattern' => ['leave.*'], 'admin' => true, 'badge' => $pendingLeave],
+
+    ['heading' => 'Reports', 'superadmin' => true],
+    ['label' => 'Reports', 'icon' => $icon('reports'), 'route' => 'report.index', 'pattern' => ['report.*'], 'superadmin' => true],
     ['label' => 'Branch performance', 'icon' => $icon('performance'), 'route' => 'branch.performance', 'pattern' => ['branch.performance'], 'superadmin' => true],
     ['label' => 'Activity log', 'icon' => $icon('activity'), 'route' => 'activity_log.index', 'pattern' => ['activity_log.*'], 'superadmin' => true],
 
-    ['heading' => 'Settings', 'admin' => true],
-    ['label' => 'Fees & commission', 'icon' => $icon('fee_setting'), 'route' => 'fee_setting.edit', 'pattern' => ['fee_setting.*'], 'admin' => true],
-    ['label' => 'Schools', 'icon' => $icon('schools'), 'route' => 'school.index', 'pattern' => ['school.*'], 'admin' => true],
-    ['label' => 'Banks', 'icon' => $icon('banks'), 'route' => 'bank.index', 'pattern' => ['bank.*'], 'admin' => true],
+    ['heading' => 'Master settings', 'superadmin' => true],
+    ['label' => 'Branches', 'icon' => $icon('branches'), 'route' => 'branch.index', 'pattern' => ['branch.index', 'branch.create', 'branch.show', 'branch.edit'], 'superadmin' => true],
+    ['label' => 'Admins', 'icon' => 'fa-user-shield', 'route' => 'admin_account.index', 'pattern' => ['admin_account.*'], 'superadmin' => true],
+    ['label' => 'Transfers', 'icon' => $icon('transfer'), 'route' => 'branch.transfer', 'pattern' => ['branch.transfer'], 'superadmin' => true],
+    ['label' => 'Schools', 'icon' => $icon('schools'), 'route' => 'school.index', 'pattern' => ['school.*'], 'superadmin' => true],
+    ['label' => 'Banks', 'icon' => $icon('banks'), 'route' => 'bank.index', 'pattern' => ['bank.*'], 'superadmin' => true],
   ];
 
   $visible = function ($item) use ($user) {

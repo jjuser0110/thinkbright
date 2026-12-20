@@ -11,12 +11,20 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    /** Password given to newly created teachers; they change it after first login. */
-    public const DEFAULT_PASSWORD = '123456789';
+    /** Teachers only. Admin logins are on the Admins page (AdminAccountController), so nothing here can open or make one. */
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            $user = $request->route('user');
+            abort_if($user instanceof User && ! $user->isTeacher(), 404);
+
+            return $next($request);
+        });
+    }
 
     public function index()
     {
-        $user = User::with(['branch', 'handlingTeacher'])->whereIn('role', ['teacher', 'admin'])->orderBy('name')->get();
+        $user = User::with(['branch', 'handlingTeacher'])->teachers()->orderBy('name')->get();
         // The teachers each person handles, by name.
         $handles = User::allBranches()->whereNotNull('handling_teacher_id')->orderBy('name')->get(['name', 'handling_teacher_id'])
             ->groupBy('handling_teacher_id')->map(fn ($g) => $g->pluck('name'));
@@ -62,13 +70,32 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        $data['role'] = $data['role'] ?? 'teacher';
-        $data['password'] = Hash::make(self::DEFAULT_PASSWORD);
-
-        User::create($data);
+        $password = $request->validate(['password' => ['required', 'string', 'min:8', 'max:100', 'different:username']])['password'];
+        $user = new User(['role' => 'teacher'] + $data);
+        $user->password = Hash::make($password);
+        $user->save();
+        $this->saveContributions($request, $user);
 
         return redirect()->route('user.index')
-            ->with('success', __('Teacher added. Default password: :password', ['password' => self::DEFAULT_PASSWORD]));
+            ->with('success', __('Teacher added.'));
+    }
+
+    /** Everything about one staff member on one page: details, pay, payslips, leave, classes, teachers handled. */
+    public function show(User $user)
+    {
+        $classes = $user->oneToOneClasses()->with('student')->orderByDesc('is_active')->orderByDesc('start_date')->get();
+
+        return view('user.show', [
+            'user' => $user->load(['branch', 'bank', 'handlingTeacher']),
+            // Pay: who may see it is the same as on the staff form and in Payroll.
+            'salaries' => \App\Support\Statutory::canSet(auth()->user(), $user)
+                ? \App\Models\Salary::where('user_id', $user->id)->orderByRaw('CAST(year AS UNSIGNED) DESC, CAST(month AS UNSIGNED) DESC')->limit(12)->get() : collect(),
+            'leaves' => $user->leaveApplications()->whereDate('end_date', '>=', today()->subYear())->orderByDesc('start_date')->get(),
+            'classes' => $classes,
+            // Classes in another branch are listed, but only this branch's can be opened.
+            'canOpen' => \App\Models\OneToOneClass::whereKey($classes->modelKeys())->pluck('id')->all(),
+            'handled' => User::where('handling_teacher_id', $user->id)->orderBy('name')->get(),
+        ]);
     }
 
     public function edit(User $user)
@@ -80,20 +107,17 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
-        $user->update($this->validated($request, $user));
+        $data = $this->validated($request, $user);
+        $password = $request->validate(['password' => ['nullable', 'string', 'min:8', 'max:100', Rule::notIn([$user->username])]])['password'] ?? null;
+        $user->fill($data);
+        if ($password) {
+            // "Remember me" logins made with the old password end too.
+            $user->forceFill(['password' => Hash::make($password), 'remember_token' => \Illuminate\Support\Str::random(60)]);
+        }
+        $user->save();
+        $this->saveContributions($request, $user);
 
         return redirect()->route('user.index')->with('success', __('Teacher saved.'));
-    }
-
-    public function destroy(User $user)
-    {
-        if ($user->is(Auth::user()) || $user->role === 'superadmin') {
-            return redirect()->route('user.index')->with('error', __('This account cannot be deleted.'));
-        }
-
-        $user->delete();
-
-        return redirect()->route('user.index')->with('success', __('Teacher deleted.'));
     }
 
     public function change_password()
@@ -105,7 +129,8 @@ class UserController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'password' => 'required|string|min:6|confirmed',
+            // As on the forms where the admin sets it: 8, a parent 6 (the last 6 digits of the phone).
+            'password' => ['required', 'string', 'min:'.($request->user()->isParent() ? 6 : 8), 'max:100', 'confirmed'],
             'password_confirmation' => 'required',
         ]);
 
@@ -119,20 +144,31 @@ class UserController extends Controller
             return back()->with('error', __('The new password must be different from the current one.'));
         }
 
-        $wasForced = (bool) $user->must_change_password;
         $user->password = Hash::make($request->password);
-        $user->must_change_password = false;
         $user->save();
-
-        if ($wasForced) {
-            return redirect()->route($user->isParent() ? 'parent.home' : 'dashboard')->withSuccess(__('Password Changed!'));
-        }
 
         return redirect()->back()->withSuccess(__('Password Changed!'));
     }
 
-    /** Monthly pay fields on the staff form: superadmin only. */
-    public const PAY_FIELDS = ['basic_salary', 'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis'];
+    /** EPF, SOCSO and EIS on / off and the person's own %. */
+    private function saveContributions(Request $request, User $user): void
+    {
+        if (! \App\Support\Statutory::canSet($request->user(), $user) || ! $request->has('contributions')) {
+            return;
+        }
+        $own = [];
+        foreach (array_keys(\App\Support\Statutory::GROUPS) as $g) {
+            $own[$g] = $request->boolean("contributions.$g");
+            foreach (["{$g}_employee", "{$g}_employer"] as $k) {
+                $v = $request->input("contributions.$k");
+                $own[$k] = $v === null || $v === '' ? null : (float) $v;
+            }
+        }
+        \App\Support\Statutory::saveOwn($user->id, $own);
+    }
+
+    /** Monthly pay fields on the staff form: see Statutory::canSet. */
+    public const PAY_FIELDS = ['basic_salary', 'allowances', 'income_tax'];
 
     private function validated(Request $request, ?User $user = null): array
     {
@@ -143,16 +179,13 @@ class UserController extends Controller
             'contact' => ['nullable', 'string', 'max:50'],
             'basic_salary' => ['nullable', 'numeric', 'min:0'],
             'allowances' => ['nullable', 'numeric', 'min:0'],
-            'epf' => ['nullable', 'numeric', 'min:0'],
-            'socso' => ['nullable', 'numeric', 'min:0'],
-            'eis' => ['nullable', 'numeric', 'min:0'],
             'income_tax' => ['nullable', 'numeric', 'min:0'],
-            'employer_epf' => ['nullable', 'numeric', 'min:0'],
-            'employer_socso' => ['nullable', 'numeric', 'min:0'],
-            'employer_eis' => ['nullable', 'numeric', 'min:0'],
-            'no_of_annual_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
-            'no_of_sick_leave' => ['nullable', 'integer', 'min:0', 'max:365'],
-            'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id'), Rule::notIn([$user?->id])],
+            'contributions' => ['sometimes', 'array'],
+            'contributions.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'no_of_annual_leave' => ['nullable', ...User::halfLeaveDays() ? ['numeric', 'multiple_of:0.5'] : ['integer'], 'min:0', 'max:365'],
+            'no_of_sick_leave' => ['nullable', ...User::halfLeaveDays() ? ['numeric', 'multiple_of:0.5'] : ['integer'], 'min:0', 'max:365'],
+            'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'teacher'), Rule::notIn([$user?->id])],
+            'handling_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'join_date' => ['nullable', 'date'],
             'probation_months' => ['nullable', 'integer', 'min:0', 'max:24'],
             'company_al_per_month' => ['nullable', 'numeric', 'min:0', 'max:5'],
@@ -163,20 +196,19 @@ class UserController extends Controller
             'is_active' => ['required', 'boolean'],
         ];
 
-        // Only the superadmin may make someone a branch admin.
-        if ($request->user()->isSuperadmin() && $user?->role !== 'superadmin') {
-            $rules['role'] = ['required', Rule::in(['teacher', 'admin'])];
-        }
-
         // Username is set once on create and shown read-only afterwards.
         if (! $user) {
             $rules['username'] = ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users')];
         }
 
         $data = $request->validate($rules);
-        // Pay is set by the superadmin only: an admin's form has no salary fields, and posted ones are ignored.
-        if (! $request->user()->isSuperadmin()) {
-            $data = array_diff_key($data, array_flip(self::PAY_FIELDS));
+        unset($data['contributions']);   // not columns: see saveContributions()
+        if (array_key_exists('handling_teacher_id', $data) && ! $data['handling_teacher_id']) {
+            $data['handling_commission_percent'] = null;   // nobody handles this teacher
+        }
+        // Not allowed: the form has no pay fields, and posted ones are ignored.
+        if (! \App\Support\Statutory::canSet($request->user(), $user)) {
+            $data = array_diff_key($data, array_flip([...self::PAY_FIELDS, 'handling_commission_percent']));
         }
 
         return $data;

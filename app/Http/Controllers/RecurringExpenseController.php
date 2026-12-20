@@ -23,7 +23,7 @@ class RecurringExpenseController extends Controller
 
     public function create()
     {
-        return view('recurring_expense.form', ['item' => new RecurringExpense(['every_months' => 1, 'day' => 1, 'start_ym' => now()->format('Y-m'), 'is_active' => true, 'category' => 'rent'])]);
+        return view('recurring_expense.form', ['item' => new RecurringExpense(['start_ym' => now()->format('Y-m'), 'is_active' => true, 'category' => 'rent'])]);
     }
 
     public function store(Request $request)
@@ -105,13 +105,12 @@ class RecurringExpenseController extends Controller
             'amount' => ['nullable', 'numeric', 'min:0'],
             'amount_varies' => ['nullable', 'boolean'],
             'bank_account_id' => ['nullable', 'integer'],
-            'day' => ['required', 'integer', 'between:1,31'],
-            'every_months' => ['required', 'integer', 'between:1,12'],
             'start_ym' => ['required', 'date_format:Y-m'],
             'end_ym' => ['nullable', 'date_format:Y-m', 'after_or_equal:start_ym'],
             'is_active' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
+        $data['every_months'] = 1; // monthly bills are always every month
         $data['amount_varies'] = $request->boolean('amount_varies');
         $data['is_active'] = $request->boolean('is_active');
         $data['bank_account_id'] = ($data['bank_account_id'] ?? null) ?: null;

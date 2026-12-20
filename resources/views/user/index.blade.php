@@ -1,16 +1,14 @@
 @extends('layouts.app')
 
-@section('title', __('Staff & Teachers'))
+@section('title', __('Teachers'))
 
 @section('body')
-<x-page-header :title="__('Staff & Teachers')" :subtitle="__('Teacher and admin accounts, who handles whom, and leave left this year.')">
+<x-page-header :title="__('Teachers')" :subtitle="__('Teacher accounts, who handles whom, and leave left this year.')">
   <a href="{{ route('user.create') }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Teacher') }}</a>
 </x-page-header>
 {{-- Counts of the list below. --}}
 <div class="tb-stats mb-4">
-  <x-stat-card icon="staff" :label="__('Active staff')" :value="$user->where('is_active', true)->count()" :sub="__(':n inactive', ['n' => $user->where('is_active', false)->count()])" />
-  <x-stat-card icon="classes" :label="__('Teachers')" :value="$user->where('is_active', true)->where('role', '!=', 'admin')->count()" />
-  <x-stat-card icon="fa-user-shield" :label="__('Admins')" :value="$user->where('is_active', true)->where('role', 'admin')->count()" />
+  <x-stat-card icon="staff" :label="__('Active teachers')" :value="$user->where('is_active', true)->count()" :sub="__(':n inactive', ['n' => $user->where('is_active', false)->count()])" />
 </div>
 <x-filter-row table="#teacher-table" :placeholder="__('Search name, username or contact...')" />
 {{-- Handling teacher commission (%) is set on the Fee Setting page. --}}
@@ -38,7 +36,7 @@
       <tbody>
         @foreach ($user as $c)
           <tr>
-            <td data-order="{{ $c->name }}"><span class="tb-cell-title d-inline">{{ $c->name }}</span> @if ($c->role === 'admin')<span class="tb-status tb-status-info ms-1">{{ __('Admin') }}</span>@endif</td>
+            <td data-order="{{ $c->name }}"><a href="{{ route('user.show', $c) }}" class="tb-cell-title d-inline">{{ $c->name }}</a></td>
             @allbranches<td>{{ $c->branch?->name }}</td>@endallbranches
             <td>{{ $c->username }}</td>
             <td>{{ $c->contact }}</td>
@@ -54,7 +52,7 @@
             </td>
             <td class="text-center">
               @if (method_exists($c, 'leaveBalance'))
-                {{ $c->leaveBalance('sick') }} / {{ (int) $c->no_of_sick_leave }}
+                {{ $c->leaveBalance('sick') }} / {{ (float) $c->no_of_sick_leave }}
               @else
                 {{ $c->no_of_sick_leave }}
               @endif
@@ -63,10 +61,8 @@
             <td class="text-end">
               <x-actions>
                 <a href="#" data-teacher-week="{{ $c->id }}" data-name="{{ $c->name }}" title="{{ __('Weekly calendar') }}" aria-label="{{ __('Weekly calendar') }}"><i class="fa-regular fa-calendar"></i></a>
+                <a href="{{ route('user.show', $c) }}" title="{{ __('View') }}" aria-label="{{ __('View') }} {{ $c->name }}"><i class="fa-regular fa-eye"></i></a>
                 <a href="{{ route('user.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
-                @unless ($c->is(auth()->user()))
-                  <a href="{{ route('user.destroy', $c) }}" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" data-confirm="{{ __('Are you sure you want to delete?') }}"><i class="fas fa-trash-alt"></i></a>
-                @endunless
               </x-actions>
             </td>
           </tr>

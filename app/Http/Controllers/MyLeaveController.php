@@ -100,7 +100,7 @@ class MyLeaveController extends Controller
         ]);
 
         // The admins of this branch, and the superadmin, are told.
-        $approvers = User::admins()->where('is_active', 1)->get()
+        $approvers = User::adminsOfBranch($leave->branch_id)->where('is_active', 1)->get()
             ->merge(User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
         Notification::send($approvers, new LeaveApplied($leave));
 

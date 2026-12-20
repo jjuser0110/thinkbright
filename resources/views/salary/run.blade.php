@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('Payroll').' · '.\Carbon\Carbon::createFromFormat('Y-m-d', $ym.'-01')->format('M Y'))
+@section('crumb', __('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4))
 
 @section('body')
 {{-- One month's salaries, like Monthly Account: every teacher is filled in; click an amount to change it; tick Paid when the money is sent. --}}
@@ -9,7 +10,7 @@
   $cols = [
     'basic' => __('Basic'), 'commission' => __('Teaching comm.'), 'handling_commission' => __('Handling comm.'),
     'allowances' => __('Allowance'), 'overtime' => __('OT'), 'extra' => __('Bonus'), 'advance' => __('Advance'),
-    'epf' => __('EPF'), 'socso' => __('SOCSO'), 'employee_s_p' => __('SIP'), 'income_tax' => __('Tax'),
+    'epf' => __('EPF'), 'socso' => __('SOCSO'), 'employee_s_p' => __('EIS'), 'income_tax' => __('Tax'),
   ];
   $editable = ['allowances', 'overtime', 'extra', 'advance'];
   $bankName = fn ($id) => ($a = $accounts->firstWhere('id', $id)) ? trim(($a->bank?->name ?? '').' '.$a->account_name) : __('Cash');
@@ -19,7 +20,7 @@
 <x-page-header :subtitle="__('Every teacher\'s pay this month: pay them and print payslips.')" :title="__('Payroll').' '.substr($ym, 5, 2).'/'.substr($ym, 0, 4)">
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <form method="GET" action="{{ route('salary.run') }}">
-      <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" onchange="this.form.submit()" aria-label="{{ __('Salary for month') }}">
+      <input type="month" class="form-control form-control-sm" name="month" value="{{ $ym }}" max="{{ now()->format('Y-m') }}" onchange="this.form.submit()" aria-label="{{ __('Salary for month') }}">
     </form>
     @if ($unpaid->isNotEmpty())
       <button type="button" class="btn btn-sm bg-gradient-success mb-0" data-pay-all>{{ __('Pay all not paid (:count)', ['count' => $unpaid->count()]) }}</button>
@@ -49,7 +50,7 @@
         <option value="paid">{{ __('Paid') }}</option>
         <option value="unpaid">{{ __('Not paid yet') }}</option>
       </select>
-      <span class="tb-help mt-0 align-self-center">{{ __('Basic, commission and EPF / SOCSO / SIP / tax are worked out for you. Click an amount to change it. Tick Paid when the money is sent.') }}</span>
+      <span class="tb-help mt-0 align-self-center">{{ __('Basic, commission and EPF / SOCSO / EIS / tax are worked out for you. Click a name to see the teacher, or an amount to change it. Tick Paid when the money is sent.') }}</span>
     </div>
     <div class="tb-bill-wrap">
       <table class="table tb-bill mb-0" id="salary-sheet">
@@ -67,15 +68,21 @@
         </thead>
         <tbody>
           @foreach ($salaries as $i => $s)
+            @php
+              $auto = $s->isPaid() ? [] : \App\Support\Statutory::for($s);
+              if (! $s->isPaid() && ($typed = \App\Support\SalaryCommission::typed($s->id))) $auto += array_intersect_key(\App\Support\SalaryCommission::auto($s), array_flip($typed));
+            @endphp
             <tr class="{{ $s->isPaid() ? 'tb-paid' : '' }}" data-name="{{ \Illuminate\Support\Str::lower($s->user?->name) }}" data-paid="{{ $s->isPaid() ? 1 : 0 }}">
               <td class="tb-stick tb-num text-center text-secondary">{{ $i + 1 }}</td>
-              <td class="tb-stick tb-stick-2"><a href="{{ route('salary.edit', $s) }}" class="text-body font-weight-bold">{{ $s->user?->name ?? '-' }}</a></td>
+              <td class="tb-stick tb-stick-2">@if ($s->user)<a href="{{ route('user.show', $s->user) }}" class="text-body font-weight-bold">{{ $s->user->name }}</a>@else - @endif</td>
               @allbranches<td class="text-secondary">{{ $s->branch?->name }}</td>@endallbranches
               @foreach ($cols as $k => $label)
                 @php $v = (float) $s->{$k}; @endphp
                 <td class="text-end">
                   @if (in_array($k, $editable, true) && ! $s->isPaid())
                     <button type="button" class="tb-amt tb-cell {{ $v ? '' : 'is-empty' }}" data-url="{{ route('salary.cell', $s) }}" data-field="{{ $k }}" data-value="{{ $v ?: '' }}" data-label="{{ $label }} · {{ $s->user?->name }}" title="{{ __('Click to change') }}: {{ $label }}">{{ $v ? number_format($v, 2) : '·' }}</button>
+                  @elseif (! $s->isPaid())
+                    <a href="{{ route('salary.edit', $s) }}#{{ $k }}" class="tb-amt {{ $v ? '' : 'is-empty' }}" title="{{ __('Change on the salary page') }}: {{ $label }}">{{ $v ? number_format($v, 2) : '·' }}</a>@if (isset($auto[$k]) && $s->{$k} !== null && \App\Support\Statutory::differs($v, $auto[$k]))<i class="fa-solid fa-pen text-warning ms-1" style="font-size:.6rem" title="{{ __('Manual') }} ({{ __('automatic') }}: {{ number_format($auto[$k], 2) }})"></i>@endif
                   @else
                     <span class="{{ $v ? '' : 'text-secondary' }}">{{ $v ? number_format($v, 2) : '·' }}</span>
                   @endif

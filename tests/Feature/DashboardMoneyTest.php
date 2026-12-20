@@ -32,11 +32,11 @@ class DashboardMoneyTest extends TestCase
         Salary::create(['user_id' => $admin->id, 'year_month' => now()->format('Y-m'), 'month' => now()->format('m'), 'year' => now()->format('Y'),
             'payment_date' => now()->toDateString(), 'employer_total_paid' => 200]);
 
-        // The dashboard shows today's activities only: no money for anyone (finance is under Reports).
+        // The dashboard shows today's activities only: no money and nothing to pay (that is under Finance, Payroll and Reports).
         $this->get(route('dashboard'))->assertOk()->assertDontSee('Money this month')->assertDontSee('RM 510.00')->assertSee('Today');
         $boss = new User(['name' => 'Owner', 'username' => 'owner_'.uniqid(), 'role' => 'superadmin', 'is_active' => 1, 'password' => 'x']);
         $boss->save();
         $this->actingAs($boss)->get(route('dashboard'))->assertOk()
-            ->assertDontSee('Money this month')->assertDontSee('RM 510.00')->assertDontSee('RM 300.00')->assertSee('Teachers on leave');
+            ->assertDontSee('Money this month')->assertDontSee('RM 510.00')->assertDontSee('RM 300.00')->assertDontSee('unpaid')->assertDontSee('not paid')->assertSee('Teachers on leave');
     }
 }

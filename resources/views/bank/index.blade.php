@@ -3,7 +3,7 @@
 @section('title', __('Banks'))
 
 @section('body')
-<x-page-header :subtitle="__('Bank names used for bank accounts and staff salaries.')" :title="__('Banks')">
+<x-page-header :subtitle="__('Bank names used for bank accounts and teacher salaries.')" :title="__('Banks')">
   <a href="{{ route('bank.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add Bank') }}</a>
 </x-page-header>
 <x-filter-row table="#example1" />

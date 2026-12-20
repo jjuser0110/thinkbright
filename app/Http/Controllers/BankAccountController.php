@@ -39,11 +39,8 @@ class BankAccountController extends Controller
      */
     public function store(Request $request)
     {
-        $request->merge([
-            'amount' => $request->capital,
-        ]);
-
-        $bankAccount = BankAccount::create($request->all());
+        $data = $this->validated($request) + $request->validate(['capital' => ['required', 'numeric', 'min:0', 'max:9999999999']]);
+        $bankAccount = BankAccount::create($data + ['amount' => $data['capital']]);
 
         if ($bankAccount->capital > 0) {
             $transaction = $bankAccount->transactions()->create([
@@ -55,6 +52,15 @@ class BankAccountController extends Controller
         }
 
         return redirect()->route('bank_account.index')->with('success', __('Bank account saved.'));
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'bank_id' => ['required', 'integer', 'exists:banks,id'],
+            'account_name' => ['required', 'string', 'max:255'],
+            'account_no' => ['required', 'string', 'max:50'],
+        ]);
     }
 
     /**
@@ -89,7 +95,7 @@ class BankAccountController extends Controller
      */
     public function update(Request $request, BankAccount $bankAccount)
     {
-        $bankAccount->update($request->all());
+        $bankAccount->update($this->validated($request));   // the capital and the balance come from the transactions
 
         return redirect()->route('bank_account.index')->with('success', __('Bank account saved.'));
     }

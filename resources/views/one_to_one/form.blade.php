@@ -3,7 +3,7 @@
 @section('title', $class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class'))
 
 @section('body')
-<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" :subtitle="__('Student, teacher, weekly slot, fee and teacher commission.')" />
+<x-page-header :title="$class->exists ? __('Edit 1-to-1 class') : __('Add 1-to-1 class')" />
 <form method="POST" action="{{ $class->exists ? route('one_to_one.update', $class) : route('one_to_one.store') }}">
   @csrf
   @if (request('back'))<input type="hidden" name="back" value="{{ request('back') }}">@endif
@@ -57,7 +57,7 @@
             @else
             {{-- New class: tick every day it runs (2 ticks = 2 times a week, same time). --}}
             <div class="col-md-12">
-              <label class="form-label tb-required mb-1">{{ __('Days (tick every day of the week)') }}</label>
+              <label class="form-label tb-required mb-1">{{ __('Days') }}</label>
               @php $oldDays = array_map('intval', (array) old('days', [now()->dayOfWeekIso <= 5 ? now()->dayOfWeekIso : 1])); @endphp
               <div class="d-flex flex-wrap gap-3">
                 @foreach (\App\Models\OneToOneClass::DAYS as $num => $name)
@@ -68,7 +68,6 @@
             @endif
             <div class="col-12" data-pick-wrap>
               <button type="button" class="btn btn-sm btn-outline-primary mb-0" data-pick-calendar><i class="fa-regular fa-calendar me-1"></i>{{ __('Pick on calendar') }}</button>
-              <span class="text-xs text-secondary ms-2">{{ __('See when the teacher and the student are free, then click a time.') }}</span>
             </div>
             <div class="col-md-4">
               <label class="form-label tb-required" for="start_time">{{ __('Start') }}</label>
@@ -85,7 +84,6 @@
             <div class="col-md-6">
               <label class="form-label" for="end_date">{{ __('End date') }}</label>
               <input type="date" class="form-control" id="end_date" name="end_date" value="{{ old('end_date', $class->end_date?->format('Y-m-d')) }}">
-              <div class="form-text">{{ __('Leave empty if ongoing.') }}</div>
             </div>
             <div class="col-md-12">
               <label class="form-label" for="remarks">{{ __('Remarks') }}</label>
@@ -99,28 +97,18 @@
         <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-money-bill"></i>{{ __('Fee & commission') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label" for="per_lesson">{{ __('Fee per lesson (RM)') }}</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="per_lesson" placeholder="{{ __('Optional: fills the monthly fee') }}">
-            <div class="form-text">{{ __('Monthly fee = per lesson × :n lessons (Fee Setting).', ['n' => $lessons]) }}</div>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label tb-required" for="monthly_fee">{{ __('Fee (RM / month)') }}</label>
-            <input type="number" step="0.01" min="0" class="form-control" id="monthly_fee" name="monthly_fee" value="{{ old('monthly_fee', $class->monthly_fee) }}" required>
-            <div class="form-text">{{ __("Added to the student's monthly bill (1-to-1 column).") }}</div>
-            @php $defaultFee = \App\Models\Setting::oneToOneFee(); @endphp
-            @if ($defaultFee > 0)
-              {{-- Fee Setting default, one click away; the class still keeps its own fee. --}}
-              <div class="form-text d-flex flex-wrap align-items-center gap-2">
-                <span>{{ __('Default (Fee Setting)') }}: RM {{ number_format($defaultFee, 2) }}</span>
-                <button type="button" class="btn btn-link btn-sm p-0 m-0" id="use-default-fee" data-fee="{{ number_format($defaultFee, 2, '.', '') }}">{{ __('Use default') }}</button>
-              </div>
-            @endif
-          </div>
-          <div class="col-md-6">
-            <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
-            <input type="number" step="0.01" min="0" max="100" class="form-control" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent ?? 50) }}" required>
-          </div>
+            <div class="col-md-4">
+              <label class="form-label" for="per_lesson">{{ __('Fee per lesson (RM)') }}</label>
+              <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" autocomplete="off" class="form-control tb-num" id="per_lesson">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label tb-required" for="monthly_fee">{{ __('Fee (RM / month)') }}<span class="text-secondary font-weight-normal" id="each-day" hidden> · {{ __('each day') }}</span></label>
+              <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" autocomplete="off" class="form-control tb-num" id="monthly_fee" name="monthly_fee" value="{{ old('monthly_fee', $class->monthly_fee) }}" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
+              <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" autocomplete="off" class="form-control tb-num" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent) }}" required>
+            </div>
           </div>
         </div>
       </div>
@@ -131,12 +119,13 @@
       <div class="card tb-summary-card">
         <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Class & fee summary') }}</h2></div>
         <div class="card-body">
+          @php $line = fn ($id, $label) => '<div class="d-flex justify-content-between gap-3"><span class="text-secondary">'.e($label).'</span><strong class="text-end" id="'.$id.'">—</strong></div>'; @endphp
           <div class="tb-summary text-sm">
-            <div class="d-flex justify-content-between"><span>{{ __('1 week') }}</span><strong><span id="per-week">1</span> {{ __('time(s)') }}</strong></div>
-            <div class="d-flex justify-content-between"><span>{{ __('1 month') }}</span><strong><span id="per-month">{{ $lessons }}</span> {{ __('time(s)') }}</strong></div>
-            <div class="d-flex justify-content-between"><span>{{ __('Total fee per month') }}</span><strong>RM <span id="fee-total">0.00</span></strong></div>
-            <div class="d-flex justify-content-between"><span>{{ __('Commission per month') }}</span><strong>RM <span id="commission-preview">0.00</span></strong></div>
-            <div class="form-text" id="each-day-note" style="display:none">{{ __('The fee above is for each day; the bill shows the total.') }}</div>
+            {!! $line('sum-student', __('Student')) !!}
+            {!! $line('sum-teacher', __('Teacher')) !!}
+            {!! $line('sum-subject', __('Subject')) !!}
+            {!! $line('sum-when', __('Day & time')) !!}
+            {!! $line('fee-total', __('Total fee per month').' (RM)') !!}
           </div>
           <div class="form-check form-switch ps-0 d-flex align-items-center mt-4">
             <input class="form-check-input ms-0 me-2" type="checkbox" role="switch" id="is_active" name="is_active" value="1" @checked(old('is_active', $class->is_active ?? true))>
@@ -179,6 +168,7 @@
             if (box) { box.checked = st.value !== time ? true : !box.checked; box.dispatchEvent(new Event('change')); }
           }
           st.value = time; et.value = tbCalendar.plus90(time);
+          st.form.dispatchEvent(new Event('change'));   // the summary follows
         },
       });
     });
@@ -195,27 +185,33 @@
       var p = st.value.split(':'), m = (+p[0]) * 60 + (+p[1]) + 90;
       if (m < 24 * 60) et.value = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     });
-    var fee = document.getElementById('monthly_fee'), pct = document.getElementById('commission_percent'), out = document.getElementById('commission-preview');
-    var per = document.getElementById('per_lesson'), lessons = {{ $lessons }};
-    function times() { var d = document.querySelectorAll('[data-day]'); if (!d.length) return 1; var n = 0; d.forEach(function (c) { if (c.checked) n++; }); return n; }
+    var el = function (id) { return document.getElementById(id); }, form = el('monthly_fee').form;
+    var fee = el('monthly_fee'), per = el('per_lesson'), lessons = {{ $lessons }};
+    var dayNames = @json(collect(\App\Models\OneToOneClass::DAYS)->map(fn ($n) => __(substr($n, 0, 3))));
+    var num = function (i) { return parseFloat(i.value) || 0; };
+    function chosen(id) { var o = el(id).options[el(id).selectedIndex]; return o && o.value ? o : null; }
+    function set(id, text) { el(id).textContent = text || '—'; }
     function update() {
-      var n = times(), total = (parseFloat(fee.value) || 0) * n;
-      document.getElementById('per-week').textContent = n;
-      document.getElementById('per-month').textContent = n * lessons;
-      document.getElementById('fee-total').textContent = total.toFixed(2);
-      document.getElementById('each-day-note').style.display = n > 1 ? '' : 'none';
-      out.textContent = (total * (parseFloat(pct.value) || 0) / 100).toFixed(2);
+      var day = el('day'), days = day ? [day.value] : Array.prototype.filter.call(document.querySelectorAll('[data-day]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+      var n = days.length, t = chosen('teacher_id'), s = chosen('student_id'), sub = chosen('subject');
+      set('sum-student', s && s.text.trim()); set('sum-teacher', t && t.text.trim()); set('sum-subject', sub && sub.text.trim());
+      var time = st.value && et.value ? st.value + ' - ' + et.value : st.value;
+      set('sum-when', [days.map(function (d) { return dayNames[d]; }).join(', '), time].filter(Boolean).join(' · '));
+      set('fee-total', (num(fee) * n).toFixed(2));
+      el('each-day').hidden = n < 2;
     }
-    per.addEventListener('input', function () { if (per.value !== '') fee.value = ((parseFloat(per.value) || 0) * lessons).toFixed(2); update(); });
-    fee.addEventListener('input', function () { per.value = fee.value ? ((parseFloat(fee.value) || 0) / lessons).toFixed(2) : ''; update(); });
-    if (fee.value) per.value = ((parseFloat(fee.value) || 0) / lessons).toFixed(2);
-    document.querySelectorAll('[data-day]').forEach(function (c) { c.addEventListener('change', update); });
-    pct.addEventListener('input', update); update();
-    var useDefault = document.getElementById('use-default-fee');
-    if (useDefault) useDefault.addEventListener('click', function () { fee.value = useDefault.dataset.fee; fee.dispatchEvent(new Event('input')); });
+    form.addEventListener('input', function (e) {
+      if (e.target.matches('.tb-num') && /[^0-9.]/.test(e.target.value)) e.target.value = e.target.value.replace(/[^0-9.]/g, '');
+      if (e.target === per && per.value !== '') fee.value = (num(per) * lessons).toFixed(2);
+      if (e.target === fee) per.value = fee.value ? (num(fee) / lessons).toFixed(2) : '';
+      update();
+    });
+    form.addEventListener('change', update);
+    if (fee.value) per.value = (num(fee) / lessons).toFixed(2);
     if (window.jQuery && jQuery.fn.select2) {
-      jQuery('.tb-select2').select2({ width: '100%' });
+      jQuery('.tb-select2').select2({ width: '100%' }).on('change', update);   // select2 does not send a normal change event
     }
+    update();
   })();
 </script>
 @endpush

@@ -3,11 +3,11 @@
 @section('title', __('Transfer between branches'))
 
 @section('body')
-<x-page-header :subtitle="__('Move students or staff to another branch.')" :title="__('Transfer between branches')" />
+<x-page-header :subtitle="__('Move students or teachers to another branch.')" :title="__('Transfer between branches')" />
 <div class="row g-4">
   <div class="col-xl-6">
     <div class="card">
-      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Move students or staff to another branch') }}</h6></div>
+      <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Move students or teachers to another branch') }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('branch.transfer.store') }}">
           @csrf
@@ -24,9 +24,9 @@
                     </optgroup>
                   @endif
                   @if ($staff->has($b->id))
-                    <optgroup label="{{ __('Staff') }} · {{ $b->name }}">
+                    <optgroup label="{{ __('Teachers') }} · {{ $b->name }}">
                       @foreach ($staff[$b->id] as $u)
-                        <option value="user:{{ $u->id }}" @selected(in_array('user:'.$u->id, old('people', [])))>{{ $u->name }} ({{ __(ucfirst($u->role)) }}) — {{ $b->name }}</option>
+                        <option value="user:{{ $u->id }}" @selected(in_array('user:'.$u->id, old('people', [])))>{{ $u->name }} — {{ $b->name }}</option>
                       @endforeach
                     </optgroup>
                   @endif

@@ -129,7 +129,7 @@
         doc.text(150, right_hand_height, data.income_tax.toFixed(2), null, null, 'right');
       }
       if(data.employee_s_p>0){
-        doc.text(20, right_hand_height+=5, "SIP Contribution", null, null, '');
+        doc.text(20, right_hand_height+=5, "EIS Contribution", null, null, '');
         doc.text(150, right_hand_height, data.employee_s_p.toFixed(2), null, null, 'right');
       }
       doc.setFontType("bold");
@@ -166,7 +166,7 @@
         doc.line(20, right_hand_height+=2, 150, right_hand_height);
       }
       if(data.employer_s_p>0){
-        doc.text(20, right_hand_height+=6, "SIP Employer's Contribution", null, null, '');
+        doc.text(20, right_hand_height+=6, "EIS Employer's Contribution", null, null, '');
         doc.text(150, right_hand_height, data.employer_s_p.toFixed(2), null, null, 'right');
         doc.setDrawColor(0.5);
         doc.line(20, right_hand_height+=2, 150, right_hand_height);

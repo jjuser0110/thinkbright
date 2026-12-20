@@ -42,8 +42,7 @@ class OneToOneDeductionTest extends TestCase
     public function test_cancelled_lesson_is_deducted_from_next_months_bill(): void
     {
         $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
-        $this->get(route('makeup.edit', $this->missed))->assertOk()->assertSee('Absent in Mar 2027');
-        $this->get(route('fee_setting.edit'))->assertOk()->assertSee('Handling teacher commission');   // moved from the Teachers page
+        $this->get(route('makeup.edit', $this->missed))->assertOk()->assertDontSee('Absent in')->assertSee('Make-up on another day (no deduction)')->assertSee('Cancel, no make-up (deduct RM'.number_format(\App\Support\Commission::lessonPrice($this->missed->oneToOneClass), 2).')')->assertSee('id="deduct"  style="display:none"', false)->assertSee('Deduct RM'.number_format(\App\Support\Commission::lessonPrice($this->missed->oneToOneClass), 2).' from the bill of');
 
         $this->put(route('makeup.update', $this->missed), ['plan' => 'none'])->assertRedirect();
         $m = $this->missed->fresh();

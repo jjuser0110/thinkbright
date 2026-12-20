@@ -118,24 +118,24 @@ class ParentLoginTest extends TestCase
         OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 3,
             'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
             'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
-        $slot = new \App\Models\DaycareTimetable(['day' => 1, 'start_time' => '12:30', 'end_time' => '13:15', 'activity' => 'Lunch']);
-        $slot->branch_id = $this->branch->id;
-        $slot->save();
 
-        // Ali is a daycare student: his week has the Maths class and daycare lunch.
         $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id]))->assertOk()
-            ->assertSee('Weekly timetable')->assertSee('Maths (1-to-1)')->assertSee('Lunch');
+            ->assertSee('Weekly timetable')->assertSee('Maths (1-to-1)');
         $this->actingAs($parent)->get(route('parent.timetable', $this->ali->id))->assertOk()->assertSee('Maths (1-to-1)')->assertSee('Print');
-        // Abu does not go to daycare.
-        $this->actingAs($parent)->get(route('parent.timetable', $this->abu->id))->assertOk()->assertDontSee('Lunch');
+        // Abu has no 1-to-1 class: no empty timetable on his page.
+        $this->actingAs($parent)->get(route('parent.home', ['child' => $this->abu->id]))->assertOk()->assertDontSee('Weekly timetable')->assertDontSee('#timetable');
+        $this->actingAs($parent)->get(route('parent.timetable', $this->abu->id))->assertOk();
         $this->actingAs($parent)->get(route('parent.timetable', $this->other->id))->assertNotFound();
 
-        $this->actingAs($this->admin)->get(route('student.timetable', $this->ali))->assertOk()->assertSee('Maths (1-to-1)')->assertSee('Lunch');
+        $this->actingAs($this->admin)->get(route('student.timetable', $this->ali))->assertOk()->assertSee('Maths (1-to-1)');
     }
 
     public function test_parent_can_view_next_week_timetable(): void
     {
         $parent = $this->parentLogin();
+        OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 3,
+            'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
+            'start_date' => now()->subMonth()->toDateString(), 'is_active' => true]);
         $nextMonday = now()->startOfWeek()->addWeek();
 
         $this->actingAs($parent)->get(route('parent.home', ['child' => $this->ali->id, 'week' => $nextMonday->copy()->addDays(2)->toDateString()]))

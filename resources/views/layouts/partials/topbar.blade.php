@@ -30,7 +30,8 @@
               $title = html_entity_decode($pageTitle);
               // A title that only repeats the menu item (e.g. "Lunch · Week") adds nothing.
               $repeats = stripos($title, __($c['label'])) === 0;
-              $last = $c['tab'] ? __($c['tab']) : ($repeats ? null : $title);
+              $own = html_entity_decode(trim($__env->yieldContent('crumb')));   // a page may name its own last part
+              $last = $own !== '' ? $own : ($c['tab'] ? __($c['tab']) : ($repeats ? null : $title));
               if ($last && strcasecmp($last, __($c['label'])) !== 0) $parts[] = [$last, null];
           } elseif ($pageTitle !== '') {
               $parts[] = [html_entity_decode($pageTitle), null];
@@ -51,8 +52,9 @@
 
     <ul class="navbar-nav ms-auto flex-row align-items-center gap-3">
 
-      {{-- Branch: the superadmin switches between branches; everyone else just sees theirs --}}
-      @if ($user->isSuperadmin())
+      {{-- Branch: the superadmin switches between all branches, an admin between their own; everyone else just sees theirs --}}
+      @php $switchable = \App\Support\BranchContext::switchable(); @endphp
+      @if ($user->isSuperadmin() || $switchable->isNotEmpty())
         <li class="nav-item dropdown d-flex align-items-center">
           <a href="javascript:;" class="nav-link tb-top-select" id="branchDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Branch') }}">
             <i class="fa-solid fa-code-branch"></i>
@@ -61,7 +63,7 @@
           </a>
           <ul class="dropdown-menu dropdown-menu-end px-2 py-2" aria-labelledby="branchDropdown">
             <li class="px-2 pb-1 text-xs text-secondary">{{ __('Show data for') }}</li>
-            @foreach ([null => __('All branches')] + \App\Models\Branch::options($currentBranch?->id)->pluck('name', 'id')->all() as $id => $name)
+            @foreach (($user->isSuperadmin() ? [null => __('All branches')] : []) + $switchable->pluck('name', 'id')->all() as $id => $name)
               <li>
                 <form method="POST" action="{{ route('branch.switch') }}">
                   @csrf
@@ -72,9 +74,9 @@
             @endforeach
           </ul>
         </li>
-      @elseif ($user->branch)
+      @elseif ($currentBranch)
         <li class="nav-item d-flex align-items-center">
-          <span class="tb-top-select" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch"></i><span class="tb-top-select-text">{{ $user->branch->name }}</span></span>
+          <span class="tb-top-select" title="{{ __('Branch') }}"><i class="fa-solid fa-code-branch"></i><span class="tb-top-select-text">{{ $currentBranch->name }}</span></span>
         </li>
       @endif
 

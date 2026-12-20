@@ -39,7 +39,6 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\LogOutInactiveUser::class,
             \App\Http\Middleware\KeepParentsInParentArea::class,
-            \App\Http\Middleware\ForcePasswordChange::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
 

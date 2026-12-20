@@ -2,12 +2,6 @@
 
 @section('title', $branch->name)
 
-@push('styles')
-<style>
-  #staff-table td, #staff-table th, #students-table td, #students-table th { padding: .45rem !important; }
-</style>
-@endpush
-
 @section('body')
 <x-page-header :title="$branch->name" :subtitle="$branch->displayName()">
   <a href="{{ route('branch.performance', ['branch' => $branch->id]) }}" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-chart-column me-1"></i>{{ __('Performance') }}</a>
@@ -20,6 +14,7 @@
     <x-status :value="$branch->is_active ? 'active' : 'inactive'" :label="$branch->is_active ? __('Active') : __('Inactive')" />
     @if ($branch->address)<span class="text-secondary"><i class="fa-solid fa-location-dot me-1"></i>{{ collect(explode(chr(10), $branch->address))->map(fn ($l) => trim($l))->filter()->implode(', ') }}</span>@endif
     @if ($branch->phone)<span class="text-secondary"><i class="fa-solid fa-phone me-1"></i>{{ $branch->phone }}</span>@endif
+    @if ($admins->isNotEmpty())<span class="text-secondary"><i class="fa-solid fa-user-shield me-1"></i>{{ __('Admins') }}: @foreach ($admins as $a)<a href="{{ route('admin_account.edit', $a->id) }}">{{ $a->name }}</a>{{ $loop->last ? '' : ', ' }}@endforeach</span>@endif
   </div>
 </div>
 
@@ -31,14 +26,13 @@
   <div class="row g-4">
     <div class="col-xl-5">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Staff') }} <span class="text-secondary text-sm">({{ $staff->count() }})</span></h6></div>
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Teachers') }} <span class="text-secondary text-sm">({{ $staff->count() }})</span></h2></div>
         <div class="card-body">
-          <table id="staff-table" class="table table-striped align-middle">
+          <table id="staff-table" class="table table-striped align-middle tb-list mb-0">
             <thead>
               <tr>
-                <th class="no-sort"><input type="checkbox" class="form-check-input" data-check-all="staff" aria-label="{{ __('Select all') }}"></th>
+                <th class="no-sort" style="width:2.5rem"><input type="checkbox" class="form-check-input" data-check-all="staff" aria-label="{{ __('Select all') }}"></th>
                 <th>{{ __('Name') }}</th>
-                <th>{{ __('Role') }}</th>
                 <th>{{ __('Status') }}</th>
               </tr>
             </thead>
@@ -46,8 +40,7 @@
               @foreach ($staff as $u)
                 <tr>
                   <td><input type="checkbox" class="form-check-input" name="people[]" value="user:{{ $u->id }}" data-group="staff"></td>
-                  <td><a href="{{ route('user.edit', $u) }}" class="text-body">{{ $u->name }}</a><div class="text-xs text-secondary">{{ $u->username }}</div></td>
-                  <td>{{ __(ucfirst($u->role)) }}</td>
+                  <td data-order="{{ $u->name }}"><a href="{{ route('user.edit', $u) }}" class="tb-cell-title d-inline text-body">{{ $u->name }}</a><div class="text-xs text-secondary">{{ $u->username }}</div></td>
                   <td><x-status :value="$u->is_active ? 'active' : 'inactive'" :label="$u->is_active ? __('Active') : __('Inactive')" /></td>
                 </tr>
               @endforeach
@@ -59,12 +52,12 @@
 
     <div class="col-xl-7">
       <div class="card h-100">
-        <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students') }} <span class="text-secondary text-sm">({{ $students->count() }})</span></h6></div>
+        <div class="tb-card-head"><h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary text-sm">({{ $students->count() }})</span></h2></div>
         <div class="card-body">
-          <table id="students-table" class="table table-striped align-middle">
+          <table id="students-table" class="table table-striped align-middle tb-list mb-0">
             <thead>
               <tr>
-                <th class="no-sort"><input type="checkbox" class="form-check-input" data-check-all="students" aria-label="{{ __('Select all') }}"></th>
+                <th class="no-sort" style="width:2.5rem"><input type="checkbox" class="form-check-input" data-check-all="students" aria-label="{{ __('Select all') }}"></th>
                 <th>{{ __('Name') }}</th>
                 <th>{{ __('School') }}</th>
                 <th>{{ __('Level') }}</th>
@@ -75,7 +68,7 @@
               @foreach ($students as $s)
                 <tr>
                   <td><input type="checkbox" class="form-check-input" name="people[]" value="student:{{ $s->id }}" data-group="students"></td>
-                  <td>{{ $s->displayName() }}</td>
+                  <td data-order="{{ $s->name }}"><a href="{{ route('student.show', $s) }}" class="tb-cell-title d-inline text-body">{{ $s->displayName() }}</a></td>
                   <td>{{ $s->school->name ?? '' }}</td>
                   <td>{{ $s->level }}</td>
                   <td data-order="{{ $s->is_active ? 0 : 1 }}"><x-status :value="$s->is_active ? 'active' : 'inactive'" :label="$s->is_active ? __('Active') : __('Inactive')" /></td>

@@ -11,6 +11,7 @@ use App\Models\LunchDay;
 use App\Models\Payment;
 use App\Models\Salary;
 use App\Support\BranchPerformance;
+use App\Support\FeeBreakdown;
 use Illuminate\Http\Request;
 
 /**
@@ -25,7 +26,7 @@ class ReportController extends Controller
         'receipts' => 'Payments received',
         'income' => 'Income & extra earnings',
         'expenses' => 'Expenses',
-        'lunch' => 'Lunch',
+        'lunch' => 'Lunch & tea break',
         'transport' => 'Transport',
         'payroll' => 'Payroll',
     ];
@@ -56,12 +57,12 @@ class ReportController extends Controller
         $to = $f['to'] ?? $from;
         [$fromYm, $toYm] = [(int) str_replace('-', '', $from), (int) str_replace('-', '', $to)];
 
-        $branches = $user->isSuperadmin() ? Branch::orderBy('name')->get() : Branch::whereKey($user->branch_id)->get();
+        $branches = $user->isSuperadmin() ? Branch::orderBy('name')->get() : Branch::whereKey(\App\Support\BranchContext::filterId())->get();
         // The branch picked in the top bar (a branch link on this page switches it, like the top bar).
         if ($user->isSuperadmin() && ! empty($f['branch'])) {
             \App\Support\BranchContext::select($f['branch'] === 'all' ? null : Branch::findOrFail((int) $f['branch'])->id);
         }
-        $branchId = $user->isSuperadmin() ? \App\Support\BranchContext::filterId() : $user->branch_id;
+        $branchId = \App\Support\BranchContext::filterId();
         $ids = $branchId ? [$branchId] : $branches->pluck('id')->all();
 
         $ym = fn (string $t = '') => "CAST({$t}year AS UNSIGNED) * 100 + CAST({$t}month AS UNSIGNED)";
@@ -89,7 +90,8 @@ class ReportController extends Controller
                 'months' => (new BranchPerformance($ids, $fromYm, $toYm))->byMonth()],
             'expenses' => ['payments' => $inRange(Payment::allBranches()->whereIn('branch_id', $ids))
                     ->when($f['category'] ?? null, fn ($q, $c) => $q->where('category', $c))->orderBy('year')->orderBy('month')->get(),
-                'food' => ($f['category'] ?? null) ? collect() : $inRange(Food::allBranches()->whereIn('branch_id', $ids))->get()],
+                // Old Food records (before they moved into Lunch expenses) count as Lunch.
+                'food' => ($f['category'] ?? 'lunch') !== 'lunch' ? collect() : $inRange(Food::allBranches()->whereIn('branch_id', $ids))->get()],
             'lunch' => ['days' => LunchDay::allBranches()->whereIn('branch_id', $ids)
                 ->whereBetween('date', [$from.'-01', \Carbon\Carbon::createFromFormat('Y-m', $to)->endOfMonth()->toDateString()])->orderBy('date')->get()],
             'transport' => ['payments' => $inRange(Payment::allBranches()->whereIn('branch_id', $ids))->where('category', 'transport')->orderBy('year')->orderBy('month')->get()],
@@ -99,10 +101,30 @@ class ReportController extends Controller
                 ->orderBy('year_month')->get()],
         };
 
+        if ($type === 'billing') {
+            $data['byService'] = $this->byService($data['accounts']);
+        }
+
         return view('report.index', $data + [
             'type' => $type, 'from' => $from, 'to' => $to, 'filters' => $f,
             'branches' => $branches, 'branchId' => $branchId, 'canChoose' => $user->isSuperadmin(),
         ]);
+    }
+
+    /** The bills listed, added up per service: billed, paid and not paid yet, and on how many bills. */
+    private function byService($accounts): array
+    {
+        $rows = [];
+        foreach ($accounts as $a) {
+            foreach (FeeBreakdown::services($a) as $service => $amount) {
+                $rows[$service] ??= ['bills' => 0, 'billed' => 0.0, 'paid' => 0.0];
+                $rows[$service]['bills']++;
+                $rows[$service]['billed'] += $amount;
+                $rows[$service]['paid'] += $a->paid ? $amount : 0;
+            }
+        }
+
+        return array_filter(array_replace(array_fill_keys(array_keys(FeeBreakdown::SERVICES), null), $rows));
     }
 
     /**

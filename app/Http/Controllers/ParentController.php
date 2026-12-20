@@ -98,8 +98,8 @@ class ParentController extends Controller
             ->pluck('teacher_id')->unique();
         if (! $leave->coversOneToOne()) $teacherIds = collect();
         $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
-        $admins = \App\Models\User::allBranches()->where('is_active', 1)
-            ->where(fn ($q) => $q->where(fn ($a) => $a->where('role', 'admin')->where('branch_id', $child->branch_id))->orWhere('role', 'superadmin'))->get();
+        $admins = \App\Models\User::adminsOfBranch($child->branch_id)->where('is_active', 1)->get()
+            ->merge(\App\Models\User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
         foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('my_classes.index')));
         foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
 

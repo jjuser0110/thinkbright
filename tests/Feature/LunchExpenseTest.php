@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Lunch is the one place for lunch spending, paid from a bank account or cash. */
+/** Lunch is the one place for lunch spending; the caterer is paid for many days at once (LunchCatererTest). */
 class LunchExpenseTest extends TestCase
 {
     use RefreshDatabase;
@@ -27,25 +27,18 @@ class LunchExpenseTest extends TestCase
         $this->actingAs($this->admin);
     }
 
-    public function test_lunch_paid_from_a_bank_account_and_food_page_goes_to_lunch(): void
+    public function test_saving_lunch_takes_no_money_from_the_bank_and_food_page_goes_to_lunch(): void
     {
-        \Carbon\Carbon::setTestNow('2026-12-08 18:00');   // the 9th is still to come
+        \Carbon\Carbon::setTestNow('2026-12-08 18:00');
         $maybank = BankAccount::create(['bank_id' => 1, 'account_name' => 'Centre', 'capital' => 0, 'amount' => 0]);
 
         $this->get(route('food.index'))->assertRedirect(route('lunch.index'));
         $this->get(route('dashboard'))->assertDontSee(route('food.index'));
-        $this->get(route('lunch.index', ['date' => '2026-12-08']))->assertOk()->assertSee('Paid from')->assertSee('Centre');
+        $this->get(route('lunch.index', ['date' => '2026-12-08']))->assertOk()->assertDontSee('name="bank_account_id"', false)->assertSee('Pay caterer');
 
         $this->post(route('lunch.store'), ['date' => '2026-12-08', 'extra_sets' => 10, 'price_per_set' => 6, 'bank_account_id' => $maybank->id])->assertRedirect();
-        $expense = Payment::where('category', 'lunch')->firstOrFail();
-        $this->assertSame(60.0, (float) $expense->amount);
-        $this->assertSame(-60.0, (float) $maybank->fresh()->amount);   // balance = its transactions
-        // Next day: the same account is chosen for you.
-        $this->get(route('lunch.index', ['date' => '2026-12-09']))->assertSee('<option value="'.$maybank->id.'" selected', false);
-
-        // Changed to cash: the bank debit goes.
-        $this->post(route('lunch.store'), ['date' => '2026-12-08', 'extra_sets' => 10, 'price_per_set' => 6, 'bank_account_id' => '']);
-        $this->assertSame(0, Transaction::where('source_type', Payment::class)->count());
+        $this->assertSame(60.0, (float) Payment::where('category', 'lunch')->sole()->amount);
+        $this->assertSame(0, Transaction::count());   // the caterer is paid later, many days at once
         $this->assertSame(0.0, (float) $maybank->fresh()->amount);
         \Carbon\Carbon::setTestNow();
     }
@@ -63,7 +56,7 @@ class LunchExpenseTest extends TestCase
 
         // Next day starts with the same foods and prices, sets empty.
         $this->get(route('lunch.index', ['date' => '2026-12-09']))->assertOk()
-            ->assertSee('value="Economy rice"', false)->assertSee('value="6.5"', false)->assertSee('What was bought')->assertSee('fill in from the people eating');
+            ->assertSee('value="Economy rice"', false)->assertSee('value="6.5"', false)->assertSee('<th>Item</th>', false)->assertSee('Add Item')->assertDontSee('What was bought')->assertDontSee('other foods are taken');
     }
 
     public function test_school_days_fill_in_by_themselves_from_last_lunch(): void
@@ -73,7 +66,7 @@ class LunchExpenseTest extends TestCase
         $teacher = new User(['name' => 'Tina', 'username' => 'tina_'.uniqid(), 'role' => 'teacher', 'is_active' => 1, 'password' => 'x']);
         $teacher->branch_id = $this->admin->branch_id;
         $teacher->save();
-        // Monday 7 Dec saved by hand: economy rice for everyone + 2 chicken rice, paid from Centre.
+        // Monday 7 Dec saved by hand: economy rice for everyone + 2 chicken rice.
         $this->post(route('lunch.store'), ['date' => '2026-12-07', 'teacher_ids' => [$teacher->id], 'extra_sets' => 2, 'bank_account_id' => $bank->id, 'items' => [
             ['name' => 'Economy rice', 'sets' => 1, 'price' => 5], ['name' => 'Chicken rice', 'sets' => 2, 'price' => 6],
         ]]);
@@ -83,11 +76,16 @@ class LunchExpenseTest extends TestCase
         $this->assertSame(['2026-12-07', '2026-12-08', '2026-12-09'], $days->map(fn ($d) => $d->date->toDateString())->all());
         $tue = $days->firstWhere(fn ($d) => $d->date->toDateString() === '2026-12-08');
         $this->assertTrue($tue->is_auto);
+        // A saved day says so (Save comes back only after a change); a day not saved yet keeps the Save button.
+        $this->get(route('lunch.index', ['date' => '2026-12-08']))->assertSee('Saved automatically')->assertSee('Save changes')->assertDontSee('Save lunch & tea break');
+        $this->get(route('lunch.index', ['date' => '2026-12-07']))->assertSee('id="lunch-saved"', false)->assertDontSee('Saved automatically')->assertDontSee('Save lunch & tea break');
+        $this->get(route('lunch.index', ['date' => '2026-12-10']))->assertSee('Save lunch & tea break')->assertDontSee('id="lunch-saved"', false);
         $this->assertSame([$teacher->id], $tue->teacher_ids);
         $this->assertSame('Chicken rice', collect($tue->items)->last()['name']);
         $this->assertSame(12.0, (float) $tue->total);   // 1 person - 2 chicken rice = 0 economy; 2 x 6
         $this->assertFalse($days->firstWhere(fn ($d) => $d->date->toDateString() === '2026-12-07')->is_auto);
-        $this->assertSame(-17.0 - 12.0 * 2, (float) $bank->fresh()->amount);   // Mon by hand 17, Tue + Wed auto 12 each
+        $this->assertSame(17.0 + 12.0 * 2, (float) Payment::where('category', 'lunch')->sum('amount'));   // Mon by hand 17, Tue + Wed auto 12 each
+        $this->assertSame(0, Transaction::count());   // no daily bank payment
 
         $this->get(route('lunch.index', ['date' => '2026-12-08']))->assertSee('Auto');
         // Saving a day by hand makes it a normal day; switching off stops it.

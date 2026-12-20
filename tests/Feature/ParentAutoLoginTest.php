@@ -46,7 +46,7 @@ class ParentAutoLoginTest extends TestCase
             && $ls[0]['username'] === '0123456789' && $ls[0]['password'] === '456789'
             && $ls[1]['username'] === '0198765432' && $ls[1]['password'] === '765432');
         $father = User::where('username', '0123456789')->firstOrFail();
-        $this->assertTrue($father->isParent() && $father->must_change_password && Hash::check('456789', $father->password));
+        $this->assertTrue($father->isParent() && Hash::check('456789', $father->password));
         $this->assertSame(['0123456789', '0198765432'], $ali->parents()->orderBy('username')->pluck('username')->all());
         $this->get(route('student.show', $ali))->assertSee('Mr Tan')->assertSee('765432');
 

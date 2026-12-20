@@ -36,6 +36,9 @@ class LunchTest extends TestCase
 
     public function test_suggested_list_saved_with_expense_and_shown_on_dashboard(): void
     {
+        // Lunch is Monday to Friday only: use a fixed Monday so this passes on any day (Laravel clears it after the test).
+        \Carbon\Carbon::setTestNow('2026-12-14 10:00:00');
+
         $ali = Student::create(['name' => 'Ali', 'is_active' => 1, 'bath_lunch' => 1]);
         $abu = Student::create(['name' => 'Abu', 'is_active' => 1, 'bath_lunch' => 1]);
         Student::create(['name' => 'NoLunch', 'is_active' => 1]);
@@ -47,7 +50,7 @@ class LunchTest extends TestCase
         // Suggested: Ali and Abu (absent on the day still counts: lunch is ordered first) and Amy (Ben on leave) = 3 sets.
         $this->get(route('lunch.index'))->assertOk()->assertSee('Not saved yet');
         $this->assertSame(3, \App\Support\LunchList::count(today()));
-        $this->get(route('dashboard'))->assertSee('Lunch sets');
+        $this->get(route('dashboard'))->assertSeeInOrder(['tb-counts', '>Lunch</span>', 'tb-stat-value">3<'], false);
 
         $this->post(route('lunch.store'), ['date' => today()->toDateString(), 'student_ids' => [$ali->id], 'teacher_ids' => [$amy->id],
             'extra_sets' => 1, 'price_per_set' => 5])->assertRedirect();

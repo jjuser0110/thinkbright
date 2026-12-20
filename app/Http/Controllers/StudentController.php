@@ -20,16 +20,19 @@ class StudentController extends Controller
         $student = Student::with(['school', 'branch', 'oneToOneClasses' => fn ($q) => $q->currentlyActive()])->orderByDesc('is_active')->orderBy('name')->get()
             ->each(fn ($s) => $s->charges = $s->monthlyCharges());
         $active = $student->where('is_active', true);
-        $service = in_array($request->query('service'), ['daycare', 'bath_lunch', 'transport', 'one_to_one'], true) ? $request->query('service') : null;
+        $service = in_array($request->query('service'), ['daycare', 'bath_lunch', 'bath', 'lunch', 'tea_break', 'transport', 'one_to_one'], true) ? $request->query('service') : null;
 
         return view('student.index', [
-            'student' => $service ? $active->filter(fn ($s) => $service === 'one_to_one' ? $s->oneToOneClasses->isNotEmpty() : $s->{$service}) : $student,
+            'student' => $service ? $active->filter(fn ($s) => $service === 'one_to_one' ? $s->oneToOneClasses->isNotEmpty() : $s->takes($service)) : $student,
             'service' => $service,
             'totals' => [
                 'students' => $active->count(),
                 'inactive' => $student->count() - $active->count(),
                 'daycare' => $active->where('daycare', true)->count(),
-                'bath_lunch' => $active->where('bath_lunch', true)->count(),
+                // Bath and lunch: also those with Bath & Lunch.
+                'bath' => $active->filter(fn ($s) => $s->takes('bath'))->count(),
+                'lunch' => $active->filter(fn ($s) => $s->takes('lunch'))->count(),
+                'tea_break' => $active->filter(fn ($s) => $s->takes('tea_break'))->count(),
                 'transport' => $active->where('transport', true)->count(),
                 'one_to_one' => $active->filter(fn ($s) => $s->oneToOneClasses->isNotEmpty())->count(),
                 'amount' => $active->sum(fn ($s) => $s->charges['total']),
@@ -37,16 +40,20 @@ class StudentController extends Controller
         ]);
     }
 
-    /** Quick switch on the Students list: Daycare, Bath & Lunch or Transport on / off (custom amounts kept). */
+    /** Quick switch on the Students list: a service on / off (custom amounts kept). */
     public function toggleService(Request $request, Student $student)
     {
-        $service = $request->validate(['service' => ['required', 'in:daycare,bath_lunch,transport']])['service'];
+        $names = ['daycare' => __('Daycare')] + Student::foodServices() + ['transport' => __('Transport')];
+        $service = $request->validate(['service' => ['required', 'in:'.implode(',', array_keys($names))]])['service'];
         $student->{$service} = ! $student->{$service};
+        if ($student->feeMissing($service)) {
+            return redirect()->route('student.edit', $student)->with('error', __('Tick :service here and type the price.', ['service' => $names[$service]]));
+        }
         $student->save();
         \App\Support\BillRefresh::student($student);
 
         return back()->with('success', __(':name: :service :state.', ['name' => $student->name,
-            'service' => __(['daycare' => 'Daycare', 'bath_lunch' => 'Bath & lunch', 'transport' => 'Transport'][$service]),
+            'service' => $names[$service],
             'state' => $student->{$service} ? __('on') : __('off')]));
     }
 
@@ -58,15 +65,16 @@ class StudentController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
+        $typed = $this->parentLogins($request, null);
         $classes = $this->newClasses($request, null);
         $student = DB::transaction(function () use ($data, $classes, $request) {
-            $student = Student::create($data);
+            $student = Student::create($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
 
             return $student;
         });
 
-        return $this->saved($student, count($classes));
+        return $this->saved($student, count($classes), $typed);
     }
 
     /** Everything about one student on one page: details, classes, attendance and bills. */
@@ -96,6 +104,7 @@ class StudentController extends Controller
             'since' => $since,
             'comments' => ($comments = \App\Models\StudentComment::forStudent($student->id, request()->boolean('older_comments')))[0],
             'olderComments' => $comments[1],
+            'results' => \App\Models\StudentResult::ready() ? \App\Models\StudentResult::of($student->id) : null,
             'attendanceCounts' => $counts,
             'attendanceRate' => \App\Models\ClassAttendance::rateOf($counts),
             'missed' => $attendance->whereIn('status', ['absent', 'leave', 'cancelled'])->take(10),
@@ -116,23 +125,24 @@ class StudentController extends Controller
     public function update(Request $request, Student $student)
     {
         $data = $this->validated($request);
+        $typed = $this->parentLogins($request, $student);
         $classes = $this->newClasses($request, $student);
         DB::transaction(function () use ($student, $data, $classes, $request) {
-            $student->update($data);
+            $student->update($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
         });
 
-        return $this->saved($student, count($classes));
+        return $this->saved($student, count($classes), $typed);
     }
 
     /**
      * After saving: make parent logins for new parent phones and show them once, then go to
      * the student's page (everything about the student in one place).
      */
-    private function saved(Student $student, int $newClasses = 0)
+    private function saved(Student $student, int $newClasses = 0, array $typed = [])
     {
         \App\Support\BillRefresh::student($student->fresh());
-        [$logins, $warnings] = ParentLogin::forNewPhones($student);
+        [$logins, $warnings] = ParentLogin::forNewPhones($student, $typed);
         $message = $newClasses ? __('Student saved with :count new 1-to-1 class(es).', ['count' => $newClasses]) : __('Student saved.');
         $redirect = redirect()->route('student.show', $student)->with('success', $message);
         if ($logins) {
@@ -140,6 +150,34 @@ class StudentController extends Controller
         }
 
         return $warnings ? $redirect->with('error', __('Parent login not made').': '.implode(' ', $warnings)) : $redirect;
+    }
+
+    /** Username and password typed for parent 1 and 2: ['1' => [username, password], '2' => [...]] (see ParentLogin). */
+    private function parentLogins(Request $request, ?Student $student): array
+    {
+        $typed = $rules = [];
+        foreach (['1' => '', '2' => '_2'] as $which => $sfx) {
+            $phone = $request->input('parent_contact'.$sfx);
+            $digits = User::phoneUsername($phone);
+            $same = $sfx !== '' && $digits === User::phoneUsername($request->input('parent_contact'));
+            if (strlen($digits) < 9 || $same) {
+                continue;   // no login is made
+            }
+            $login = ParentLogin::ofPhone($phone);
+            if ($login && ! $student?->parents()->whereKey($login->id)->exists()) {
+                continue;   // a brother's or sister's parent: linked to that login as it is
+            }
+            $rules['parent_username'.$sfx] = ['nullable', 'string', 'max:50', 'alpha_dash', \Illuminate\Validation\Rule::unique('users', 'username')->ignore($login?->id),
+                ...$sfx !== '' ? ['different:parent_username'] : []];
+            $rules['parent_password'.$sfx] = ['nullable', 'string', 'min:6', 'max:100'];
+            $typed[$which] = [$request->input('parent_username'.$sfx), $request->input('parent_password'.$sfx)];
+        }
+        $request->validate($rules, [
+            'parent_username.unique' => __('This username is already used.'), 'parent_username_2.unique' => __('This username is already used.'),
+            'parent_username_2.different' => __('This username is already used.'),
+        ], ['parent_username' => __('Username'), 'parent_username_2' => __('Username'), 'parent_password' => __('Password'), 'parent_password_2' => __('Password')]);
+
+        return $typed;
     }
 
     /**
@@ -181,7 +219,7 @@ class StudentController extends Controller
             foreach ($days as $day) {
                 $classes[] = ['teacher_id' => $teacher->id, 'subject' => $r['subject'], 'day' => $day, 'start_time' => $start, 'end_time' => $end,
                     'monthly_fee' => filled($r['monthly_fee'] ?? null) ? $r['monthly_fee'] : Setting::oneToOneFee(),
-                    'commission_percent' => filled($r['commission_percent'] ?? null) ? $r['commission_percent'] : 50,
+                    'commission_percent' => filled($r['commission_percent'] ?? null) ? $r['commission_percent'] : Setting::oneToOneCommission(),
                     'start_date' => $r['start_date'], 'is_active' => true];
             }
         }
@@ -204,17 +242,10 @@ class StudentController extends Controller
         }
     }
 
-    public function destroy(Student $student)
-    {
-        $student->delete();
-
-        return redirect()->route('student.index')->with('success', __('Student deleted.'));
-    }
-
     private function formData(): array
     {
         return [
-            'teachers' => User::whereIn('role', ['teacher', 'admin'])->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             'defaultOneToOneFee' => Setting::oneToOneFee(),
             'oneToOneLessons' => Setting::oneToOneLessons(),
             'school' => School::orderBy('name')->get(),
@@ -223,8 +254,24 @@ class StudentController extends Controller
         ];
     }
 
+    /**
+     * "+ New school": a school typed on the student form is added by name only. A name that is in the list already is used, not added twice.
+     */
+    private function withSchool(array $data): array
+    {
+        $name = \Illuminate\Support\Str::squish($data['new_school'] ?? '');
+        unset($data['new_school']);
+        if ($name !== '') {
+            $data['school_id'] = School::firstOrCreate(['name' => $name])->id;
+        }
+
+        return $data;
+    }
+
     private function validated(Request $request): array
     {
+        $services = ['daycare', ...array_keys(Student::foodServices()), 'transport'];
+        $priced = array_intersect(Student::PRICED, $services);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'c_name' => ['nullable', 'string', 'max:255'],
@@ -232,6 +279,7 @@ class StudentController extends Controller
             'ic' => ['nullable', 'string', 'max:50'],
             'deposit' => ['nullable', 'numeric', 'min:0'],
             'school_id' => ['nullable', 'exists:schools,id'],
+            'new_school' => ['nullable', 'string', 'max:255'],
             'level' => ['nullable', 'integer', 'min:0', 'max:20'],
             'class' => ['nullable', 'string', 'max:50'],
             'parent_name' => ['nullable', 'string', 'max:255'],
@@ -243,17 +291,15 @@ class StudentController extends Controller
             'is_active' => ['required', 'boolean'],
             'daycare_fee' => ['nullable', 'numeric', 'min:0'],
             'bath_lunch_fee' => ['nullable', 'numeric', 'min:0'],
-            'transport_fee' => ['nullable', 'numeric', 'min:0'],
-            'lunch_days' => ['nullable', 'array'],
-            'lunch_days.*' => ['integer', 'between:1,5'],
-        ]);
+            // No default price: typed for each student who takes it.
+            ...collect($priced)->mapWithKeys(fn ($k) => [$k.'_fee' => $request->boolean($k) ? ['required', 'numeric', 'gt:0'] : ['nullable', 'numeric', 'min:0']])->all(),
+        ], collect($priced)->flatMap(fn ($k) => [$k.'_fee.required' => __('Type the price.'), $k.'_fee.gt' => __('Type the price.')])->all());
 
-        // Lunch days: all five (or none ticked) = every weekday, saved as empty.
-        $lunchDays = collect($data['lunch_days'] ?? [])->map(fn ($d) => (int) $d)->unique()->sort()->values()->all();
-        $data['lunch_days'] = count($lunchDays) === 0 || count($lunchDays) === 5 ? null : $lunchDays;
+        // Bath & Lunch follows daycare (every Mon-Fri): no lunch days to pick any more.
+        $data['lunch_days'] = null;
 
         // Unticked checkboxes are not submitted at all.
-        foreach (['daycare', 'bath_lunch', 'transport'] as $service) {
+        foreach ($services as $service) {
             $data[$service] = $request->boolean($service);
         }
 

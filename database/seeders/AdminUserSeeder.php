@@ -10,10 +10,15 @@ class AdminUserSeeder extends Seeder
 {
     /**
      * Create the default admin login if it does not exist yet.
-     * An existing "admin" user is never modified, so this is safe on live data.
+     * An existing "admin" user is never modified. Not on a live site: the password is written here, so anyone
+     * who has the code knows it (the superadmin makes admins on the Admins page).
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            return;
+        }
+
         $admin = User::firstOrCreate(
             ['username' => 'admin'],
             [

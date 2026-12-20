@@ -14,16 +14,21 @@ use Illuminate\Support\Collection;
  * 1-to-1 commission for one teacher and one month, per completed lesson:
  *   lesson price  = class monthly fee / Setting "1-to-1 lessons" (RM220 / 4 = RM55)
  *   teaching      = lesson price x class commission % (normally 50%: RM27.50)
- *   handling      = Setting "handling_commission_percent" (10%) of the teaching commission of every
- *                   teacher whose handling teacher this is (RM2.75)
+ *   handling      = % of the teaching commission of every teacher whose handling teacher this is (RM2.75). The % is set on
+ *                   the handled teacher (users.handling_commission_percent), else Setting "handling_commission_percent" (10%)
  * A lesson is completed when its attendance is Attended (a 5th lesson in a month counts too).
  * A cover teacher earns the lesson they covered; a make-up lesson earns its teacher when attended.
  * Scheduled lessons in the month that were not completed are listed as "missed" (no commission).
  */
 class Commission
 {
-    public static function handlingPercent(): float
+    /** Handling % this teacher's handling teacher gets: the one set on this teacher, else the Fee Setting default. */
+    public static function handlingPercent(?User $handled = null): float
     {
+        if ($handled && $handled->handling_commission_percent !== null) {
+            return (float) $handled->handling_commission_percent;
+        }
+
         return (float) Setting::get('handling_commission_percent', 10);
     }
 
@@ -100,7 +105,7 @@ class Commission
      * Teachers this teacher handles, with their completed lessons and the handling commission
      * in the month (teachers with no lesson are listed too).
      *
-     * @return Collection<int, array{teacher: User, lessons: int, per_lesson: array, total: float}>
+     * @return Collection<int, array{teacher: User, percent: float, lessons: int, per_lesson: array, total: float}>
      */
     public static function handlingSummary(User $teacher, int $year, int $month): Collection
     {
@@ -110,7 +115,7 @@ class Commission
             ->map(function (User $t) use ($lessons) {
                 $rows = $lessons->get($t->id, collect());
 
-                return ['teacher' => $t, 'lessons' => $rows->count(),
+                return ['teacher' => $t, 'percent' => self::handlingPercent($t), 'lessons' => $rows->count(),
                     'per_lesson' => $rows->pluck('handling')->unique()->sort()->values()->all(),
                     'total' => round($rows->sum('handling'), 2)];
             });
@@ -119,14 +124,13 @@ class Commission
     /** Lessons of teachers this teacher handles, with the handling commission of each. */
     public static function handledLessons(User $teacher, int $year, int $month): Collection
     {
-        $ids = User::allBranches()->where('handling_teacher_id', $teacher->id)->pluck('id');
-        if ($ids->isEmpty()) {
+        $pct = User::allBranches()->where('handling_teacher_id', $teacher->id)->get()->mapWithKeys(fn (User $t) => [$t->id => self::handlingPercent($t)]);
+        if ($pct->isEmpty()) {
             return collect();
         }
-        $pct = self::handlingPercent();
 
-        return self::completedLessons($year, $month)->whereIn('teacher_id', $ids->all())
-            ->map(fn ($l) => $l + ['handling' => round($l['commission'] * $pct / 100, 2)])->values();
+        return self::completedLessons($year, $month)->whereIn('teacher_id', $pct->keys()->all())
+            ->map(fn ($l) => $l + ['handling' => round($l['commission'] * $pct[$l['teacher_id']] / 100, 2)])->values();
     }
 
     private static function line(OneToOneClass $class, string $date, int $teacherId, string $kind): array

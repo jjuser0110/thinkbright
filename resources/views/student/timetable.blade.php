@@ -14,7 +14,6 @@
     @include('student._timetable')
     <p class="text-xs text-secondary mt-2 mb-0">
       <span class="tb-slot tb-slot-class d-inline-block py-0 px-2 mb-0">{{ __('1-to-1 class') }}</span>
-      <span class="tb-slot tb-slot-daycare d-inline-block py-0 px-2 mb-0">{{ __('Daycare') }}</span>
       <span class="tb-slot tb-slot-makeup d-inline-block py-0 px-2 mb-0">{{ __('Make-up / cover') }}</span>
     </p>
   </div>

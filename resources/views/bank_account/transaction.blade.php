@@ -4,8 +4,8 @@
 
 @section('body')
 <x-page-header :title="($bankAccount->bank->name ?? '').' - '.$bankAccount->account_name" :subtitle="$bankAccount->account_no">
-  <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
-  <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
+  <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, @js($bankAccount->bank->name ?? ''), @js($bankAccount->account_name ?? ''), @js($bankAccount->account_no ?? ''))"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
+  <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, @js($bankAccount->bank->name ?? ''), @js($bankAccount->account_name ?? ''), @js($bankAccount->account_no ?? ''))"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
 </x-page-header>
 <x-filter-row table="#example1" />
 <div>
@@ -46,7 +46,7 @@
                         <span class="text-xs text-secondary" title="{{ __('Change it from the linked record.') }}">{{ __('Linked') }}</span>
                       @else
                         <x-actions>
-                        <a href="javascript:void(0)" onclick="openTransactionModal('{{ $transaction->type }}', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}', {{ $transaction->id }}, {{ $transaction->amount }}, '{{ $transaction->date }}', '{{ $transaction->remarks }}')" title="{{ __('Edit') }}" role="button">
+                        <a href="javascript:void(0)" onclick="openTransactionModal('{{ $transaction->type }}', {{ $bankAccount->id }}, @js($bankAccount->bank->name ?? ''), @js($bankAccount->account_name ?? ''), @js($bankAccount->account_no ?? ''), {{ $transaction->id }}, {{ $transaction->amount }}, '{{ $transaction->date }}', @js($transaction->remarks))" title="{{ __('Edit') }}" role="button">
                             <i class="fas fa-pencil-alt"></i>
                         </a>
                         @if(Auth::user()->role == "superadmin")

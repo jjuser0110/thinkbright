@@ -32,8 +32,8 @@
                     <td>{{ $bankAccount->account_no ?? "" }}</td>
                     <td class="text-end">{{ $bankAccount->amount ?? "" }}</td>
                     <td class="text-nowrap">
-                        <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, '{{ $bankAccount->bank->name ?? '' }}', '{{ $bankAccount->account_name ?? '' }}', '{{ $bankAccount->account_no ?? '' }}')"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
+                        <button type="button" class="btn btn-sm btn-outline-success mb-0" onclick="openTransactionModal('deposit', {{ $bankAccount->id }}, @js($bankAccount->bank->name ?? ''), @js($bankAccount->account_name ?? ''), @js($bankAccount->account_no ?? ''))"><i class="fa-solid fa-arrow-down me-1"></i>{{ __('Deposit') }}</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="openTransactionModal('withdraw', {{ $bankAccount->id }}, @js($bankAccount->bank->name ?? ''), @js($bankAccount->account_name ?? ''), @js($bankAccount->account_no ?? ''))"><i class="fa-solid fa-arrow-up me-1"></i>{{ __('Withdraw') }}</button>
                         <a class="btn btn-sm btn-outline-secondary mb-0" href="{{ route('bank_account.transaction', $bankAccount) }}"><i class="fa-solid fa-list me-1"></i>{{ __('View Log') }}</a>
                     </td>
                     <td class="text-end">

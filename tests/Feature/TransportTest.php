@@ -64,7 +64,7 @@ class TransportTest extends TestCase
             ->assertSessionHasErrors('student_ids');
         $this->assertSame(3, TransportAssignment::count());
         $this->get(route('transport.edit', $ali))->assertOk()->assertSee('Uncle Lim');
-        $this->get(route('school.edit', $this->school))->assertOk()->assertSee('Pickup time')->assertDontSee('Morning pickup time');
+        $this->asSuperadmin(fn () => $this->get(route('school.edit', $this->school))->assertOk()->assertSee('Pickup time')->assertDontSee('Morning pickup time'));
 
         $rows = TransportList::forDate(today());
         $this->assertSame(['12:30'], $rows->pluck('time')->unique()->values()->all());
@@ -75,7 +75,7 @@ class TransportTest extends TestCase
 
         $this->get(route('transport.daily'))->assertOk()->assertSee('Uncle Lim')->assertSee('SK Taman')->assertSee('12:30')
             ->assertSee('3 student(s)')->assertSee('Change whole trip');
-        $this->get(route('dashboard'))->assertOk()->assertSee('Pickups today')->assertSee('Ali, Bala, Chong (3)');
+        $this->get(route('dashboard'))->assertOk()->assertSeeInOrder(['tb-counts', '>Transport</span>', 'tb-stat-value">3<'], false);
 
         // School sports day: the whole trip moves to 14:00 today only.
         $ids = TransportAssignment::pluck('id')->all();

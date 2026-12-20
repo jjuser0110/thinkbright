@@ -7,7 +7,6 @@ use App\Models\AccountMonth;
 use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\Branch;
-use App\Models\DaycareTimetable;
 use App\Models\ExtraReceived;
 use App\Models\Food;
 use App\Models\LeaveApplication;
@@ -77,7 +76,6 @@ class DemoDataSeeder extends Seeder
             $schools = $this->schools();
             $teachers = $this->teachers();
             $students = $this->students($schools);
-            $this->timetable($teachers);
             $this->oneToOneClasses($students, $teachers);
             $this->attendance();
             $this->siblings($students);
@@ -340,30 +338,6 @@ class DemoDataSeeder extends Seeder
         }
 
         return $students;
-    }
-
-    private function timetable(array $teachers): void
-    {
-        $subjects = [1 => 'Bahasa Melayu', 2 => 'English', 3 => 'Mathematics', 4 => 'Science', 5 => 'Chinese'];
-        foreach ($this->branches as $branch) {
-        $staff = array_values(array_filter($teachers, fn ($t) => $t->branch_id === $branch->id && $t->is_active));
-        foreach (DaycareTimetable::DAYS as $day => $dayName) {
-            $slots = [
-                ['12:30', '13:15', 'Lunch', 'Pick-up from school, then lunch'],
-                ['13:15', '14:00', 'Bath & rest', 'Quiet time after bath'],
-                ['14:00', '15:30', 'Homework guidance', 'Finish school homework'],
-                ['15:30', '16:00', 'Tea break', 'Biscuits and milk'],
-                ['16:00', '17:00', "Tuition: {$subjects[$day]}", 'Levels 1-6, grouped by level'],
-                ['17:00', '18:30', 'Reading & free play', 'Parents pick up from 17:30'],
-            ];
-            foreach ($slots as $k => [$start, $end, $activity, $remarks]) {
-                $this->make(DaycareTimetable::class, [
-                    'day' => $day, 'start_time' => $start, 'end_time' => $end, 'activity' => $activity,
-                    'teacher_id' => $staff[($day * 3 + $k) % count($staff)]->id, 'remarks' => $remarks,
-                ], $branch->id);
-            }
-        }
-        }
     }
 
     private function oneToOneClasses(array $students, array $teachers): void

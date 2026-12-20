@@ -27,6 +27,15 @@
     <span class="tb-att-pill is-leave"><i class="fa-solid fa-calendar-minus"></i>{{ __('On leave') }} <strong data-count="leave">{{ $counts['leave'] ?? 0 }}</strong></span>
     <span class="tb-att-pill"><i class="fa-solid fa-users"></i>{{ __('Total') }} <strong>{{ $students->count() }}</strong></span>
   </div>
+  {{-- Only hides rows on screen: hidden students keep their marks and are still saved. --}}
+  @if ($students->isNotEmpty())
+  <div class="tb-filter-row mb-3">
+    <label class="tb-search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" class="form-control" id="find-student" autocomplete="off" placeholder="{{ __('Search student...') }}" aria-label="{{ __('Search student...') }}">
+    </label>
+  </div>
+  @endif
   <div class="card">
     <div class="tb-card-head">
       <h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary fw-normal">· {{ __(':count students', ['count' => $students->count()]) }}</span></h2>
@@ -48,8 +57,8 @@
         <tbody>
           @forelse ($students as $s)
             @php $mark = $marks->get($s->id); $current = old('status.'.$s->id, $mark?->status); @endphp
-            <tr>
-              <td><span class="tb-att-name">{{ $s->name }}</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif @unless ($s->bath_lunch)<span class="tb-att-sub">{{ __('no lunch') }}</span>@endunless</td>
+            <tr data-name="{{ mb_strtolower($s->name.' '.$s->c_name) }}">
+              <td><span class="tb-att-name">{{ $s->name }}</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif @unless ($s->paysLunchMonthly())<span class="tb-att-sub">{{ __('no lunch') }}</span>@endunless</td>
               @allbranches<td class="text-sm">{{ $s->branch?->name }}</td>@endallbranches
               <td>@include('attendance._seg', ['statuses' => \App\Models\DaycareAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'd'])</td>
               <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
@@ -58,6 +67,7 @@
           @empty
             <tr><td colspan="5"><x-empty :message="__('No daycare students.')" icon="daycare" /></td></tr>
           @endforelse
+          @if ($students->isNotEmpty())<tr id="no-match" class="d-none"><td colspan="5" class="text-center text-secondary py-4">{{ __('No students found.') }}</td></tr>@endif
         </tbody>
       </table>
     </div>
@@ -93,6 +103,20 @@
       });
       count();
     });
+    var find = document.getElementById('find-student');
+    if (find) {
+      find.addEventListener('input', function () {
+        var q = find.value.trim().toLowerCase(), shown = 0;
+        form.querySelectorAll('tr[data-name]').forEach(function (tr) {
+          var hit = tr.dataset.name.indexOf(q) !== -1;
+          tr.classList.toggle('d-none', !hit);
+          if (hit) shown++;
+        });
+        document.getElementById('no-match').classList.toggle('d-none', shown > 0);
+      });
+      // Enter in the search box must not save the attendance.
+      find.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    }
     form.addEventListener('submit', function () {
       form.querySelectorAll('input[data-empty]').forEach(function (h) {
         h.disabled = !!form.querySelector('input.btn-check[name="' + h.name + '"]:checked');

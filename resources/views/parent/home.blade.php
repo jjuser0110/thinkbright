@@ -15,6 +15,8 @@
   </div>
 @endif
 
+{{-- The timetable is for 1-to-1 and make-up lessons: hidden for a child without any. --}}
+@php $showTimetable = $hasOneToOne || $makeups->isNotEmpty() || $week->flatten(1)->isNotEmpty(); @endphp
 {{-- Child header: name, the services the child takes (same gradient icons as the Students page), and links to each section below. --}}
 <div class="card mb-4">
   <div class="card-body p-3 d-flex flex-wrap align-items-center gap-3">
@@ -22,7 +24,7 @@
     <div class="me-auto">
       <h5 class="mb-0">{{ $child->name }}@if ($child->c_name) <span class="text-secondary">{{ $child->c_name }}</span>@endif</h5>
       <div class="d-flex flex-wrap gap-3 text-sm text-secondary mt-1">
-        @foreach ([['daycare', __('Daycare'), $child->daycare], ['one_to_one', __('1-to-1'), $hasOneToOne], ['bath_lunch', __('Bath & lunch'), $child->bath_lunch], ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
+        @foreach ([['daycare', __('Daycare'), $child->daycare], ['one_to_one', __('1-to-1'), $hasOneToOne], ...collect(\App\Models\Student::foodServices())->map(fn ($n, $k) => [$k, $n, $child->{$k}])->values(), ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
           @if ($taken)<span><i class="fa-solid {{ \App\Support\Ui::icon($key) }} tb-yes me-1"></i>{{ $label }}</span>@endif
         @endforeach
       </div>
@@ -30,7 +32,7 @@
   </div>
   <div class="card-footer pt-0 pb-3 px-3">
     <nav class="tb-page-tabs mb-0" aria-label="{{ __('My children') }}">
-      <a href="#timetable"><i class="fa-solid {{ \App\Support\Ui::icon('timetable') }} me-1"></i>{{ __('Timetable') }}</a>
+      @if ($showTimetable)<a href="#timetable"><i class="fa-solid {{ \App\Support\Ui::icon('timetable') }} me-1"></i>{{ __('Timetable') }}</a>@endif
       <a href="#leave"><i class="fa-solid {{ \App\Support\Ui::icon('leave') }} me-1"></i>{{ __('Apply leave') }}</a>
       <a href="#comments"><i class="fa-solid fa-comment me-1"></i>{{ __('Teacher comments') }}</a>
       <a href="#fees"><i class="fa-solid {{ \App\Support\Ui::icon('fees') }} me-1"></i>{{ __('Monthly fees') }}</a>
@@ -39,6 +41,7 @@
   </div>
 </div>
 
+@if ($showTimetable)
 <div class="card mb-4" id="timetable">
   <div class="card-header pb-0 d-flex justify-content-between align-items-start">
     <h6 class="tb-card-title">{{ __('Weekly timetable') }}</h6>
@@ -57,6 +60,7 @@
     @endif
   </div>
 </div>
+@endif
 
 <div class="row g-4">
   <div class="col-lg-5">

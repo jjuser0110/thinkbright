@@ -16,7 +16,7 @@
 
 @push('styles')
 <style>
-  .tb-perf td, .tb-perf th { padding: .45rem .6rem !important; font-size: .8rem !important; white-space: nowrap; }
+  .tb-perf td,   .tb-perf th { padding: .45rem .45rem !important; font-size: .8rem !important; white-space: nowrap; }
   .tb-perf tfoot td { font-weight: 700; border-top: 2px solid var(--bs-border-color, #dee2e6); }
 </style>
 @endpush
@@ -74,14 +74,14 @@
         <thead>
           <tr>
             <th>{{ __('Branch') }}</th>
-            <th class="text-center">{{ __('Students') }}</th>
             <th class="text-center">{{ __('Teachers') }}</th>
             <th class="text-end">{{ __('Billed') }}</th>
             <th class="text-end">{{ __('Fees collected') }}</th>
             <th class="text-end">{{ __('Unpaid') }}</th>
             <th class="text-end">{{ __('Other income') }}</th>
-            <th class="text-end">{{ __('Expenses') }}</th>
-            <th class="text-end">{{ __('Food') }}</th>
+            <th class="text-end">{{ __('Lunch') }}</th>
+            <th class="text-end">{{ __('Transport') }}</th>
+            <th class="text-end">{{ __('Other expenses') }}</th>
             <th class="text-end">{{ __('Salary') }}</th>
             <th class="text-end">{{ __('Net') }}</th>
           </tr>
@@ -91,14 +91,14 @@
             @php $p = $perBranch[$b->id]; @endphp
             <tr @class(['table-active' => $branchId == $b->id])>
               <td><a href="{{ route('branch.performance', ['branch' => $b->id, 'from' => $from, 'to' => $to]) }}">{{ $b->name }}</a></td>
-              <td class="text-center">{{ $heads[$b->id]['students'] }}</td>
               <td class="text-center">{{ $heads[$b->id]['teachers'] }}</td>
               <td class="text-end">{{ $rm($p['billed']) }}</td>
               <td class="text-end">{{ $rm($p['collected']) }}</td>
               <td class="text-end">{{ $rm($p['unpaid']) }}</td>
               <td class="text-end">{{ $rm($p['extra']) }}</td>
-              <td class="text-end">{{ $rm($p['expenses']) }}</td>
-              <td class="text-end">{{ $rm($p['food']) }}</td>
+              <td class="text-end">{{ $rm($p['lunch']) }}</td>
+              <td class="text-end">{{ $rm($p['transport']) }}</td>
+              <td class="text-end">{{ $rm($p['other_costs']) }}</td>
               <td class="text-end">{{ $rm($p['salary']) }}</td>
               <td class="text-end font-weight-bold {{ $p['net'] >= 0 ? 'text-success' : 'text-danger' }}">{{ $rm($p['net']) }}</td>
             </tr>
@@ -107,14 +107,14 @@
         <tfoot>
           <tr>
             <td>{{ __('All branches') }}</td>
-            <td class="text-center">{{ collect($heads)->sum('students') }}</td>
             <td class="text-center">{{ collect($heads)->sum('teachers') }}</td>
             <td class="text-end">{{ $rm($overall['billed']) }}</td>
             <td class="text-end">{{ $rm($overall['collected']) }}</td>
             <td class="text-end">{{ $rm($overall['unpaid']) }}</td>
             <td class="text-end">{{ $rm($overall['extra']) }}</td>
-            <td class="text-end">{{ $rm($overall['expenses']) }}</td>
-            <td class="text-end">{{ $rm($overall['food']) }}</td>
+            <td class="text-end">{{ $rm($overall['lunch']) }}</td>
+            <td class="text-end">{{ $rm($overall['transport']) }}</td>
+            <td class="text-end">{{ $rm($overall['other_costs']) }}</td>
             <td class="text-end">{{ $rm($overall['salary']) }}</td>
             <td class="text-end {{ $overall['net'] >= 0 ? 'text-success' : 'text-danger' }}">{{ $rm($overall['net']) }}</td>
           </tr>
@@ -123,6 +123,25 @@
     </div>
   </div>
 @endif
+
+{{-- Who takes what, now (a student can be in more than one column). --}}
+<div class="card mb-4">
+  <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Students by service') }} <span class="text-secondary text-sm font-weight-normal">· {{ __('now') }}</span></h6></div>
+  <div class="card-body table-responsive">
+    <table class="table table-striped align-middle tb-perf mb-0">
+      <thead><tr><th>{{ __('Branch') }}</th><th class="text-center">{{ __('Active students') }}</th>@foreach (\App\Support\BranchPerformance::SERVICES as $label)<th class="text-center">{{ __($label) }}</th>@endforeach</tr></thead>
+      <tbody>
+        @foreach ($chosen as $b)
+          <tr><td>{{ $b->name }}</td><td class="text-center">{{ $heads[$b->id]['students'] }}</td>@foreach (\App\Support\BranchPerformance::SERVICES as $key => $label)<td class="text-center">{{ $services[$b->id][$key] }}</td>@endforeach</tr>
+        @endforeach
+      </tbody>
+      @if ($chosen->count() > 1)
+        <tfoot><tr><td>{{ __('Total') }}</td><td class="text-center">{{ $chosenHeads['students'] }}</td>@foreach (\App\Support\BranchPerformance::SERVICES as $key => $label)<td class="text-center">{{ $services->sum($key) }}</td>@endforeach</tr></tfoot>
+      @endif
+    </table>
+    <p class="text-xs text-secondary mt-2 mb-0">{{ __('One student can take more than one service.') }}</p>
+  </div>
+</div>
 
 <div class="card mb-4">
   <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Month by month') }} <span class="text-secondary text-sm font-weight-normal">· {{ $branchName }}</span></h6></div>
@@ -137,8 +156,9 @@
             <th class="text-end">{{ __('Fees collected') }}</th>
             <th class="text-end">{{ __('Unpaid') }}</th>
             <th class="text-end">{{ __('Other income') }}</th>
-            <th class="text-end">{{ __('Expenses') }}</th>
-            <th class="text-end">{{ __('Food') }}</th>
+            <th class="text-end">{{ __('Lunch') }}</th>
+            <th class="text-end">{{ __('Transport') }}</th>
+            <th class="text-end">{{ __('Other expenses') }}</th>
             <th class="text-end">{{ __('Salary') }}</th>
             <th class="text-end">{{ __('Net') }}</th>
           </tr>
@@ -151,8 +171,9 @@
               <td class="text-end">{{ $rm($m['collected']) }}</td>
               <td class="text-end">{{ $rm($m['unpaid']) }}</td>
               <td class="text-end">{{ $rm($m['extra']) }}</td>
-              <td class="text-end">{{ $rm($m['expenses']) }}</td>
-              <td class="text-end">{{ $rm($m['food']) }}</td>
+              <td class="text-end">{{ $rm($m['lunch']) }}</td>
+              <td class="text-end">{{ $rm($m['transport']) }}</td>
+              <td class="text-end">{{ $rm($m['other_costs']) }}</td>
               <td class="text-end">{{ $rm($m['salary']) }}</td>
               <td class="text-end font-weight-bold {{ $m['net'] >= 0 ? 'text-success' : 'text-danger' }}">{{ $rm($m['net']) }}</td>
             </tr>
@@ -165,15 +186,16 @@
             <td class="text-end">{{ $rm($summary['collected']) }}</td>
             <td class="text-end">{{ $rm($summary['unpaid']) }}</td>
             <td class="text-end">{{ $rm($summary['extra']) }}</td>
-            <td class="text-end">{{ $rm($summary['expenses']) }}</td>
-            <td class="text-end">{{ $rm($summary['food']) }}</td>
+            <td class="text-end">{{ $rm($summary['lunch']) }}</td>
+            <td class="text-end">{{ $rm($summary['transport']) }}</td>
+            <td class="text-end">{{ $rm($summary['other_costs']) }}</td>
             <td class="text-end">{{ $rm($summary['salary']) }}</td>
             <td class="text-end {{ $summary['net'] >= 0 ? 'text-success' : 'text-danger' }}">{{ $rm($summary['net']) }}</td>
           </tr>
         </tfoot>
       </table>
     </div>
-    <p class="text-xs text-secondary mt-3 mb-0">{{ __('Fees are counted in the month they were billed for. Net = fees collected + other income - expenses - food - salary.') }}</p>
+    <p class="text-xs text-secondary mt-3 mb-0">{{ __('Fees are counted in the month they were billed for. Net = fees collected + other income - lunch - transport - other expenses - salary.') }}</p>
   </div>
 </div>
 @endsection

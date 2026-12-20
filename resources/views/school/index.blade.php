@@ -3,7 +3,7 @@
 @section('title', __('School Setting'))
 
 @section('body')
-<x-page-header :subtitle="__('Schools the students go to, and each school\'s transport fee.')" :title="__('School Setting')">
+<x-page-header :subtitle="__('Schools the students go to.')" :title="__('School Setting')">
   <a href="{{ route('school.create') }}" class="btn btn-sm bg-gradient-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add School') }}</a>
 </x-page-header>
 <x-filter-row table="#school-table" />
@@ -13,7 +13,6 @@
       <thead>
         <tr>
           <th>{{ __('Name') }}</th>
-          <th class="text-end">{{ __('Transport fee (RM)') }}</th>
           <th class="text-end">{{ __('Students') }}</th>
           <th class="no-sort text-end">{{ __('Action') }}</th>
         </tr>
@@ -22,7 +21,6 @@
         @foreach ($school as $c)
           <tr>
             <td>{{ $c->name }}</td>
-            <td class="text-end">{!! is_null($c->transport_fee) ? '<span class="text-warning">'.e(__('Not set')).'</span>' : number_format($c->transport_fee, 2) !!}</td>
             <td class="text-end">{{ $c->students()->where('is_active', 1)->count() }}</td>
             <td class="text-end">
               <x-actions>

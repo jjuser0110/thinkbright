@@ -47,7 +47,7 @@
               @forelse ($classes as $c)
                 <tr>
                   <td class="text-sm text-nowrap">{{ $c->dayName() }}<br><span class="text-secondary">{{ $c->timeRange() }}</span></td>
-                  <td class="text-sm">{{ $c->student?->displayName() }}<br><span class="text-xs text-secondary">{{ $c->student?->school?->name }}</span></td>
+                  <td class="text-sm">{{ $c->student?->displayName() }}<br><span class="text-xs text-secondary">{{ $c->student?->school?->name }}</span>@if ($c->student && \App\Models\StudentResult::ready())<br><a href="{{ route('student_result.show', $c->student) }}" class="text-xs">{{ __('Student results') }}</a>@endif</td>
                   <td class="text-sm">{{ $c->subject }}</td>
                   <td class="text-sm text-end">RM {{ number_format($c->commissionAmount(), 2) }}</td>
                 </tr>

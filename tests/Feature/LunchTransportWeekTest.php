@@ -39,21 +39,22 @@ class LunchTransportWeekTest extends TestCase
     public function test_usual_lunch_days_and_week_view(): void
     {
         $ali = Student::create(['name' => 'Ali', 'is_active' => 1, 'bath_lunch' => 1]);                                   // every weekday
-        $abu = Student::create(['name' => 'Abu', 'is_active' => 1, 'bath_lunch' => 1, 'lunch_days' => [1, 3]]);             // Mon and Wed
+        // Old lunch days saved on a student are ignored: Bath & Lunch follows daycare, every Mon-Fri.
+        $abu = Student::create(['name' => 'Abu', 'is_active' => 1, 'bath_lunch' => 1, 'lunch_days' => [1, 3]]);
+        $chong = Student::create(['name' => 'Chong', 'is_active' => 1, 'bath_lunch' => 0]);
 
         $this->assertSame(['Abu', 'Ali'], LunchList::suggested(Carbon::parse('2027-03-08'))['students']->pluck('name')->all());
-        $this->assertSame(['Ali'], LunchList::suggested(Carbon::parse('2027-03-09'))['students']->pluck('name')->all());
+        $this->assertSame(['Abu', 'Ali'], LunchList::suggested(Carbon::parse('2027-03-09'))['students']->pluck('name')->all());
+        $this->assertSame([], LunchList::suggested(Carbon::parse('2027-03-13'))['students']->pluck('name')->all());   // Saturday
 
         // The week shows the count per day; one day can be shown alone.
-        $this->get(route('lunch.week', ['week' => '2027-03-15']))->assertOk()->assertSee('Abu')->assertSee('Ali')->assertSee('15 Mar');
-        $this->get(route('lunch.week', ['week' => '2027-03-15', 'day' => '2027-03-16']))->assertOk()->assertSee('Ali')->assertDontSee('Abu');
+        $this->get(route('lunch.week', ['week' => '2027-03-15']))->assertOk()->assertSee('Abu')->assertSee('Ali')->assertSee('15 Mar')->assertDontSee('Chong');
+        $this->get(route('lunch.week', ['week' => '2027-03-15', 'day' => '2027-03-16']))->assertOk()->assertSee('Ali')->assertSee('Abu');
 
-        // Saving the student form keeps the lunch days; all five ticked = every day (empty).
+        // The student form has no lunch days any more; saving it clears old ones.
+        $this->get(route('student.edit', $abu))->assertOk()->assertDontSee('Usual lunch days');
         $this->post(route('student.update', $abu), ['name' => 'Abu', 'is_active' => 1, 'bath_lunch' => 1, 'lunch_days' => [2, 4]])->assertRedirect();
-        $this->assertSame([2, 4], $abu->fresh()->lunch_days);
-        $this->post(route('student.update', $abu), ['name' => 'Abu', 'is_active' => 1, 'bath_lunch' => 1, 'lunch_days' => [1, 2, 3, 4, 5]])->assertRedirect();
         $this->assertNull($abu->fresh()->lunch_days);
-        $this->get(route('student.edit', $abu))->assertOk()->assertSee('Usual lunch days');
     }
 
     public function test_by_driver_week_and_delete_driver(): void

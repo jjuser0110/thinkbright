@@ -116,7 +116,8 @@ class AttendanceTest extends TestCase
 
         $month = substr($this->lastMonday, 0, 7);
         $this->actingAs($this->user('admin', $this->kepong))->get(route('attendance.index', ['month' => $month]))
-            ->assertOk()->assertSee('0%')->assertSee('100%')->assertSee('English (1-to-1, Bala)');
+            ->assertOk()->assertSee('0%')->assertSee('100%')->assertSeeInOrder(['Bala', 'English'])
+            ->assertSee('col-xl-8', false)->assertSee('col-xl-4', false);   // lessons left, rate right
     }
 
     public function test_student_page_shows_classes_attendance_and_bills(): void

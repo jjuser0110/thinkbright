@@ -53,4 +53,23 @@ class ReceiptPageTest extends TestCase
         $this->actingAs($admin)->get(route('one_to_one.create', ['student_id' => $ali->id]))->assertOk()
             ->assertSee('value="'.$ali->id.'" selected', false);
     }
+
+    public function test_new_class_form_starts_with_the_fee_setting_and_an_edited_class_keeps_its_own(): void
+    {
+        $branch = \App\Models\Branch::orderBy('id')->value('id');
+        $user = fn (string $name, string $role, array $more = []) => tap(new User(['name' => $name, 'username' => strtolower($name).'_'.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x'] + $more), fn ($u) => $u->forceFill(['branch_id' => $branch])->save());
+        $amy = $user('Amy', 'teacher');
+        $this->actingAs($user('Boss', 'admin'));
+        \App\Models\Setting::set('one_to_one_fee', 260);
+        \App\Models\Setting::set('one_to_one_commission', 45);
+
+        $this->get(route('one_to_one.create'))->assertOk()
+            ->assertSee('name="monthly_fee" value="260.00"', false)->assertSee('name="commission_percent" value="45.00"', false)
+            ->assertSee('Day &amp; time', false)->assertSee('Total fee per month')
+            ->assertDontSee('Use default')->assertDontSee('form-text', false);
+
+        $class = \App\Models\OneToOneClass::create(['student_id' => Student::create(['name' => 'Kid', 'is_active' => 1])->id, 'teacher_id' => $amy->id, 'subject' => 'Maths', 'day' => 1,
+            'start_time' => '15:00', 'end_time' => '16:30', 'monthly_fee' => 200, 'commission_percent' => 40, 'start_date' => '2026-12-01', 'is_active' => true]);
+        $this->get(route('one_to_one.edit', $class))->assertOk()->assertSee('name="monthly_fee" value="200.00"', false)->assertSee('name="commission_percent" value="40.00"', false);
+    }
 }

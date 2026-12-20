@@ -34,7 +34,7 @@ class User extends Authenticatable
         'no_of_sick_leave',
         'basic_salary',
         'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis',
-        'handling_teacher_id', 'join_date', 'probation_months', 'company_al_per_month',
+        'handling_teacher_id', 'handling_commission_percent', 'join_date', 'probation_months', 'company_al_per_month',
         'al_carry_forward_limit', 'al_carry_forward_expiry_month',
     ];
 
@@ -54,8 +54,11 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'no_of_annual_leave' => 'float',
+        'no_of_sick_leave' => 'float',
         'email_verified_at' => 'datetime',
         'basic_salary' => 'decimal:2',
+        'handling_commission_percent' => 'decimal:2',
         'must_change_password' => 'boolean',
         'join_date' => 'date',
         'last_login_at' => 'datetime',
@@ -181,6 +184,58 @@ class User extends Authenticatable
         return $this->belongsTo(Bank::class);
     }
 
+    /**
+     * A role is given once, when the account is made: a teacher never becomes an admin. Only the
+     * Admins page (superadmin) makes admins. Checked here too, so no form or request can get around it.
+     */
+    protected static function booted(): void
+    {
+        static::updating(fn (User $u) => abort_if($u->isDirty('role') && \App\Support\BranchContext::user(), 403));
+    }
+
+    /** @var array<int>|null */
+    private ?array $branchIdsCache = null;
+
+    /** False until the admin_branch table exists (database update not run yet): then an admin has only users.branch_id. */
+    public static function hasBranchTable(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasTable('admin_branch');
+    }
+
+    /** The branches this person works in: an admin may have several, everyone else has their own one. */
+    public function branchIds(): array
+    {
+        if ($this->role !== 'admin') {
+            return $this->branch_id ? [(int) $this->branch_id] : [];
+        }
+        if ($this->branchIdsCache === null) {
+            $ids = self::hasBranchTable()
+                ? \Illuminate\Support\Facades\DB::table('admin_branch')->where('user_id', $this->id)->orderBy('branch_id')->pluck('branch_id')->map(fn ($id) => (int) $id)->all()
+                : [];
+            $this->branchIdsCache = $ids ?: ($this->branch_id ? [(int) $this->branch_id] : []);
+        }
+
+        return $this->branchIdsCache;
+    }
+
+    /** Set an admin's branches (Admins page). */
+    public function setBranches(array $ids): void
+    {
+        $this->branchIdsCache = null;
+        if (self::hasBranchTable()) {
+            \Illuminate\Support\Facades\DB::table('admin_branch')->where('user_id', $this->id)->delete();
+            \Illuminate\Support\Facades\DB::table('admin_branch')->insert(array_map(fn ($b) => ['user_id' => $this->id, 'branch_id' => $b], $ids));
+        }
+    }
+
+    /** The admins who look after a branch (whichever branch the logged-in user is in). */
+    public function scopeAdminsOfBranch($query, ?int $branchId)
+    {
+        return $query->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->where('role', 'admin')
+            ->where(fn ($q) => $q->where('branch_id', $branchId)->when(self::hasBranchTable(),
+                fn ($w) => $w->orWhereIn('id', \Illuminate\Support\Facades\DB::table('admin_branch')->where('branch_id', $branchId)->select('user_id'))));
+    }
+
     public function isAdmin(): bool
     {
         return in_array($this->role, ['admin', 'superadmin'], true);
@@ -218,6 +273,12 @@ class User extends Authenticatable
         return str_starts_with($digits, '60') ? substr($digits, 1) : $digits;
     }
 
+    /** The phone number a parent login belongs to (older logins without one: the username is the phone). */
+    public function parentPhone(): string
+    {
+        return self::phoneUsername($this->contact ?: $this->username);
+    }
+
     /** A parent's first password: the last 6 digits of their phone number. */
     public static function initialParentPassword(?string $phone): string
     {
@@ -242,5 +303,13 @@ class User extends Authenticatable
     public function routeNotificationForWhatsApp()
     {
         return $this->contact;
+    }
+
+    /** True once the leave days can hold halves (database update run); before that the column would round them. */
+    public static function halfLeaveDays(): bool
+    {
+        static $has;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::getColumnType('users', 'no_of_annual_leave') === 'decimal';
     }
 }

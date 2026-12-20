@@ -47,7 +47,7 @@
         </div>
         <div class="col-md-2">
           <label class="form-label text-xs mb-1">{{ __('Teacher commission (%)') }}</label>
-          <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="new_classes[{{ $i }}][commission_percent]" data-commission value="{{ $row['commission_percent'] ?? 50 }}">
+          <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" name="new_classes[{{ $i }}][commission_percent]" data-commission value="{{ $row['commission_percent'] ?? \App\Models\Setting::oneToOneCommission() }}">
         </div>
         <div class="col-md-4 text-xs lh-sm" data-fee-preview></div>
       </div>

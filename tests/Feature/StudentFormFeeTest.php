@@ -28,7 +28,7 @@ class StudentFormFeeTest extends TestCase
             'monthly_fee' => 240, 'commission_percent' => 40, 'start_date' => now()->subMonth(), 'is_active' => true]);
 
         $html = $this->get(route('student.edit', $ali))->assertOk()
-            ->assertSee('Fee per lesson (RM)')->assertSee('data-sum-total', false)->assertSee('Daycare services')
+            ->assertSee('Fee per lesson (RM)')->assertSee('data-sum-total', false)->assertSee('data-sum-info', false)->assertSee('data-sum-fee="classes"', false)->assertDontSee('Before cancelled lessons')->assertSee('Daycare services')
             ->assertSee('40% <span class="text-xs text-secondary">(RM 96.00)</span>', false)
             ->assertSee('value="50.00"', false)   // new class row: 200 / 4 lessons per lesson
             ->getContent();

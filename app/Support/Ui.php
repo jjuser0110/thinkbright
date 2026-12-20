@@ -16,6 +16,8 @@ class Ui
         // Services (same as the Students page tiles and switches)
         'daycare' => 'fa-house-chimney',
         'bath_lunch' => 'fa-utensils',
+        'bath' => 'fa-shower',
+        'tea_break' => 'fa-mug-hot',
         'transport' => 'fa-bus',
         'one_to_one' => 'fa-book-open',
         'money' => 'fa-sack-dollar',
@@ -23,7 +25,7 @@ class Ui
         'dashboard' => 'fa-house',
         'today' => 'fa-house',
         'attendance' => 'fa-clipboard-check',
-        'lunch' => 'fa-utensils',
+        'lunch' => 'fa-bowl-food',
         'makeup' => 'fa-rotate',
         'leave' => 'fa-plane-departure',
         'students' => 'fa-user-graduate',
@@ -45,6 +47,7 @@ class Ui
         'banks' => 'fa-landmark',
         'classes' => 'fa-chalkboard-user',
         'comments' => 'fa-comment-dots',
+        'results' => 'fa-square-poll-vertical',
         'children' => 'fa-children',
         // Actions
         'add' => 'fa-plus',
@@ -116,11 +119,6 @@ class Ui
             'transport' => [
                 ['label' => 'Driver schedule', 'route' => 'transport.driver', 'pattern' => ['transport.driver']],
                 ['label' => 'Assignments & drivers', 'route' => 'transport.index', 'pattern' => ['transport.index', 'transport.create', 'transport.edit']],
-            ],
-            'timetables' => [
-                ['label' => 'Daycare', 'route' => 'timetable.index', 'pattern' => ['timetable.index', 'timetable.create', 'timetable.edit'], 'admin' => true],
-                ['label' => 'Daycare', 'route' => 'timetable.view', 'pattern' => ['timetable.view'], 'admin' => false],
-                ['label' => '1-to-1', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable']],
             ],
             'expenses' => [
                 ['label' => 'This month', 'route' => 'payment.index', 'pattern' => ['payment.*']],

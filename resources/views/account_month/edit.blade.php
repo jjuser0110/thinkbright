@@ -6,20 +6,35 @@
   // Bill columns: field => [short heading, full name used in tooltips and the parent message].
   $cols = [
     'tuition' => ['Tuition', 'Tuition Fees'],
-    'tuition_extra' => ['TT Add', 'Additional Tuition Fees'],
+    'tuition_extra' => ['TT Add', 'TT Add'],
     'one_to_one' => ['1-to-1', '1-to-1 Class'],
     'food' => ['B&L', 'Bath & Lunch'],
+    'bath' => ['Bath', 'Bath'],
+    'lunch' => ['Lunch', 'Lunch'],
+    'tea_break' => ['Tea', 'Tea Break'],
     'transport' => ['Trans', 'Transport'],
-    'transport_extra' => ['Trans Add', 'Additional Transport'],
+    'transport_extra' => ['Trans Add', 'Transport Add'],
     'deposit' => ['Deposit', 'Deposit'],
     'material' => ['Material', 'Material'],
     'registration' => ['Register', 'Registration'],
     'extra' => ['Extra', 'Extra'],
     'extra_2' => ['Extra 2', 'Extra 2'],
   ];
+  // TT Add / Trans Add are typed each month: the tooltip shows the Fee Setting price as a reference.
+  foreach (['tuition_extra' => 'tt_add', 'transport_extra' => 'transport_add'] as $field => $key) {
+    $cols[$field][1] .= ' · RM' . number_format(\App\Models\Setting::extraFee($key), 2) . (\App\Models\Setting::extraMode($key) === 'month' ? ' / month' : ' / day');
+  }
   $accounts = $account_month->accounts;
+  // How each amount was worked out (days present, lessons, cancelled dates), for the parent message.
+  $details = $accounts->filter(fn ($a) => $a->student)->mapWithKeys(fn ($a) => [
+      $a->id => \App\Support\FeeBreakdown::for($a->student, (int) $account_month->year, (int) $account_month->month),
+  ]);
+  // Bath & Lunch, Bath, Lunch and Tea break are saved together in the bill's food amount: one column each here.
+  $foodParts = $accounts->mapWithKeys(fn ($a) => [$a->id => \App\Support\FeeBreakdown::foodParts($a, $details[$a->id] ?? null)]);
+  $foodCols = ['food' => 'bath_lunch', 'bath' => 'bath', 'lunch' => 'lunch', 'tea_break' => 'tea_break'];
+  $amount = fn ($a, $field) => isset($foodCols[$field]) ? ($foodParts[$a->id][$foodCols[$field]] ?? null) : $a->{$field};
   // Every column shows. "Hide empty columns" can hide the ones nobody uses this month.
-  $used = collect($cols)->keys()->filter(fn ($c) => $accounts->contains(fn ($a) => (float) $a->{$c} != 0))->all();
+  $used = collect($cols)->keys()->filter(fn ($c) => $accounts->contains(fn ($a) => (float) $amount($a, $c) != 0))->all();
   $always = ['tuition', 'food', 'transport'];
   $num = fn ($v) => ($v === null || (float) $v == 0.0) ? '' : rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
   $header = $account_month->branch?->displayName() ?? \App\Models\Branch::DEFAULT_DISPLAY_NAME;
@@ -29,15 +44,11 @@
       if ($d === '') return '';
       return str_starts_with($d, '0') ? '6'.$d : $d;
   };
-  // How each amount was worked out (days present, lessons, cancelled dates), for the parent message.
-  $details = $accounts->filter(fn ($a) => $a->student)->mapWithKeys(fn ($a) => [
-      $a->id => \App\Support\FeeBreakdown::for($a->student, (int) $account_month->year, (int) $account_month->month),
-  ]);
   // Brothers and sisters (same parent phone) get one message together.
   $families = $accounts->groupBy(fn ($a) => $waPhone($a->student?->parent_contact) ?: 'row'.$a->id);
   $monthName = \Carbon\Carbon::create((int) $account_month->year, (int) $account_month->month, 1)->format('F Y');
   // Amounts that come from the student's enrolment are changed on the student's form; the rest are typed here.
-  $fromStudent = ['tuition' => 'services', 'food' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one'];
+  $fromStudent = ['tuition' => 'services', 'food' => 'services', 'bath' => 'services', 'lunch' => 'services', 'tea_break' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one'];
 @endphp
 
 @include('layouts.partials.sheet_css')
@@ -80,7 +91,7 @@
         <option value="notsent">{{ __('Not sent yet') }}</option>
         <option value="paid">{{ __('Paid') }}</option>
       </select>
-      <span class="text-xs text-secondary align-self-center">{{ __('Click an amount to change it. Daycare, bath & lunch, transport and 1-to-1 open the student\'s form; unpaid bills update by themselves.') }}</span>
+      <span class="text-xs text-secondary align-self-center">{{ __('Click an amount to change it. Daycare, bath, lunch, tea break, transport and 1-to-1 open the student\'s form; unpaid bills update by themselves.') }}</span>
     </div>
 
     <div class="tb-bill-wrap">
@@ -118,9 +129,14 @@
               </td>
               @foreach ($cols as $field => [$short, $full])
                 <td class="text-end {{ in_array($field, $always) || in_array($field, $used) ? '' : 'tb-optional' }}" data-col="{{ $field }}">
-                  @php $v = $num($a->{$field}); @endphp
+                  @php
+                    $v = $num($amount($a, $field));
+                    // Single lunches / tea breaks: the dates under the amount (all of them when you point at it).
+                    $meals = $v !== '' && in_array($field, ['lunch', 'tea_break'], true) ? collect($details[$a->id][$field]['meals'] ?? []) : collect();
+                  @endphp
                   @if (isset($fromStudent[$field]) && $s)
                     <a href="{{ route('student.edit', $s) }}#{{ $fromStudent[$field] }}" class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="{{ $field }}" data-value="{{ $v }}" title="{{ __('Change in the student\'s form') }}: {{ $full }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</a>
+                    @if ($meals->isNotEmpty())<span class="tb-when" title="{{ $meals->map(fn ($m) => $m['date'].' RM'.number_format($m['price'], 2))->implode(', ') }}">{{ $meals->count() > 2 ? $meals->count().' '.__('days') : $meals->pluck('date')->implode(', ') }}</span>@endif
                   @else
                     <button type="button" class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="{{ $field }}" data-value="{{ $v }}" data-edit title="{{ __('Click to change') }}: {{ $full }}" aria-label="{{ $full }} · {{ $s?->name }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</button>
                   @endif
@@ -211,7 +227,7 @@
   var month = @json($monthName);
   var details = @json($details);
   // Names used in the parent message (the rest use the full column name).
-  var msgLabels = { tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'Additional Tuition Fees' };
+  var msgLabels = { tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'TT Add', transport_extra: 'Transport Add' };
   var header = @json($header);
   var table = document.getElementById('bill');
   var rows = Array.prototype.slice.call(table.tBodies[0].rows);
@@ -390,7 +406,7 @@
     var d = details[tr.dataset.id] || {};
     var lines = [tr.dataset.student], total = 0;
     // Same order as the centre's own bills: Tuition, Bath & Lunch, 1 to 1, then the rest.
-    var first = ['tuition', 'food', 'one_to_one'];
+    var first = ['tuition', 'food', 'bath', 'lunch', 'tea_break', 'one_to_one'];
     var inputs = Array.prototype.slice.call(tr.querySelectorAll('.tb-amt')).sort(function (a, b) {
       var x = first.indexOf(a.dataset.field), y = first.indexOf(b.dataset.field);
       return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
@@ -399,11 +415,23 @@
       var v = parseFloat(i.dataset.value) || 0, f = i.dataset.field, label = msgLabels[f] || cols[f];
       if (!v) return;
       total += v;
-      var perDay = f === 'tuition' ? d.daycare : (f === 'food' ? d.bath_lunch : null);
-      if (perDay && perDay.days !== null && same(v, perDay.daily * perDay.days)) {
-        lines.push(label + ' ' + rm(perDay.daily) + '*' + perDay.days + '=' + rm(v));
-        return;
+      var perDay = { tuition: d.daycare, food: d.bath_lunch, bath: d.bath, lunch: d.lunch, tea_break: d.tea_break }[f] || null;
+      // Single lunches / tea breaks come after the monthly part: "Lunch RM6*2=RM12 (7/12, 8/12)".
+      var meals = perDay && perDay.meals && same(v, perDay.amount) ? perDay.meals : [];
+      var base = meals.length ? v - perDay.meals_total : v;
+      // Daycare / bath & lunch with days off: "Tuition RM300-RM13.04*2=RM273.92".
+      var daysOff = perDay && perDay.absent && same(v, perDay.amount);
+      if (daysOff && base > 0.004) lines.push(label + ' ' + rm(perDay.monthly) + '-' + rm(perDay.daily) + '*' + perDay.absent + '=' + rm(base));
+      if (meals.length) {
+        if (!daysOff && base > 0.004) lines.push(label + ' ' + rm(base));
+        var byPrice = {};
+        meals.forEach(function (m) { (byPrice[m.price] = byPrice[m.price] || []).push(m.date); });
+        Object.keys(byPrice).forEach(function (p) {
+          var n = byPrice[p].length;
+          lines.push(label + ' ' + rm(p) + (n > 1 ? '*' + n + '=' + rm(p * n) : '') + ' (' + byPrice[p].join(', ') + ')');
+        });
       }
+      if (daysOff || meals.length) return;
       var lessons = f === 'one_to_one' ? (d.one_to_one || []) : [];
       var sum = lessons.reduce(function (s, l) { return s + l.amount; }, 0);
       if (lessons.length && same(v, sum)) {

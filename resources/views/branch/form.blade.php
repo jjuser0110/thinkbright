@@ -15,12 +15,12 @@
             </div>
             <div class="col-md-4">
               <label class="form-label" for="code">{{ __('Short code') }}</label>
-              <input type="text" class="form-control" id="code" name="code" value="{{ old('code', $branch->code) }}" placeholder="{{ __('e.g. PJ') }}" autocomplete="off">
+              <input type="text" class="form-control" id="code" name="code" value="{{ old('code', $branch->code) }}" placeholder="{{ __('e.g. KCH') }}" autocomplete="off">
             </div>
             <div class="col-md-12">
               <label class="form-label" for="display_name">{{ __('Business name') }}</label>
-              <input type="text" class="form-control" id="display_name" name="display_name" value="{{ old('display_name', $branch->display_name) }}" placeholder="{{ \App\Models\Branch::DEFAULT_DISPLAY_NAME }}" autocomplete="off">
-              <div class="form-text">{{ __('Printed on receipts and payslips, and shown at the top of the app. Leave empty to use :name.', ['name' => \App\Models\Branch::DEFAULT_DISPLAY_NAME]) }}</div>
+              <input type="text" class="form-control" id="display_name" name="display_name" value="{{ old('display_name', $branch->display_name) }}" autocomplete="off">
+              <div class="form-text">{{ __('Printed on receipts and payslips, and shown at the top of the app.') }}</div>
             </div>
             <div class="col-md-12">
               <label class="form-label" for="address">{{ __('Address') }}</label>

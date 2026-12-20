@@ -140,8 +140,8 @@ class BranchTest extends TestCase
         $this->assertEquals(800, $perf->total()['expenses']);
         $this->assertEquals(-800, $perf->byMonth()[202603]['net']);
 
-        $this->actingAs($this->user('admin', $this->puchong))->get(route('branch.performance', ['branch' => $this->kepong->id]))
-            ->assertOk()->assertDontSee('500.00');
+        $this->actingAs($this->user('superadmin', null))->get(route('branch.performance', ['branch' => $this->puchong->id]))->assertOk()->assertSee('300.00');
+        $this->actingAs($this->user('admin', $this->puchong))->get(route('branch.performance'))->assertForbidden();
     }
 
     public function test_payslip_header_uses_the_branch_business_name(): void
@@ -159,6 +159,7 @@ class BranchTest extends TestCase
 
     public function test_salary_month_opens_in_the_branch_of_the_row(): void
     {
+        $this->travelTo('2027-03-31 12:00');   // a month that has not started cannot be opened
         $amy = $this->user('teacher', $this->kepong);
         $bob = $this->user('teacher', $this->puchong);
         foreach ([[$amy, $this->kepong], [$bob, $this->puchong]] as [$t, $b]) {
@@ -183,8 +184,8 @@ class BranchTest extends TestCase
         $this->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))->assertOk()->assertSee('Puchong')
             ->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $bob->id)->value('id')))->assertDontSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $amy->id)->value('id')));
 
-        // A branch admin has no Payroll at all (superadmin only), whatever the link says.
+        // A branch admin stays in the own branch, whatever the link says.
         $this->actingAs($this->user('admin', $this->kepong))->get(route('salary.run', ['month' => '2027-02', 'branch' => $this->puchong->id]))
-            ->assertForbidden()->assertDontSee('Puchong');
+            ->assertOk()->assertDontSee('Puchong')->assertSee(route('salary.edit', \App\Models\Salary::allBranches()->where('user_id', $amy->id)->where('year_month', '2027-02')->value('id')));
     }
 }

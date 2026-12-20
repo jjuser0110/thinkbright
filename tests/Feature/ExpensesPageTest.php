@@ -26,7 +26,7 @@ class ExpensesPageTest extends TestCase
 
         // A monthly bill saved into the branch chosen on the form.
         $this->get(route('recurring_expense.create'))->assertOk()->assertSee('name="branch_id"', false);
-        $this->post(route('recurring_expense.store'), ['branch_id' => $other->id, 'title' => 'Shoplot rent', 'category' => 'rent', 'amount' => 1500, 'day' => 1, 'every_months' => 1, 'start_ym' => '2026-12', 'is_active' => 1])->assertRedirect();
+        $this->post(route('recurring_expense.store'), ['branch_id' => $other->id, 'title' => 'Shoplot rent', 'category' => 'rent', 'amount' => 1500, 'start_ym' => '2026-12', 'is_active' => 1])->assertRedirect();
         $this->assertSame($other->id, RecurringExpense::allBranches()->where('title', 'Shoplot rent')->value('branch_id'));
 
         // Switching branch on the page: Kepong does not see the other branch's rent; the other branch does.

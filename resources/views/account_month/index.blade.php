@@ -39,7 +39,7 @@
               <td class="text-end">@if ($unpaid > 0)<span class="text-warning fw-bold">{{ number_format($unpaid, 2) }}</span>@else<span class="text-secondary">0.00</span>@endif</td>
               <td class="text-end"><x-actions>
                 <a href="{{ route('account_month.edit', $c) }}" title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fas fa-pencil-alt"></i></a>
-                <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Delete this month and all its bills?')))){ window.location.href='{{ route('account_month.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+                <form method="post" action="{{ route('account_month.destroy', $c) }}" class="d-inline" data-confirm="{{ __('Delete this month and all its bills?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
               </x-actions></td>
             </tr>
           @endforeach

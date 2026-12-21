@@ -52,9 +52,9 @@ class AdminAccessTest extends TestCase
         // With real records too.
         $school = School::create(['name' => 'SK Satu']);
         $account = BankAccount::create(['bank_id' => 1, 'account_name' => 'Centre', 'capital' => 0, 'amount' => 0]);
-        foreach ([route('school.destroy', $school), route('bank_account.destroy', $account), route('branch.show', $this->admin->branch_id)] as $url) {
-            $this->get($url)->assertForbidden();
-        }
+        $this->post(route('school.destroy', $school))->assertForbidden();
+        $this->post(route('bank_account.destroy', $account))->assertForbidden();
+        $this->get(route('branch.show', $this->admin->branch_id))->assertForbidden();
         $this->assertNotNull($school->fresh());
     }
 
@@ -137,7 +137,7 @@ class AdminAccessTest extends TestCase
         $row = $mine->transactions()->where('type', 'deposit')->sole();
         $this->post(route('bank_account.transaction.update'), ['transaction_id' => $row->id, 'bank_account_id' => $mine->id, 'amount' => 2.25, 'date' => '2026-12-02'])->assertSessionHasNoErrors();
         $this->assertSame(81.0, (float) $mine->fresh()->amount);
-        $this->get(route('bank_account.recalculate', $mine))->assertRedirect();
+        $this->post(route('bank_account.recalculate', $mine))->assertRedirect();
 
         // Editing never touches the balance, even when it is posted.
         $this->post(route('bank_account.update', $mine), ['bank_id' => $bank, 'account_name' => 'Centre', 'account_no' => '0124', 'capital' => 9, 'amount' => 9])->assertSessionHasNoErrors();
@@ -145,11 +145,12 @@ class AdminAccessTest extends TestCase
 
         // Deleting is for the superadmin; another branch's account is closed.
         $this->get(route('bank_account.transaction', $mine))->assertOk()->assertSee('81.00')->assertDontSee(route('bank_account.transaction.destroy', $row));
-        $this->get(route('bank_account.destroy', $mine))->assertForbidden();
-        $this->get(route('bank_account.transaction.destroy', $row))->assertForbidden();
-        foreach (['edit', 'transaction', 'recalculate'] as $page) {
+        $this->post(route('bank_account.destroy', $mine))->assertForbidden();
+        $this->post(route('bank_account.transaction.destroy', $row))->assertForbidden();
+        foreach (['edit', 'transaction'] as $page) {
             $this->get(route("bank_account.$page", $other))->assertNotFound();
         }
+        $this->post(route('bank_account.recalculate', $other))->assertNotFound();
         $move('deposit', $other, 5);
         $this->assertSame(50.0, (float) BankAccount::allBranches()->find($other->id)->amount);
 

@@ -84,7 +84,7 @@ class PayrollPaidTest extends TestCase
         $this->assertNull(BankLedger::for($this->salary));
         $this->assertSame(1, Payment::where('category', 'salary')->count());
 
-        $this->get(route('salary.destroy', $this->salary))->assertRedirect();
+        $this->post(route('salary.destroy', $this->salary))->assertRedirect();
         $this->assertSame(0, Payment::where('category', 'salary')->count());
     }
 }

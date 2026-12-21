@@ -10,5 +10,5 @@ Route::prefix('/school')->as('school.')->middleware(['auth', 'admin'])->group(fu
     Route::post('/store', 'SchoolController@store')->name('store');
     Route::get('/edit/{school}', 'SchoolController@edit')->name('edit');
     Route::post('/update/{school}', 'SchoolController@update')->name('update');
-    Route::get('/destroy/{school}', 'SchoolController@destroy')->middleware('superadmin')->name('destroy');
+    Route::post('/destroy/{school}', 'SchoolController@destroy')->middleware('superadmin')->name('destroy');
 });

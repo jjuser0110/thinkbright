@@ -40,7 +40,7 @@
                       <x-actions>
                         <a href="{{ route('bank_account.edit', $bankAccount) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
                         @if(Auth::user()->role == "superadmin")
-                          <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Are you sure you want to delete?')))){ window.location.href='{{ route('bank_account.destroy', $bankAccount) }}' }"><i class="fas fa-trash-alt"></i></button>
+                          <form method="post" action="{{ route('bank_account.destroy', $bankAccount) }}" class="d-inline" data-confirm="{{ __('Are you sure you want to delete?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
                         @endif
                       </x-actions>
                     </td>

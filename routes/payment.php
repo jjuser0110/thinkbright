@@ -9,5 +9,5 @@ Route::prefix('/payment')->as('payment.')->middleware(['auth', 'admin'])->group(
     Route::post('/store', 'PaymentController@store')->name('store');
     Route::get('/edit/{payment}', 'PaymentController@edit')->name('edit');
     Route::post('/update/{payment}', 'PaymentController@update')->name('update');
-    Route::get('/destroy/{payment}', 'PaymentController@destroy')->name('destroy');
+    Route::post('/destroy/{payment}', 'PaymentController@destroy')->name('destroy');
 });

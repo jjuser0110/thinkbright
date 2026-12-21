@@ -9,5 +9,5 @@ Route::prefix('/extra_received')->as('extra_received.')->middleware(['auth', 'ad
     Route::post('/store', 'ExtraReceivedController@store')->name('store');
     Route::get('/edit/{extra_received}', 'ExtraReceivedController@edit')->name('edit');
     Route::post('/update/{extra_received}', 'ExtraReceivedController@update')->name('update');
-    Route::get('/destroy/{extra_received}', 'ExtraReceivedController@destroy')->name('destroy');
+    Route::post('/destroy/{extra_received}', 'ExtraReceivedController@destroy')->name('destroy');
 });

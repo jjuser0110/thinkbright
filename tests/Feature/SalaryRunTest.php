@@ -53,7 +53,7 @@ class SalaryRunTest extends TestCase
 
         // A removed row is not brought back; it gets an Add button instead.
         $benPay = Salary::where('user_id', $ben->id)->sole();
-        $this->get(route('salary.destroy', $benPay))->assertRedirect(route('salary.run', ['month' => '2026-11']));
+        $this->post(route('salary.destroy', $benPay))->assertRedirect(route('salary.run', ['month' => '2026-11']));
         $this->get(route('salary.run', ['month' => '2026-11']))->assertSee('No salary this month.')->assertSee(route('salary.add_one', $ben));
         $this->assertSame(0, Salary::where('user_id', $ben->id)->count());
         $this->post(route('salary.add_one', $ben), ['year_month' => '2026-11']);

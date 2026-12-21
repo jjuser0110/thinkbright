@@ -72,7 +72,7 @@
               <td class="text-end"><x-actions>
                 <a href="{{ route('extra_received.edit', $c) }}" title="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
                 <a href="{{ route('extra_received.create', ['copy' => $c->id]) }}" title="{{ __('Next payment (copy this)') }}"><i class="fa-solid fa-copy"></i></a>
-                <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this income?')))){ window.location.href='{{ route('extra_received.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+                <form method="post" action="{{ route('extra_received.destroy', $c) }}" class="d-inline" data-confirm="{{ __('Delete this income?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
               </x-actions></td>
             </tr>
           @endforeach

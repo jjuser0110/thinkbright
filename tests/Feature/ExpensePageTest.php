@@ -40,7 +40,7 @@ class ExpensePageTest extends TestCase
 
         // Automatic rows are changed on their own page only.
         $this->get(route('payment.edit', $lunch))->assertRedirect(route('lunch.index', ['date' => '2026-12-08']));
-        $this->get(route('payment.destroy', $lunch))->assertForbidden();
+        $this->post(route('payment.destroy', $lunch))->assertForbidden();
         $this->assertNotNull($lunch->fresh());
         \Carbon\Carbon::setTestNow();
     }

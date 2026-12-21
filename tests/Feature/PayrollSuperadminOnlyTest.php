@@ -116,7 +116,7 @@ class PayrollSuperadminOnlyTest extends TestCase
         foreach ([$bossPay, $farPay] as $s) {
             $this->get(route('salary.edit', $s))->assertNotFound();
             $this->get(route('salary.pay', $s))->assertNotFound();
-            $this->get(route('salary.destroy', $s))->assertNotFound();
+            $this->post(route('salary.destroy', $s))->assertNotFound();
             $this->post(route('salary.update', $s), ['user_id' => $s->user_id, 'year_month' => '2026-10', 'basic' => 1])->assertNotFound();
             $this->post(route('salary.mark_paid', $s), ['paid_date' => '2026-10-31'])->assertNotFound();
             $this->postJson(route('salary.cell', $s), ['field' => 'extra', 'value' => 5])->assertNotFound();

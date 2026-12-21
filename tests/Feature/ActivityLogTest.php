@@ -39,7 +39,7 @@ class ActivityLogTest extends TestCase
         $this->actingAs($admin)->post(route('school.store'), ['name' => 'SK Taman'])->assertRedirect();
         $school = School::where('name', 'SK Taman')->firstOrFail();
         $this->actingAs($admin)->post(route('school.update', $school), ['name' => 'SK Taman Jaya'])->assertRedirect();
-        $this->actingAs($admin)->get(route('school.destroy', $school))->assertRedirect();
+        $this->actingAs($admin)->post(route('school.destroy', $school))->assertRedirect();
 
         $logs = ActivityLog::where('subject_type', School::class)->where('subject_id', $school->id)->orderBy('id')->get();
         $this->assertSame(['created', 'updated', 'deleted'], $logs->pluck('action')->all());

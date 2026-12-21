@@ -9,6 +9,6 @@ Route::prefix('/receipt')->as('receipt.')->middleware(['auth', 'admin'])->group(
     Route::post('/store', 'ReceiptController@store')->name('store');
     Route::get('/edit/{receipt}', 'ReceiptController@edit')->name('edit');
     Route::post('/update/{receipt}', 'ReceiptController@update')->name('update');
-    Route::get('/destroy/{receipt}', 'ReceiptController@destroy')->name('destroy');
+    Route::post('/destroy/{receipt}', 'ReceiptController@destroy')->name('destroy');
     Route::post('/pdfDetails', 'ReceiptController@pdfDetails')->name('pdfDetails');
 });

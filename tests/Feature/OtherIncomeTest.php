@@ -42,7 +42,7 @@ class OtherIncomeTest extends TestCase
             ->assertSee('value="Mr Tan"', false)->assertSee('value="2027-03"', false)->assertSee('value="2027-05"', false)
             ->assertSee('<option value="'.$bank->id.'" selected', false);
 
-        $this->get(route('extra_received.destroy', $rent))->assertRedirect();
+        $this->post(route('extra_received.destroy', $rent))->assertRedirect();
         $this->assertSame(0.0, (float) $bank->fresh()->amount);
     }
 }

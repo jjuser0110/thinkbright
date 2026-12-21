@@ -9,5 +9,5 @@ Route::prefix('/bank')->as('bank.')->middleware(['auth', 'superadmin'])->group(f
     Route::post('/store', 'BankController@store')->name('store');
     Route::get('/edit/{bank}', 'BankController@edit')->name('edit');
     Route::post('/update/{bank}', 'BankController@update')->name('update');
-    Route::get('/destroy/{bank}', 'BankController@destroy')->name('destroy');
+    Route::post('/destroy/{bank}', 'BankController@destroy')->name('destroy');
 });

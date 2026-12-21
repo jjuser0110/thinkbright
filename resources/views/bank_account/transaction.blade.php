@@ -50,7 +50,7 @@
                             <i class="fas fa-pencil-alt"></i>
                         </a>
                         @if(Auth::user()->role == "superadmin")
-                            <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@js(__('Are you sure you want to delete?')))){ window.location.href='{{ route('bank_account.transaction.destroy', $transaction) }}' }"><i class="fas fa-trash-alt"></i></button>
+                            <form method="post" action="{{ route('bank_account.transaction.destroy', $transaction) }}" class="d-inline" data-confirm="{{ __('Are you sure you want to delete?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
                         @endif
                         </x-actions>
                       @endif
@@ -62,9 +62,9 @@
                 <td colspan="2"></td>
                 <td style="text-align: right;"><strong>{{ $bankAccount->amount }}</strong></td>
                 <td>
-                    <a style="text-decoration: none; color: inherit;" href="{{ route('bank_account.recalculate', $bankAccount) }}" title="{{ __('Recalculate') }}">
+                    <form method="post" action="{{ route('bank_account.recalculate', $bankAccount) }}" class="d-inline">@csrf<button type="submit" class="btn btn-link p-0 m-0 text-reset" style="text-decoration: none;" title="{{ __('Recalculate') }}">
                         <i class="fas fa-refresh"></i>
-                    </a>
+                    </button></form>
                 </td>
               </tfoot>
             </table>

@@ -106,7 +106,7 @@
                 @else
                   <x-actions>
                     <a href="{{ route('payment.edit', $c) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fas fa-pencil-alt"></i></a>
-                    <button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if(confirm(@json(__('Delete this expense?')))){ window.location.href='{{ route('payment.destroy', $c) }}' }"><i class="fas fa-trash-alt"></i></button>
+                    <form method="post" action="{{ route('payment.destroy', $c) }}" class="d-inline" data-confirm="{{ __('Delete this expense?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>
                   </x-actions>
                 @endif
               </td>

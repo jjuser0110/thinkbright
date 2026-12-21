@@ -161,7 +161,7 @@
                 <button type="button" class="tb-act" data-copy title="{{ __('Copy message') }}"><i class="fa-solid fa-copy"></i></button>
               </td>
               <td class="text-end">
-                <x-actions><button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if (confirm(@js(__('Remove this student from this month?')))) { window.location.href = @js(route('account_month.destroy_specific_acc', $a)); }"><i class="fas fa-trash-alt"></i></button></x-actions>
+                <x-actions><form method="post" action="{{ route('account_month.destroy_specific_acc', $a) }}" class="d-inline" data-confirm="{{ __('Remove this student from this month?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form></x-actions>
               </td>
             </tr>
           @endforeach

@@ -107,7 +107,7 @@
               <td class="text-end">
                 <x-actions>
                   <a href="{{ route('salary.edit', $s) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }} · {{ $s->user?->name }}"><i class="fas fa-pencil-alt"></i></a>
-                  @unless ($s->isPaid())<button type="button" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}" onclick="if (confirm(this.dataset.q)) window.location.href='{{ route('salary.destroy', $s) }}'" data-q="{{ __('Delete this salary?') }}"><i class="fas fa-trash-alt"></i></button>@endunless
+                  @unless ($s->isPaid())<form method="post" action="{{ route('salary.destroy', $s) }}" class="d-inline" data-confirm="{{ __('Delete this salary?') }}">@csrf<button type="submit" class="tb-act-danger" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fas fa-trash-alt"></i></button></form>@endunless
                 </x-actions>
               </td>
             </tr>

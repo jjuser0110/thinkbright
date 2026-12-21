@@ -51,7 +51,7 @@ class BankLinkTest extends TestCase
         $this->assertSame(350.0, (float) $this->public->fresh()->amount);
         $this->assertSame(1, Transaction::where('source_type', Payment::class)->count());
 
-        $this->get(route('payment.destroy', $payment))->assertRedirect();
+        $this->post(route('payment.destroy', $payment))->assertRedirect();
         $this->assertNull(BankLedger::for($payment));
         $this->assertSame(500.0, (float) $this->public->fresh()->amount);
     }

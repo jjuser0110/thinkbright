@@ -7,23 +7,54 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Admin: missed 1-to-1 lessons and their make-up or cover teacher. */
+/** Admin: missed 1-to-1 and secondary lessons and their make-up or cover teacher. */
 class MakeupLessonController extends Controller
 {
     public function index(Request $request)
     {
         MakeupLesson::sync();
+        \App\Models\SecondaryMakeup::sync();
 
         $status = $request->query('status', 'waiting');
         $status = array_key_exists($status, MakeupLesson::STATUSES) || $status === 'all' ? $status : 'waiting';
+        // 1-to-1, Secondary or both.
+        $sec = \App\Models\SecondaryMakeup::ready();
+        $type = in_array($request->query('type'), ['one_to_one', 'secondary'], true) && $sec ? $request->query('type') : 'all';
+        // Filters: why it was missed, the month of the missed lesson, and (from the dashboard) one parent leave.
+        $reason = array_key_exists((string) $request->query('reason'), MakeupLesson::REASONS) ? $request->query('reason') : null;
+        $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? \Carbon\Carbon::parse($request->query('month').'-01') : null;
+        $leave = $request->filled('leave') ? \App\Models\StudentLeave::with('student')->find($request->integer('leave')) : null;
+        $ofLeave = fn ($q) => $q
+            ->when($reason, fn ($w) => $w->where('reason', $reason))
+            ->when($month, fn ($w) => $w->whereBetween('missed_date', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()]))
+            ->when($leave, fn ($w) => $w->where('reason', 'student_leave')->where('student_id', $leave->student_id)
+                ->whereBetween('missed_date', [$leave->start_date->toDateString(), $leave->end_date->toDateString()]));
+
+        $counts = MakeupLesson::selectRaw('status, count(*) as n')->when($type === 'secondary', fn ($q) => $q->whereRaw('1 = 0'))->tap($ofLeave)->groupBy('status')->pluck('n', 'status');
+        $secondary = collect();
+        if ($sec && $type !== 'one_to_one') {
+            $secondary = \App\Models\SecondaryMakeup::with(['secondaryClass.teacher', 'student', 'teacher', 'joinClass'])
+                ->when($status !== 'all', fn ($q) => $q->where('status', $status))->tap($ofLeave)
+                ->orderBy($status === 'waiting' ? 'missed_date' : 'updated_at', $status === 'waiting' ? 'asc' : 'desc')->limit(200)->get();
+            foreach (\App\Models\SecondaryMakeup::selectRaw('status, count(*) as n')->tap($ofLeave)->groupBy('status')->pluck('n', 'status') as $k => $n) {
+                $counts[$k] = ($counts[$k] ?? 0) + $n;
+            }
+        }
 
         return view('makeup.index', [
             'lessons' => MakeupLesson::with(['oneToOneClass.teacher', 'student', 'teacher'])
                 ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+                ->when($type === 'secondary', fn ($q) => $q->whereRaw('1 = 0'))->tap($ofLeave)
                 ->orderBy($status === 'waiting' ? 'missed_date' : 'updated_at', $status === 'waiting' ? 'asc' : 'desc')
                 ->paginate(50)->withQueryString(),
-            'counts' => MakeupLesson::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'secondary' => $secondary,
+            'counts' => $counts,
             'status' => $status,
+            'type' => $type,
+            'hasSecondary' => $sec,
+            'leave' => $leave,
+            'reason' => $reason,
+            'month' => $month,
         ]);
     }
 

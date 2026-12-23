@@ -17,6 +17,7 @@ class Account extends Model
         'tuition',
         'tuition_extra',
         'one_to_one',
+        'secondary',
         'food',
         'transport',
         'transport_extra',

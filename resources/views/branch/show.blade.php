@@ -70,7 +70,7 @@
                   <td><input type="checkbox" class="form-check-input" name="people[]" value="student:{{ $s->id }}" data-group="students"></td>
                   <td data-order="{{ $s->name }}"><a href="{{ route('student.show', $s) }}" class="tb-cell-title d-inline text-body">{{ $s->displayName() }}</a></td>
                   <td>{{ $s->school->name ?? '' }}</td>
-                  <td>{{ $s->level }}</td>
+                  <td>{{ $s->levelName() }}</td>
                   <td data-order="{{ $s->is_active ? 0 : 1 }}"><x-status :value="$s->is_active ? 'active' : 'inactive'" :label="$s->is_active ? __('Active') : __('Inactive')" /></td>
                 </tr>
               @endforeach

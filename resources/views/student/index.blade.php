@@ -6,7 +6,7 @@
   // One small coloured chip per service; the chip is the on / off switch.
   $serviceNames = ['daycare' => __('Daycare')] + \App\Models\Student::foodServices() + ['transport' => __('Transport')];
   $services = collect($serviceNames)->map(fn ($name, $key) => [\App\Support\Ui::icon($key), $name])->all();
-  $serviceNames += ['one_to_one' => __('1-to-1')];
+  $serviceNames += ['one_to_one' => __('1-to-1')] + (\App\Models\SecondaryClass::ready() ? ['secondary' => __('Secondary')] : []);
 @endphp
 
 @section('body')
@@ -24,6 +24,7 @@
     ['tea_break', __('Tea break')],
     ['transport', __('Transport students')],
     ['one_to_one', __('1-to-1 students')],
+    ...(\App\Models\SecondaryClass::ready() ? [['secondary', __('Secondary students')]] : []),
   ] as [$key, $label])
     <x-stat-card :icon="$key" :label="$label" :value="$totals[$key]" :href="$service !== $key ? route('student.index', ['service' => $key]) : route('student.index')" :active="$service === $key" :sub="$service === $key ? __('Showing only these') : __('Tap to show only these')" />
   @endforeach
@@ -31,12 +32,18 @@
 </div>
 
 <x-filter-row table="#student-table" :placeholder="__('Search by name, parent, school...')">
-  <form method="GET" action="{{ route('student.index') }}">
+  <form method="GET" action="{{ route('student.index') }}" class="d-flex gap-2">
     <select name="service" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Services') }}">
       <option value="">{{ __('All services') }}</option>
       @foreach ($serviceNames as $key => $name)
         <option value="{{ $key }}" @selected($service === $key)>{{ $name }}</option>
       @endforeach
+    </select>
+    <select name="level" class="form-select" onchange="this.form.submit()" aria-label="{{ __('Level') }}">
+      <option value="">{{ __('All levels') }}</option>
+      <option value="primary" @selected($level === 'primary')>{{ __('Primary (Year 1 – 6)') }}</option>
+      <option value="secondary" @selected($level === 'secondary')>{{ __('Secondary (Form 1 – 6)') }}</option>
+      @foreach (\App\Models\Student::LEVELS as $n => $name)<option value="{{ $n }}" @selected((string) $level === (string) $n)>{{ __($name) }}</option>@endforeach
     </select>
   </form>
 </x-filter-row>
@@ -75,7 +82,7 @@
             </td>
             @allbranches<td>{{ $s->branch?->name }}</td>@endallbranches
             <td>
-              {{ $s->school->name ?? '-' }}@if ($s->level) <span class="tb-dot">·</span> {{ __('Year') }} {{ $s->level }}@endif
+              {{ $s->school->name ?? '-' }}@if ($s->level) <span class="tb-dot">·</span> {{ $s->levelName() }}@endif
             </td>
             <td>{{ $s->class }}</td>
             <td>
@@ -92,6 +99,9 @@
                 @endforeach
                 @if ($s->oneToOneClasses->isNotEmpty())
                   <span class="tb-svc tb-svc-one_to_one is-on" title="{{ __('1-to-1') }}: {{ $s->oneToOneClasses->count() }}" aria-label="{{ __('1-to-1') }}: {{ $s->oneToOneClasses->count() }}" role="img"><i class="fa-solid {{ \App\Support\Ui::icon('one_to_one') }}"></i>@if ($s->oneToOneClasses->count() > 1)<small>{{ $s->oneToOneClasses->count() }}</small>@endif</span>
+                @endif
+                @if ($s->secondaryCount)
+                  <span class="tb-svc tb-svc-secondary is-on" title="{{ __('Secondary') }}: {{ $s->secondaryCount }}" aria-label="{{ __('Secondary') }}: {{ $s->secondaryCount }}" role="img"><i class="fa-solid {{ \App\Support\Ui::icon('secondary') }}"></i>@if ($s->secondaryCount > 1)<small>{{ $s->secondaryCount }}</small>@endif</span>
                 @endif
               </span>
             </td>

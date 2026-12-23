@@ -63,7 +63,7 @@
 <script>
   window.tbCalendar = (function () {
     var el = document.getElementById('pickCalendar'), grid = el.querySelector('[data-cal-grid]'), nav = el.querySelector('[data-cal-weeknav]');
-    var DAYS = {!! json_encode($calDays) !!}, FIRST = 9 * 60, LAST = 21 * 60, LESSON = 90;
+    var DAYS = {!! json_encode($calDays) !!}, FIRST = 9 * 60, LAST = 21 * 60, LESSON = 90;   // LESSON: minutes (opt.lesson, 120 for secondary)
     var HELP = { weekly: @json(__('Click a free time: each lesson is 1h30. Click more days for the same time.')), week: @json(__('Click a free time on the day of the make-up.')) };
     var opt = null, busy = [], monday = null, pending = null;
     var T = { chosen: @json(__('Chosen')), free: @json(__('free')), freeAt: @json(__('Free teachers at :time:')), none: @json(__('No teacher is free at this time.')), allHelp: @json(__('No teacher chosen: each time shows how many teachers are free. Click one to choose the teacher.')) };
@@ -133,13 +133,13 @@
       grid.innerHTML = html + '</tbody>';
     }
     function load(show) {
-      var q = { all: opt.all ? 1 : 0, teacher_id: opt.teacherId || '', student_id: opt.studentId || '', from: opt.week ? dateOf(1) : (opt.from || ''), except: opt.except || '', except_makeup: opt.exceptMakeup || '', week: opt.week ? 1 : 0 };
+      var q = { except_secondary: opt.exceptSecondary || '', all: opt.all ? 1 : 0, teacher_id: opt.teacherId || '', student_id: opt.studentId || '', from: opt.week ? dateOf(1) : (opt.from || ''), except: opt.except || '', except_makeup: opt.exceptMakeup || '', week: opt.week ? 1 : 0 };
       if (opt.week) el.querySelector('[data-cal-range]').textContent = dateOf(1).split('-').reverse().slice(0, 2).join('/') + ' – ' + dateOf(6).split('-').reverse().slice(0, 2).join('/');
       fetch(el.dataset.busyUrl + '?' + new URLSearchParams(q), { headers: { Accept: 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (data) { busy = data; draw(); if (show) bootstrap.Modal.getOrCreateInstance(el).show(); });
     }
-    function setHelp() { el.querySelector('[data-cal-help]').textContent = opt.readOnly ? '' : (opt.all ? T.allHelp : (opt.week ? HELP.week : HELP.weekly)); }
+    function setHelp() { el.querySelector('[data-cal-help]').textContent = opt.readOnly ? '' : (opt.all ? T.allHelp : (opt.week ? HELP.week : (opt.help || HELP.weekly))); }
     allBox.addEventListener('change', function () { opt.all = allBox.checked; freeBox.style.display = 'none'; pending = null; setHelp(); load(false); });
     freeBox.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cal-teacher-pick]');
@@ -174,6 +174,7 @@
     return {
       open: function (o) {
         opt = o;
+        LESSON = o.lesson || 90;
         el.querySelector('[data-cal-teacher]').textContent = o.teacherName ? '· ' + o.teacherName : '';
         o.all = !o.readOnly && !o.teacherId;
         el.querySelector('[data-cal-allwrap]').style.display = o.teacherId && o.teachers ? '' : 'none';

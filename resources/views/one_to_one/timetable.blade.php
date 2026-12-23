@@ -25,14 +25,14 @@
     <button type="button" class="btn btn-sm btn-outline-secondary mb-0" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>{{ __('Print') }}</button>
   </div>
 </x-page-header>
-<div class="tb-stats mb-4">
-  @foreach ([
-    [__('This week'), __(':n lesson(s)', ['n' => $weekLessons]), 'fa-calendar-week'],
-    [$monthName, __(':n lesson(s)', ['n' => $thisMonth]), 'fa-calendar-days'],
-  ] + ($admin && $clashCount ? [[__('Time clash'), __(':n lesson(s)', ['n' => $clashCount]), 'fa-triangle-exclamation']] : []) as [$label, $value, $icon])
-    <x-stat-card :icon="$icon" :label="$label" :value="$value" :class="$icon === 'fa-triangle-exclamation' ? 'tb-stat-warn' : ''" />
-  @endforeach
+{{-- Same four cards as the secondary timetable: this week, this month, students, then Time clash. --}}
+<div class="tb-stats tb-stats-4 mb-4">
+  <x-stat-card icon="fa-calendar-week" :label="__('This week')" :value="__(':n lesson(s)', ['n' => $weekLessons])" />
+  <x-stat-card icon="fa-calendar-days" :label="$monthName" :value="__(':n lesson(s)', ['n' => $thisMonth])" />
+  <x-stat-card icon="students" :label="__('Students')" :value="$students" />
+  <x-stat-card icon="fa-triangle-exclamation" :label="__('Time clash')" :value="__(':n lesson(s)', ['n' => $clashCount])" :class="$clashCount ? 'tb-stat-warn' : ''" />
 </div>
+@if ($admin)@include('one_to_one._load', ['route' => 'one_to_one_timetable'])@endif
 
 <div>
   <div>

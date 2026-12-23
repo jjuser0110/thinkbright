@@ -24,4 +24,7 @@
     </form>
     <a href="{{ route('attendance.take', [$type, $class->id, $day]) }}?back={{ urlencode($back) }}" class="text-xs text-secondary" title="{{ __('Add a note') }}"><i class="fa-regular fa-note-sticky me-1"></i>{{ $mark?->note ? __('Note').' ✓' : __('Note') }}</a>
   </div>
+@else
+  {{-- A group class: the whole list on its own page. --}}
+  <a href="{{ route('attendance.take', [$type, $class->id, $day]) }}?back={{ urlencode($back) }}" class="btn btn-sm {{ $mark ? 'btn-outline-success' : 'btn-primary' }} mb-0" id="{{ $anchor }}"><i class="fa-solid {{ $mark ? 'fa-check' : 'fa-clipboard-check' }} me-1"></i>{{ $mark ? __('Marked · change') : __('Take attendance') }}</a>
 @endif

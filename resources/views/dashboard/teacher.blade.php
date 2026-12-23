@@ -7,6 +7,7 @@
 <div class="tb-stats">
   @foreach ([
     ['fa-chalkboard-user', __('My 1-to-1 classes'), $classCount, route('my_classes.index')],
+    ...($secondaryCount ? [[\App\Support\Ui::icon('secondary'), __('My secondary classes'), $secondaryCount, route('my_classes.index').'#secondary']] : []),
     ['fa-sack-dollar', __('Commission this month'), 'RM '.number_format($commission, 2), route('my_classes.index')],
     ['fa-person-walking-luggage', __('Pending leave'), $pendingLeave, route('my_leave.index')],
   ] as [$icon, $label, $value, $link])
@@ -21,7 +22,7 @@
   <div class="col-lg-5">
     <div class="card h-100">
       <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-        <h6 class="tb-card-title">{{ __('Upcoming 1-to-1 classes') }}</h6>
+        <h6 class="tb-card-title">{{ __('Upcoming classes') }} <span class="text-xs text-secondary fw-normal">· {{ __('next 7 days') }}</span></h6>
         <a href="{{ route('my_classes.index') }}" class="text-sm">{{ __('My classes') }}</a>
       </div>
       <div class="card-body">

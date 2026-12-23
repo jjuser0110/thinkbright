@@ -59,6 +59,7 @@ class FeeBreakdown
             'lunch' => self::withMeals($perDay((bool) $student->lunch, (float) $student->lunch_fee, 'lunch'), $single['lunch']),
             'tea_break' => self::withMeals($perDay((bool) $student->tea_break, (float) $student->tea_break_fee, 'tea_break'), $single['tea_break']),
             'one_to_one' => self::oneToOne($student, $start, $end, $byAttendance),
+            'secondary' => self::secondary($student, $start->year, $start->month),
         ];
     }
 
@@ -78,7 +79,7 @@ class FeeBreakdown
     }
 
     /** Where the money of a bill comes from, in the order of the reports. */
-    public const SERVICES = ['daycare' => 'Daycare'] + self::FOOD + ['food' => 'Bath & meals, not split', 'one_to_one' => '1-to-1', 'transport' => 'Transport', 'other' => 'Deposit, material & others'];
+    public const SERVICES = ['daycare' => 'Daycare'] + self::FOOD + ['food' => 'Bath & meals, not split', 'one_to_one' => '1-to-1', 'secondary' => 'Secondary class', 'transport' => 'Transport', 'other' => 'Deposit, material & others'];
 
     /**
      * A bill's total split by service (key of SERVICES => amount). Food that can not be split is 'food';
@@ -88,7 +89,7 @@ class FeeBreakdown
      */
     public static function services(\App\Models\Account $account): array
     {
-        $parts = ['daycare' => (float) $account->tuition, 'one_to_one' => (float) $account->one_to_one, 'transport' => (float) $account->transport]
+        $parts = ['daycare' => (float) $account->tuition, 'one_to_one' => (float) $account->one_to_one, 'secondary' => (float) $account->secondary, 'transport' => (float) $account->transport]
             + (self::splitFood($account) ?? ['food' => (float) $account->food]);
         $parts['other'] = round((float) $account->total - array_sum($parts), 2);
 
@@ -149,6 +150,18 @@ class FeeBreakdown
         $fee ??= ['amount' => 0.0, 'daily' => 0.0, 'days' => null, 'absent' => 0, 'monthly' => 0.0];
 
         return ['amount' => round($fee['amount'] + $sum, 2), 'meals' => $meals, 'meals_total' => $sum] + $fee;
+    }
+
+    /** One line per secondary class the student is in for at least part of the month: its full monthly fee. */
+    private static function secondary(Student $student, int $year, int $month): array
+    {
+        if (! \App\Models\SecondaryClass::ready()) {
+            return [];
+        }
+
+        return \App\Models\SecondaryEnrolment::allBranches()->with('secondaryClass')->where('student_id', $student->id)->inMonth($year, $month)->get()
+            ->pluck('secondaryClass')->filter(fn ($c) => $c && $c->is_active)->unique('id')
+            ->map(fn ($c) => ['subject' => $c->subject, 'level' => $c->levelName(), 'amount' => (float) $c->monthly_fee])->values()->all();
     }
 
     /** One line per 1-to-1 class running in the month. */

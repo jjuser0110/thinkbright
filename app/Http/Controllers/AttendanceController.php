@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** Attendance for 1-to-1 class sessions. */
+/** Attendance for 1-to-1 and secondary class sessions. */
 class AttendanceController extends Controller
 {
     /** Admin: sessions of the month (marked or not) and each student's attendance rate. */
@@ -20,12 +20,19 @@ class AttendanceController extends Controller
         $request->validate(['month' => ['nullable', 'date_format:Y-m'], 'teacher_id' => ['nullable', 'integer']]);
         $month = Carbon::parse(($request->input('month') ?: now()->format('Y-m')).'-01');
         $teacherId = $request->integer('teacher_id') ?: null;
+        if (! $request->user()->isAdmin()) {
+            $teacherId = $request->user()->id; // a teacher: only their own classes
+        }
         $show = $request->input('show', 'all');
+        // Two tabs: 1-to-1 (default) and Secondary.
+        $type = $request->query('type') === 'secondary' && \App\Models\SecondaryClass::ready() ? 'secondary' : 'one-to-one';
 
         $from = $month->copy()->startOfMonth();
         $to = $month->copy()->endOfMonth()->min(today());
-        $classes = $this->classesOf($teacherId);
+        $classes = $this->classesOf($teacherId)->filter(fn ($c) => ClassSessions::typeOf($c) === $type)->values();
         $sessions = $to->gte($from) ? ClassSessions::between($classes, $from, $to) : collect();
+        // Secondary make-ups: lessons moved / covered and the make-up days (a teacher: also lessons they cover).
+        $sessions = $to->gte($from) ? \App\Models\SecondaryMakeup::adjust($sessions, $teacherId, $from, $to, $type) : $sessions;
         $marks = ClassSessions::marks($sessions);
 
         $rows = $sessions->map(function ($s) use ($marks) {
@@ -40,6 +47,7 @@ class AttendanceController extends Controller
 
         $students = ClassAttendance::with('student')
             ->whereBetween('date', [$from->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->where('attendable_type', ClassSessions::TYPES[$type])
             ->when($teacherId, fn ($q) => $q->where(function ($w) use ($classes) {
                 foreach ($classes->groupBy(fn ($c) => get_class($c)) as $type => $items) {
                     $w->orWhere(fn ($x) => $x->where('attendable_type', $type)->whereIn('attendable_id', $items->pluck('id')));
@@ -62,6 +70,7 @@ class AttendanceController extends Controller
             'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             'teacherId' => $teacherId,
             'show' => $show,
+            'type' => $type,
         ]);
     }
 
@@ -123,24 +132,30 @@ class AttendanceController extends Controller
         ]));
     }
 
-    /** Running 1-to-1 classes (of one teacher, or all), in the current branch. */
+    /** Running 1-to-1 and secondary classes (of one teacher, or all), in the current branch. */
     private function classesOf(?int $teacherId)
     {
         return OneToOneClass::with(['teacher', 'student'])->where('is_active', true)
-            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get();
+            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get()
+            ->concat(\App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::with('teacher')->where('is_active', true)
+                ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get() : []);
     }
 
     /** The class and date in the URL, after checking the user may mark it and it really meets that day. */
     private function session(Request $request, string $type, int $id, string $date): array
     {
+        abort_if($type === 'secondary' && ! \App\Models\SecondaryClass::ready(), 404);
         $model = ClassSessions::TYPES[$type];
         $class = $model::findOrFail($id); // other branches are hidden, so 404
         $user = $request->user();
-        abort_unless($user->isAdmin() || (int) $class->teacher_id === $user->id, 403);
-
         $day = Carbon::parse($date)->startOfDay();
+        // A secondary lesson may be taught by a cover / make-up teacher.
+        $teacherOn = $class instanceof \App\Models\SecondaryClass ? \App\Models\SecondaryMakeup::teacherOn($class, $day) : $class->teacher_id;
+        abort_unless($user->isAdmin() || (int) $class->teacher_id === $user->id || (int) $teacherOn === $user->id, 403);
+
         abort_if($day->isFuture(), 422, __('You cannot take attendance for a future date.'));
-        abort_unless(ClassSessions::meetsOn($class, $day), 404);
+        abort_unless(ClassSessions::meetsOn($class, $day)
+            || ($class instanceof \App\Models\SecondaryClass && \App\Models\SecondaryMakeup::classMakeupOn($class, $day)), 404);
 
         return [$class, $day];
     }
@@ -152,6 +167,6 @@ class AttendanceController extends Controller
             return $back;
         }
 
-        return $request->user()->isAdmin() ? route('attendance.index') : route('my_classes.index');
+        return route('attendance.index', $request->route('type') === 'secondary' ? ['type' => 'secondary'] : []);
     }
 }

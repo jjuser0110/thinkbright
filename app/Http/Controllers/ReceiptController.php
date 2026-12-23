@@ -18,6 +18,7 @@ class ReceiptController extends Controller
         'tuition' => 'Tuition',
         'tuition_extra' => 'TT Add',
         'one_to_one' => '1-to-1 Class',
+        'secondary' => 'Secondary Class',
         'food' => 'Bath & Lunch',
         'transport' => 'Transport',
         'transport_extra' => 'Transport Add',
@@ -84,6 +85,18 @@ class ReceiptController extends Controller
                   break;
                 case "one_to_one":
                   $item_name = "1-to-1 Class";
+                  break;
+                case "secondary":
+                  $item_name = "Secondary Class";
+                  // The subjects of that month, e.g. "Secondary Class (Maths, Science)".
+                  if ($account->student && $account->month) {
+                      $subjects = collect(\App\Support\FeeBreakdown::for($account->student, (int) $account->month->year, (int) $account->month->month)['secondary'] ?? [])->pluck('subject')->unique()->implode(', ');
+                      $item_name .= $subjects !== '' ? " ($subjects)" : "";
+                      // Lessons with no make-up taken off, e.g. " - no make-up Maths 03 Mar -RM40.00".
+                      foreach (\App\Models\SecondaryMakeup::deductionsFor($account->student->id, (int) $account->month->year, (int) $account->month->month) as $d) {
+                          $item_name .= ' - '.__('no make-up').' '.$d['subject'].' '.$d['date']->format('d M').' -RM'.number_format($d['amount'], 2);
+                      }
+                  }
                   break;
                 case "food":
                     $item_name = "Bath & Lunch";

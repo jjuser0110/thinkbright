@@ -69,6 +69,7 @@ class OneToOneTimetableController extends Controller
             'weekStart' => $monday,
             'weekLessons' => $rows->where('kind', '!=', 'leave')->count(),
             'clashCount' => count($clashes),
+            'students' => $classes->pluck('student_id')->unique()->count(),
         ]);
     }
 }

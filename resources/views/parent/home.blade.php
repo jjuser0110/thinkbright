@@ -8,41 +8,39 @@
   <div class="card"><div class="card-body"><x-empty :message="__('No children are linked to this login yet. Please contact the centre.')" icon="students" /></div></div>
 @else
 @if ($children->count() > 1)
-  <div class="btn-group mb-4 flex-wrap" role="group" aria-label="{{ __('Child') }}">
+  <div class="btn-group mb-4 flex-wrap tb-seg" role="group" aria-label="{{ __('Child') }}">
     @foreach ($children as $c)
-      <a href="{{ route('parent.home', ['child' => $c->id]) }}" class="btn btn-sm mb-0 {{ $c->id === $child->id ? 'bg-gradient-primary text-white' : 'btn-outline-secondary' }}">{{ $c->name }}</a>
+      <a href="{{ route('parent.home', ['child' => $c->id]) }}" class="btn btn-sm mb-0 {{ $c->id === $child->id ? 'is-on' : '' }}">{{ $c->name }}</a>
     @endforeach
   </div>
 @endif
 
 {{-- The timetable is for 1-to-1 and make-up lessons: hidden for a child without any. --}}
 @php $showTimetable = $hasOneToOne || $makeups->isNotEmpty() || $week->flatten(1)->isNotEmpty(); @endphp
-{{-- Child header: name, the services the child takes (same gradient icons as the Students page), and links to each section below. --}}
+{{-- Child header: name, the services the child takes (same gradient icons as the Students page) and Apply leave; tabs below show one section at a time. --}}
 <div class="card mb-4">
   <div class="card-body p-3 d-flex flex-wrap align-items-center gap-3">
     <x-service-icon service="students" />
     <div class="me-auto">
       <h5 class="mb-0">{{ $child->name }}@if ($child->c_name) <span class="text-secondary">{{ $child->c_name }}</span>@endif</h5>
       <div class="d-flex flex-wrap gap-3 text-sm text-secondary mt-1">
-        @foreach ([['daycare', __('Daycare'), $child->daycare], ['one_to_one', __('1-to-1'), $hasOneToOne], ...collect(\App\Models\Student::foodServices())->map(fn ($n, $k) => [$k, $n, $child->{$k}])->values(), ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
+        @foreach ([['daycare', __('Daycare'), $child->daycare], ['one_to_one', __('1-to-1'), $hasOneToOne], ['secondary', __('Secondary'), \App\Models\SecondaryClass::ready() && $child->secondaryEnrolments()->allBranches()->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))->exists()], ...collect(\App\Models\Student::foodServices())->map(fn ($n, $k) => [$k, $n, $child->{$k}])->values(), ['transport', __('Transport'), $child->transport]] as [$key, $label, $taken])
           @if ($taken)<span><i class="fa-solid {{ \App\Support\Ui::icon($key) }} tb-yes me-1"></i>{{ $label }}</span>@endif
         @endforeach
       </div>
     </div>
-  </div>
-  <div class="card-footer pt-0 pb-3 px-3">
-    <nav class="tb-page-tabs mb-0" aria-label="{{ __('My children') }}">
-      @if ($showTimetable)<a href="#timetable"><i class="fa-solid {{ \App\Support\Ui::icon('timetable') }} me-1"></i>{{ __('Timetable') }}</a>@endif
-      <a href="#leave"><i class="fa-solid {{ \App\Support\Ui::icon('leave') }} me-1"></i>{{ __('Apply leave') }}</a>
-      <a href="#comments"><i class="fa-solid fa-comment me-1"></i>{{ __('Teacher comments') }}</a>
-      <a href="#fees"><i class="fa-solid {{ \App\Support\Ui::icon('fees') }} me-1"></i>{{ __('Monthly fees') }}</a>
-      <a href="#attendance"><i class="fa-solid {{ \App\Support\Ui::icon('attendance') }} me-1"></i>{{ __('Attendance') }}</a>
-    </nav>
+    <a href="#leave" data-tab="leave" class="btn bg-gradient-primary btn-sm mb-0"><i class="fa-solid {{ \App\Support\Ui::icon('leave') }} me-1"></i>{{ __('Apply leave') }}</a>
   </div>
 </div>
+<nav class="tb-page-tabs" id="child-tabs" aria-label="{{ __('My children') }}">
+  @if ($showTimetable)<a href="#timetable" data-tab="timetable"><i class="fa-solid {{ \App\Support\Ui::icon('timetable') }} me-1"></i>{{ __('Timetable') }}</a>@endif
+  <a href="#attendance" data-tab="attendance"><i class="fa-solid {{ \App\Support\Ui::icon('attendance') }} me-1"></i>{{ __('Attendance') }}</a>
+  <a href="#fees" data-tab="fees"><i class="fa-solid {{ \App\Support\Ui::icon('fees') }} me-1"></i>{{ __('Monthly fees') }}</a>
+  <a href="#comments" data-tab="comments"><i class="fa-solid fa-comment me-1"></i>{{ __('Teacher comments') }}</a>
+</nav>
 
 @if ($showTimetable)
-<div class="card mb-4" id="timetable">
+<div class="card mb-4" id="timetable" data-panel="timetable">
   <div class="card-header pb-0 d-flex justify-content-between align-items-start">
     <h6 class="tb-card-title">{{ __('Weekly timetable') }}</h6>
     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -62,10 +60,10 @@
 </div>
 @endif
 
-<div class="row g-4">
-  <div class="col-lg-5">
+<div>
+  <div>
     {{-- Leave --}}
-    <div class="card mb-4" id="leave">
+    <div class="card mb-4" id="leave" data-panel="leave">
       <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Apply leave for :name', ['name' => $child->name]) }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('parent.leave.store', $child->id) }}">
@@ -116,11 +114,11 @@
     </div>
   </div>
 
-  <div class="col-lg-7">
-    <div id="comments">@include('student._comments')</div>
+  <div>
+    <div id="comments" data-panel="comments">@include('student._comments')</div>
 
     {{-- Bills --}}
-    <div class="card mb-4" id="fees">
+    <div class="card mb-4" id="fees" data-panel="fees">
       <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Monthly fees') }}</h6></div>
       <div class="card-body">
         @forelse ($bills as $b)
@@ -139,7 +137,7 @@
     </div>
 
     {{-- Attendance --}}
-    <div class="card mb-4" id="attendance">
+    <div class="card mb-4" id="attendance" data-panel="attendance">
       <div class="card-header pb-0">
         <h6 class="tb-card-title">{{ __('Attendance') }}</h6>
         <p class="text-xs text-secondary mb-0">{{ __('Last 2 months') }}</p>
@@ -162,6 +160,24 @@
 
 @push('scripts')
 <script>
+  // Tabs: one section at a time; the tab is kept in the address (#fees) and when switching child.
+  (function () {
+    var panels = document.querySelectorAll('[data-panel]');
+    if (!panels.length) return;
+    var first = document.querySelector('#child-tabs [data-tab]').dataset.tab;
+    function show(name) {
+      if (!document.querySelector('[data-panel="' + name + '"]')) name = first;
+      panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+      document.querySelectorAll('#child-tabs [data-tab]').forEach(function (a) { a.classList.toggle('active', a.dataset.tab === name); });
+      document.querySelectorAll('.tb-seg a[href]').forEach(function (a) { a.href = a.href.split('#')[0] + '#' + name; });
+      history.replaceState(null, '', '#' + name);
+    }
+    document.querySelectorAll('[data-tab]').forEach(function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.tab); });
+    });
+    show(@json($errors->any() ? 'leave' : null) || location.hash.slice(1) || first);
+  })();
+
   document.querySelectorAll('[data-receipt]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       $.post(btn.dataset.receipt, {_token: '{{ csrf_token() }}'}, function (data) { pdf_generate(data); });

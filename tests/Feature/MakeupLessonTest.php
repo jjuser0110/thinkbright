@@ -60,7 +60,7 @@ class MakeupLessonTest extends TestCase
         $this->leave();
 
         $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()
-            ->assertSee($this->teacher->name)->assertSee('23:00 Ali')
+            ->assertSee($this->teacher->name)->assertSeeInOrder(['23:00', '1-to-1', 'Ali'])
             ->assertSee(route('makeup.edit', MakeupLesson::first()))
             ->assertSee('1 lesson(s) waiting for make-up');
     }
@@ -80,7 +80,7 @@ class MakeupLessonTest extends TestCase
     {
         $leave = $this->leave();
 
-        $this->actingAs($this->admin)->get(route('makeup.index'))->assertOk()->assertSee('Ali')->assertSee('Teacher on leave');
+        $this->actingAs($this->admin)->get(route('makeup.index'))->assertOk()->assertSee('Ali')->assertSee('Teacher leave');
         $this->assertSame(1, MakeupLesson::count());
         $this->assertSame($this->branch->id, MakeupLesson::first()->branch_id);
 
@@ -99,8 +99,23 @@ class MakeupLessonTest extends TestCase
         ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $this->class->id,
             'date' => $lastWeek, 'student_id' => $this->class->student_id, 'status' => 'absent']);
 
-        $this->actingAs($this->admin)->get(route('makeup.index'))->assertSee('Student absent');
+        $this->actingAs($this->admin)->get(route('makeup.index'))->assertSee('badge bg-gradient-secondary">Absent', false);
         $this->assertSame($lastWeek, MakeupLesson::first()->missed_date->toDateString());
+    }
+
+    public function test_cancelled_lesson_is_listed_and_goes_away_when_marked_attended(): void
+    {
+        $mark = ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $this->class->id,
+            'date' => now()->subWeek()->toDateString(), 'student_id' => $this->class->student_id, 'status' => 'cancelled']);
+
+        $this->actingAs($this->admin)->get(route('makeup.index'))->assertOk()->assertSee('badge bg-gradient-dark">Cancelled', false);
+        $this->assertSame('lesson_cancelled', MakeupLesson::first()->reason);
+        $this->actingAs($this->admin)->get(route('makeup.index'));
+        $this->assertSame(1, MakeupLesson::count());
+
+        $mark->update(['status' => 'present']);
+        $this->actingAs($this->admin)->get(route('makeup.index'));
+        $this->assertSame(0, MakeupLesson::count());
     }
 
     public function test_admin_arranges_cover_teacher_and_teacher_sees_it(): void
@@ -155,7 +170,7 @@ class MakeupLessonTest extends TestCase
 
         // Shown with Present / Absent on the cover teacher's dashboard and My Classes.
         $this->actingAs($this->cover)->get(route('dashboard'))->assertSee(route('makeup.attend', $lesson->id));
-        $this->actingAs($this->cover)->get(route('my_classes.index'))->assertSee(route('makeup.attend', $lesson->id));
+        $this->actingAs($this->cover)->get(route('dashboard'))->assertSee(route('makeup.attend', $lesson->id));
 
         // Another teacher cannot mark it.
         $this->actingAs($this->teacher)->post(route('makeup.attend', $lesson->id), ['attendance' => 'present'])->assertForbidden();

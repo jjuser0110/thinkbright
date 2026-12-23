@@ -8,17 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A missed 1-to-1 lesson and how it is made up. Rows are found by sync(): from approved
- * teacher leave, and from students marked Absent / On leave. The admin only picks the plan.
+ * teacher leave, and from lessons marked Absent / On leave / Cancelled. The admin only picks the plan.
  */
 class MakeupLesson extends Model
 {
     use Concerns\BelongsToBranch;
 
-    public const REASONS = ['teacher_leave' => 'Teacher on leave', 'student_absent' => 'Student absent'];
+    public const REASONS = ['teacher_leave' => 'Teacher on leave', 'student_leave' => 'Student on leave', 'student_absent' => 'Student absent', 'lesson_cancelled' => 'Lesson cancelled'];
+
+    /** Short tag for lists: [label, colour class]. */
+    public const REASON_TAGS = ['teacher_leave' => ['Teacher leave', 'bg-gradient-warning'], 'student_leave' => ['Student leave', 'bg-gradient-info'],
+        'student_absent' => ['Absent', 'bg-gradient-secondary'], 'lesson_cancelled' => ['Cancelled', 'bg-gradient-dark']];
 
     public const PLANS = ['makeup' => 'Make-up on another day', 'cover' => 'Cover teacher, same time', 'none' => 'Cancel, no make-up'];
 
-    public const STATUSES = ['waiting' => 'Waiting', 'scheduled' => 'Scheduled', 'done' => 'Done', 'skipped' => 'Cancelled'];
+    public const STATUSES = ['waiting' => 'To arrange', 'scheduled' => 'Arranged', 'done' => 'Done', 'skipped' => 'No make-up'];
 
     /** How far back sync() looks for missed lessons. */
     public const LOOK_BACK_DAYS = 60;
@@ -47,7 +51,20 @@ class MakeupLesson extends Model
     public static function deductionsFor(int $studentId, int $year, int $month): float
     {
         return (float) self::allBranches()->where('student_id', $studentId)->where('plan', 'none')
-            ->where('apply_month', sprintf('%04d-%02d', $year, $month))->sum('deduct_amount');
+            ->where('apply_month', sprintf('%04d-%02d', $year, $month))->get()
+            ->reject(fn (self $m) => $m->alreadyOffBill())->sum('deduct_amount');
+    }
+
+    /**
+     * True when the missed month's bill already leaves this lesson out: bills go by attendance and
+     * the lesson is marked Cancelled (see FeeBreakdown). It must not be deducted a second time.
+     */
+    public function alreadyOffBill(): bool
+    {
+        return Setting::billByAttendance()
+            && ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)
+                ->where('attendable_id', $this->one_to_one_class_id)->where('status', 'cancelled')
+                ->whereDate('date', $this->missed_date)->exists();
     }
 
     public function oneToOneClass()
@@ -120,12 +137,13 @@ class MakeupLesson extends Model
             }
         }
 
-        // 2. Student marked Absent or On leave.
+        // 2. Student marked Absent or On leave, or the lesson marked Cancelled.
         $marks = ClassAttendance::with('attendable')->where('attendable_type', OneToOneClass::class)
-            ->whereIn('status', ['absent', 'leave'])->whereDate('date', '>=', $from)->get();
+            ->whereIn('status', ['absent', 'leave', 'cancelled'])->whereDate('date', '>=', $from)->get();
         foreach ($marks as $mark) {
             if ($mark->attendable) {
-                $found[] = self::listMissed($mark->attendable, $mark->date->toDateString(), 'student_absent', null);
+                $found[] = self::listMissed($mark->attendable, $mark->date->toDateString(),
+                    ['cancelled' => 'lesson_cancelled', 'leave' => 'student_leave'][$mark->status] ?? 'student_absent', null);
             }
         }
 
@@ -159,6 +177,8 @@ class MakeupLesson extends Model
         $row = self::firstOrNew(['one_to_one_class_id' => $class->id, 'missed_date' => $date]);
         if (! $row->exists) {
             $row->fill(['student_id' => $class->student_id, 'reason' => $reason, 'leave_application_id' => $leaveId, 'status' => 'waiting'])->save();
+        } elseif ($row->status === 'waiting' && $row->reason !== $reason && $reason !== 'teacher_leave' && $row->reason !== 'teacher_leave') {
+            $row->update(['reason' => $reason]); // the mark changed (e.g. Absent → On leave)
         }
 
         return $row->id;

@@ -9,13 +9,13 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Class sessions: each date a 1-to-1 class meets, worked out from its weekly day.
- * A session is ['date' => Carbon, 'class' => OneToOneClass].
+ * Class sessions: each date a 1-to-1 or secondary class meets, worked out from its weekly day.
+ * A session is ['date' => Carbon, 'class' => OneToOneClass|SecondaryClass].
  */
 class ClassSessions
 {
     /** URL type name => model class. */
-    public const TYPES = ['one-to-one' => OneToOneClass::class];
+    public const TYPES = ['one-to-one' => OneToOneClass::class, 'secondary' => \App\Models\SecondaryClass::class];
 
     /** Sessions of the given classes from $from to $to (both days included), sorted by date and time. */
     public static function between(iterable $classes, CarbonInterface $from, CarbonInterface $to): Collection
@@ -33,18 +33,31 @@ class ClassSessions
     }
 
     /** True when the class has a session on that date. */
-    public static function meetsOn(OneToOneClass $class, CarbonInterface $date): bool
+    public static function meetsOn(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): bool
     {
-        if (! in_array($date->dayOfWeekIso, ClassClash::daysOf($class), true)) {
+        if ($date->dayOfWeekIso !== (int) $class->day) {
             return false;
         }
 
         return (! $class->start_date || $class->start_date->lte($date)) && (! $class->end_date || $class->end_date->gte($date));
     }
 
-    /** Students expected at a session: the 1-to-1 student. */
-    public static function students(OneToOneClass $class, CarbonInterface $date): Collection
+    /**
+     * Students expected at a session: the 1-to-1 student, or those in the secondary class that day
+     * plus students joining it for a make-up (each has makeup_guest set). On a whole-class make-up day:
+     * the students of the missed lesson.
+     */
+    public static function students(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): Collection
     {
+        if ($class instanceof \App\Models\SecondaryClass) {
+            if (! self::meetsOn($class, $date) && $m = \App\Models\SecondaryMakeup::classMakeupOn($class, $date)) {
+                return $class->studentsOn($m->missed_date);
+            }
+
+            return $class->studentsOn($date)->concat(\App\Models\SecondaryMakeup::guestsOn($class, $date)->each(fn ($s) => $s->makeup_guest = true))
+                ->unique('id')->sortBy('name')->values();
+        }
+
         return collect([$class->student])->filter();
     }
 
@@ -54,26 +67,32 @@ class ClassSessions
      */
     public static function recentFor(int $teacherId, int $days = 7): Collection
     {
-        $classes = OneToOneClass::with('student')->where('is_active', true)->where('teacher_id', $teacherId)->get();
+        $classes = OneToOneClass::with('student')->where('is_active', true)->where('teacher_id', $teacherId)->get()
+            ->concat(\App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::where('is_active', true)->where('teacher_id', $teacherId)->get() : []);
         // Days the teacher was on approved leave are left out (the cover / make-up teacher marks those).
         $leave = \App\Models\LeaveApplication::allBranches()->where('user_id', $teacherId)->where('status', 'approved')
             ->whereDate('end_date', '>=', today()->subDays($days))->whereDate('start_date', '<=', today())->get();
         $sessions = self::between($classes, today()->subDays($days), today())
             ->reject(fn ($s) => $leave->contains(fn ($l) => $s['date']->between($l->start_date, $l->end_date)))->values();
+        // Secondary: lessons moved / covered, and the make-up and cover lessons this teacher teaches.
+        $sessions = \App\Models\SecondaryMakeup::adjust($sessions, $teacherId, today()->subDays($days), today());
         $marks = self::marks($sessions);
 
         return $sessions->map(fn ($s) => $s + ['marked' => $marks->get(self::key(get_class($s['class']), $s['class']->id, $s['date']), collect())])
             ->reverse()->values();
     }
 
-    public static function typeOf(OneToOneClass $class): string
+    public static function typeOf(\Illuminate\Database\Eloquent\Model $class): string
     {
-        return 'one-to-one';
+        return $class instanceof \App\Models\SecondaryClass ? 'secondary' : 'one-to-one';
     }
 
     /** Short name for lists: "Subject (1-to-1, Student)". */
-    public static function title(OneToOneClass $class): string
+    public static function title(\Illuminate\Database\Eloquent\Model $class): string
     {
+        if ($class instanceof \App\Models\SecondaryClass) {
+            return __(':subject (Secondary, :level)', ['subject' => $class->subject, 'level' => $class->levelName()]);
+        }
         return __(':subject (1-to-1, :student)', ['subject' => $class->subject, 'student' => $class->student?->name]);
     }
 

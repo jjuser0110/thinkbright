@@ -35,15 +35,7 @@
             <div class="col-md-12">
               <label class="form-label tb-required" for="subject">{{ __('Subject') }}</label>
               @php $subject = old('subject', $class->subject); @endphp
-              <select class="form-select" id="subject" name="subject" required>
-                <option value="">{{ __('-- Select Subject --') }}</option>
-                @foreach (\App\Models\OneToOneClass::SUBJECTS as $short => $full)
-                  <option value="{{ $short }}" @selected($subject === $short)>{{ $short === $full ? $full : $short.' – '.$full }}</option>
-                @endforeach
-                @if ($subject && ! array_key_exists($subject, \App\Models\OneToOneClass::SUBJECTS))
-                  <option value="{{ $subject }}" selected>{{ $subject }}</option>
-                @endif
-              </select>
+              <input type="text" class="form-control @error('subject') is-invalid @enderror" id="subject" name="subject" value="{{ $subject }}" maxlength="100" placeholder="{{ __('e.g. Maths') }}" required>
             </div>
             @if ($class->exists)
             <div class="col-md-4">
@@ -193,8 +185,8 @@
     function set(id, text) { el(id).textContent = text || '—'; }
     function update() {
       var day = el('day'), days = day ? [day.value] : Array.prototype.filter.call(document.querySelectorAll('[data-day]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
-      var n = days.length, t = chosen('teacher_id'), s = chosen('student_id'), sub = chosen('subject');
-      set('sum-student', s && s.text.trim()); set('sum-teacher', t && t.text.trim()); set('sum-subject', sub && sub.text.trim());
+      var n = days.length, t = chosen('teacher_id'), s = chosen('student_id'), sub = el('subject').value.trim();
+      set('sum-student', s && s.text.trim()); set('sum-teacher', t && t.text.trim()); set('sum-subject', sub);
       var time = st.value && et.value ? st.value + ' - ' + et.value : st.value;
       set('sum-when', [days.map(function (d) { return dayNames[d]; }).join(', '), time].filter(Boolean).join(' · '));
       set('fee-total', (num(fee) * n).toFixed(2));

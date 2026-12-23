@@ -40,7 +40,7 @@
               <button type="button" class="btn btn-link btn-sm p-0 mb-0 float-end" id="new-school-toggle" data-new="+ {{ __('New school') }}" data-cancel="{{ __('Cancel') }}">{{ $typing ? __('Cancel') : '+ '.__('New school') }}</button>
               <label class="form-label" for="school_id">{{ __('School') }}</label>
               <input type="text" class="form-control" id="new_school" name="new_school" value="{{ old('new_school') }}" maxlength="255" required autocomplete="off" aria-label="{{ __('New school') }}" @unless ($typing) hidden disabled @endunless>
-              <select id="school_id" name="school_id" class="form-select" @if ($typing) hidden @endif>
+              <select id="school_id" name="school_id" class="form-select tb-select2" data-placeholder="{{ __('-- Select School --') }}" @if ($typing) hidden @endif>
                 <option value="">{{ __('-- Select School --') }}</option>
                 @foreach ($school as $sc)
                   <option value="{{ $sc->id }}" @selected(old('school_id', $s->school_id ?? null) == $sc->id)>{{ $sc->name }}</option>
@@ -49,7 +49,13 @@
             </div>
             <div class="col-md-3">
               <label class="form-label" for="level">{{ __('Level') }}</label>
-              <input type="number" min="0" class="form-control" id="level" name="level" value="{{ old('level', $s->level ?? '') }}" placeholder="1-6">
+              @php $lv = (string) old('level', $s->level ?? ''); @endphp
+              <select class="form-select @error('level') is-invalid @enderror" id="level" name="level">
+                <option value="">—</option>
+                <optgroup label="{{ __('Primary') }}">@foreach (array_slice(\App\Models\Student::LEVELS, 0, 6, true) as $n => $name)<option value="{{ $n }}" @selected($lv === (string) $n)>{{ __($name) }}</option>@endforeach</optgroup>
+                <optgroup label="{{ __('Secondary') }}">@foreach (array_slice(\App\Models\Student::LEVELS, 6, 6, true) as $n => $name)<option value="{{ $n }}" @selected($lv === (string) $n)>{{ __($name) }}</option>@endforeach</optgroup>
+              </select>
+              @error('level')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-3">
               <label class="form-label" for="class">{{ __('Class') }}</label>
@@ -147,6 +153,9 @@
       </div>
 
       @include('student._one_to_one')
+      @if (\App\Models\SecondaryClass::ready())
+        @include('student._secondary')
+      @endif
 
       <div class="mt-4">@include('layouts.partials.class_clash')</div>
     </div>
@@ -160,7 +169,7 @@
             <p class="h6 mb-0" data-sum-name>—</p>
             <p class="text-sm text-secondary mb-3" data-sum-info></p>
             <div class="tb-summary text-sm">
-              @foreach (['daycare' => __('Daycare')] + \App\Models\Student::foodServices() + ['transport' => __('Transport'), 'classes' => __('1-to-1 classes')] as $key => $label)
+              @foreach (['daycare' => __('Daycare')] + \App\Models\Student::foodServices() + ['transport' => __('Transport'), 'classes' => __('1-to-1 classes'), 'secondary' => __('Secondary classes')] as $key => $label)
                 <div data-sum-row="{{ $key }}" hidden><div class="d-flex justify-content-between gap-3"><span class="text-secondary">{{ $label }}</span><strong>RM <span data-sum-fee="{{ $key }}">0.00</span></strong></div></div>
               @endforeach
             </div>
@@ -224,17 +233,26 @@
   (function () {
     var button = document.getElementById('new-school-toggle'), input = document.getElementById('new_school');
     var list = document.getElementById('school_id'), picked = list.value;
-    function tell() { ['input', 'change'].forEach(function (e) { list.dispatchEvent(new Event(e, { bubbles: true })); }); }
+    // Searchable list (same as Handling teacher). select2 shows its own box: hide / show that one too.
+    var $list = (window.jQuery && jQuery.fn.select2) ? jQuery(list) : null;
+    if ($list) {
+      $list.select2({ width: '100%', allowClear: true, placeholder: list.dataset.placeholder })
+        .on('select2:select select2:clear', function () { list.dispatchEvent(new Event('input', { bubbles: true })); list.dispatchEvent(new Event('change', { bubbles: true })); });
+    }
+    function box() { return $list ? $list.next('.select2-container')[0] : null; }
+    if (box()) box().hidden = list.hidden;
+    function tell() { if ($list) $list.trigger('change.select2'); ['input', 'change'].forEach(function (e) { list.dispatchEvent(new Event(e, { bubbles: true })); }); }
     button.addEventListener('click', function () {
       var typing = input.hidden;
       if (typing) picked = list.value;
       input.hidden = input.disabled = !typing;   // disabled: not sent
       input.value = '';
       list.hidden = typing;
+      if (box()) box().hidden = typing;
       list.value = typing ? '' : picked;
       button.textContent = typing ? button.dataset.cancel : button.dataset.new;
       tell();
-      (typing ? input : list).focus();
+      typing ? input.focus() : ($list ? $list.select2('open') : list.focus());
     });
   })();
   // The price shows only when the service is on. No usual price (data-default 0): it must be typed.
@@ -278,6 +296,10 @@
       document.querySelectorAll('[data-existing-fee]').forEach(function (c) { classes += parseFloat(c.dataset.existingFee) || 0; });
       document.querySelectorAll('[data-class-row]').forEach(function (r) { classes += parseFloat(r.dataset.total) || 0; });
       if (classes > 0) fees.classes = classes;
+      var secondary = 0;
+      document.querySelectorAll('[data-secondary-fee]').forEach(function (c) { if (c.checked === (c.dataset.mode === 'join')) secondary += parseFloat(c.dataset.secondaryFee) || 0; });
+      document.querySelectorAll('[data-sec-row] [data-f="monthly_fee"]').forEach(function (i) { secondary += parseFloat(i.value) || 0; });
+      if (secondary > 0) fees.secondary = secondary;
       document.querySelectorAll('[data-sum-row]').forEach(function (row) {
         var fee = fees[row.dataset.sumRow];
         row.hidden = fee === undefined;
@@ -287,9 +309,10 @@
       var status = document.getElementById('is_active').selectedOptions[0];
       var branch = document.querySelector('#branch_id, [data-summary-name="branch_id"]');
       put('name', val('name'));
-      put('info', [val('level') && @json(__('Level')) + ' ' + val('level'), status.text.trim(),
+      var lvl = document.getElementById('level');
+      put('info', [lvl.value && lvl.selectedOptions[0].text.trim(), status.text.trim(),
         branch && (branch.selectedOptions ? branch.selectedOptions[0] && branch.selectedOptions[0].text.trim() : branch.value)].filter(Boolean).join(' · '));
-      put('total', money(services + classes));
+      put('total', money(services + classes + secondary));
     }
     document.getElementById('student-form').addEventListener('input', sum);
     document.getElementById('student-form').addEventListener('change', sum);

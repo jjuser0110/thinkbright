@@ -8,6 +8,7 @@
     'tuition' => ['Tuition', 'Tuition Fees'],
     'tuition_extra' => ['TT Add', 'TT Add'],
     'one_to_one' => ['1-to-1', '1-to-1 Class'],
+    'secondary' => ['Sec Class', 'Secondary Class'],
     'food' => ['B&L', 'Bath & Lunch'],
     'bath' => ['Bath', 'Bath'],
     'lunch' => ['Lunch', 'Lunch'],
@@ -48,7 +49,10 @@
   $families = $accounts->groupBy(fn ($a) => $waPhone($a->student?->parent_contact) ?: 'row'.$a->id);
   $monthName = \Carbon\Carbon::create((int) $account_month->year, (int) $account_month->month, 1)->format('F Y');
   // Amounts that come from the student's enrolment are changed on the student's form; the rest are typed here.
-  $fromStudent = ['tuition' => 'services', 'food' => 'services', 'bath' => 'services', 'lunch' => 'services', 'tea_break' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one'];
+  $fromStudent = ['tuition' => 'services', 'food' => 'services', 'bath' => 'services', 'lunch' => 'services', 'tea_break' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one', 'secondary' => 'secondary'];
+  if (! \App\Models\SecondaryClass::ready()) {
+      unset($cols['secondary']);
+  }
 @endphp
 
 @include('layouts.partials.sheet_css')

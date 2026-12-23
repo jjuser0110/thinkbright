@@ -22,6 +22,20 @@ class StudentTimetable
                 'title' => ($label ? $label.': ' : '').$r['subject'].' (1-to-1)', 'teacher' => $r['teacher'], 'kind' => $r['kind'] === 'lesson' ? 'class' : ($r['kind'] === 'leave' ? 'class' : 'makeup')]);
         }
 
+        // Secondary (group) classes the student is in that week.
+        if (\App\Models\SecondaryClass::ready()) {
+            $enrolments = \App\Models\SecondaryEnrolment::allBranches()->with('secondaryClass.teacher')->where('student_id', $student->id)->get();
+            foreach ($enrolments as $e) {
+                $c = $e->secondaryClass;
+                $date = $monday->copy()->addDays($c ? $c->day - 1 : 0);
+                if (! $c || ! $c->is_active || $e->start_date->gt($date) || ($e->end_date && $e->end_date->lt($date)) || ! ClassSessions::meetsOn($c, $date)) {
+                    continue;
+                }
+                $slots->push(['day' => $c->day, 'start' => substr($c->start_time, 0, 5), 'time' => substr($c->start_time, 0, 5).'–'.substr($c->end_time, 0, 5),
+                    'title' => $c->subject.' ('.__('Secondary').')', 'teacher' => $c->teacher?->name, 'kind' => 'class']);
+            }
+        }
+
         $days = collect([1, 2, 3, 4, 5])->merge($slots->pluck('day')->filter(fn ($d) => $d > 5))->unique()->sort()->values();
 
         return $days->mapWithKeys(fn ($d) => [$d => $slots->where('day', $d)->sortBy('start')->values()]);

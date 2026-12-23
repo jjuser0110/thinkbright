@@ -23,17 +23,23 @@
    */
   // The same page for teachers (Teaching) and admins (Students); hidden until its table exists.
   $results = fn (bool $admin) => \App\Models\StudentResult::ready() ? [['label' => 'Student results', 'icon' => $icon('results'), 'route' => 'student_result.index', 'pattern' => ['student_result.*'], 'admin' => $admin]] : [];
+  $secondary = fn (bool $admin) => \App\Models\SecondaryClass::ready() ? array_merge($admin ? [['label' => 'Secondary classes', 'icon' => $icon('fa-people-group'), 'route' => 'secondary.index', 'pattern' => ['secondary.index', 'secondary.create', 'secondary.show', 'secondary.edit'], 'admin' => true]] : [],
+      $admin ? [['label' => 'Secondary timetable', 'icon' => $icon('timetable'), 'route' => 'secondary.timetable', 'pattern' => ['secondary.timetable'], 'admin' => true]] : []) : [];
   $menu = [
     ['label' => 'Dashboard', 'icon' => $icon('dashboard'), 'route' => 'dashboard', 'pattern' => ['dashboard'], 'admin' => true],
 
     // Teacher menu
-    ['label' => 'Today', 'icon' => $icon('today'), 'route' => 'dashboard', 'pattern' => ['dashboard'], 'admin' => false],
-    ['heading' => 'Teaching', 'admin' => false],
-    ['label' => 'Daycare attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*'], 'admin' => false],
+    ['label' => 'Dashboard', 'icon' => $icon('dashboard'), 'route' => 'dashboard', 'pattern' => ['dashboard'], 'admin' => false],
+    // Attendance: one page, tabs Daycare / 1-to-1 / Secondary (a teacher sees only their own classes).
+    ['heading' => 'Attendance', 'admin' => false],
+    ['label' => 'Attendance', 'icon' => $icon('attendance'), 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.*', 'attendance.*'], 'admin' => false],
+    // Classes: what I teach (My classes) and when (Timetable, tabs 1-to-1 / Secondary).
+    ['heading' => 'Classes', 'admin' => false],
     ['label' => 'My classes', 'icon' => $icon('classes'), 'route' => 'my_classes.index', 'pattern' => ['my_classes.*'], 'admin' => false],
+    ['label' => 'Timetable', 'icon' => $icon('timetable'), 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable', 'secondary.timetable'], 'admin' => false],
+    ['heading' => 'Students', 'admin' => false],
     ['label' => 'Student comments', 'icon' => $icon('comments'), 'route' => 'student_comment.index', 'pattern' => ['student_comment.*'], 'admin' => false],
     ...$results(false),
-    ['label' => '1-to-1 timetable', 'icon' => $icon('timetable'), 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => false],
     ['heading' => 'Me', 'admin' => false],
     ['label' => 'My leave', 'icon' => $icon('leave'), 'route' => 'my_leave.index', 'pattern' => ['my_leave.*'], 'admin' => false],
     ['label' => 'My payslips', 'icon' => $icon('payslip'), 'route' => 'my_salary.index', 'pattern' => ['my_salary.*'], 'admin' => false],
@@ -52,6 +58,7 @@
     ['label' => 'Students', 'icon' => $icon('students'), 'route' => 'student.index', 'pattern' => ['student.*'], 'admin' => true],
     ['label' => '1-to-1 classes', 'icon' => $icon('one_to_one'), 'route' => 'one_to_one.index', 'pattern' => ['one_to_one.*'], 'admin' => true],
     ['label' => '1-to-1 timetable', 'icon' => $icon('timetable'), 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable'], 'admin' => true],
+    ...$secondary(true),
     ...$results(true),
     ['label' => 'Schools', 'icon' => $icon('schools'), 'route' => 'school.index', 'pattern' => ['school.*'], 'admin' => true, 'superadmin' => false],
 

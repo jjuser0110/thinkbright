@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Leave a parent applies for their child. Applying marks the child "On leave" in attendance
- * (1-to-1 lessons and daycare) on those days, so the lessons go to the make-up list.
+ * (1-to-1 lessons, secondary lessons and daycare) on those days, so the lessons go to the make-up list.
  */
 class StudentLeave extends Model
 {
@@ -18,7 +18,7 @@ class StudentLeave extends Model
     protected $fillable = ['student_id', 'start_date', 'end_date', 'reason', 'covers', 'applied_by'];
 
     /** What the leave is for. Empty (null) means both, as every leave did before this choice existed. */
-    public const COVERS = ['both' => 'Both', 'one_to_one' => '1-to-1 class only', 'daycare' => 'Daycare only (with lunch and transport)'];
+    public const COVERS = ['both' => 'Both', 'one_to_one' => 'Classes only (1-to-1 and secondary)', 'daycare' => 'Daycare only (with lunch and transport)'];
 
     protected $casts = ['start_date' => 'date', 'end_date' => 'date'];
 
@@ -50,7 +50,7 @@ class StudentLeave extends Model
     /** Short label when the leave is for one service only; null when it is for both. */
     public function coversLabel(): ?string
     {
-        return match ($this->covers) { 'one_to_one' => __('1-to-1 only'), 'daycare' => __('Daycare only'), default => null };
+        return match ($this->covers) { 'one_to_one' => __('Classes only'), 'daycare' => __('Daycare only'), default => null };
     }
 
     /** Leave that applies to 1-to-1 classes. */
@@ -91,6 +91,14 @@ class StudentLeave extends Model
                         $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();
                     }
                 }
+                foreach ($this->secondaryClassesOn($student->id, $day) as $class) {
+                    $row = ClassAttendance::allBranches()->firstOrNew(['attendable_type' => SecondaryClass::class,
+                        'attendable_id' => $class->id, 'date' => $day->toDateString(), 'student_id' => $student->id]);
+                    if (! $row->exists) {
+                        $row->branch_id = $class->branch_id;
+                        $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();
+                    }
+                }
                 if ($student->daycare && $this->coversDaycare() && $day->isWeekday()) {
                     $row = DaycareAttendance::allBranches()->firstOrNew(['student_id' => $student->id, 'date' => $day->toDateString()]);
                     if (! $row->exists) {
@@ -99,6 +107,36 @@ class StudentLeave extends Model
                 }
             }
         });
+    }
+
+    /**
+     * Give each leave makeupCounts: its lessons on the Make-up list (1-to-1 and secondary) counted by status.
+     * Run MakeupLesson::sync() / SecondaryMakeup::sync() first.
+     */
+    public static function addMakeupCounts(\Illuminate\Support\Collection $leaves): void
+    {
+        // Make-up rows the leaves made (1-to-1 and secondary): their statuses, per leave.
+        $rows = collect();
+        if ($leaves->isNotEmpty()) {
+            $range = [$leaves->min('start_date')->toDateString(), $leaves->max('end_date')->toDateString()];
+            $pick = fn ($q) => $q->where('reason', 'student_leave')->whereIn('student_id', $leaves->pluck('student_id')->unique())->whereBetween('missed_date', $range);
+            $rows = \App\Models\MakeupLesson::query()->tap($pick)->get(['student_id', 'missed_date', 'status'])
+                ->concat(\App\Models\SecondaryMakeup::ready() ? \App\Models\SecondaryMakeup::query()->tap($pick)->get(['student_id', 'missed_date', 'status']) : []);
+        }
+        $leaves->each(fn ($l) => $l->makeupCounts = $rows->filter(fn ($r) => $r->student_id === $l->student_id
+            && $r->missed_date->between($l->start_date, $l->end_date))->countBy('status'));
+    }
+
+    /** The secondary classes the student is in that meet on $day (when this leave is for classes). */
+    public function secondaryClassesOn(int $studentId, \Carbon\CarbonInterface $day): \Illuminate\Support\Collection
+    {
+        if (! $this->coversOneToOne() || ! SecondaryClass::ready()) {
+            return collect();
+        }
+
+        return SecondaryEnrolment::allBranches()->with('secondaryClass')->where('student_id', $studentId)
+            ->whereDate('start_date', '<=', $day)->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $day))->get()
+            ->pluck('secondaryClass')->filter(fn ($c) => $c && $c->is_active && \App\Support\ClassSessions::meetsOn($c, $day))->values();
     }
 
     /** Undo markAttendance(): remove the On leave marks this leave made. */

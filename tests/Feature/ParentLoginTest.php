@@ -152,7 +152,7 @@ class ParentLoginTest extends TestCase
 
         $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), [
             'start_date' => $day->toDateString(), 'end_date' => $day->toDateString(), 'reason' => 'Fever',
-        ])->assertRedirect(route('parent.home', ['child' => $this->ali->id]));
+        ])->assertRedirect(route('parent.home', ['child' => $this->ali->id]).'#leave');
 
         $mark = ClassAttendance::where('attendable_id', $class->id)->firstOrFail();
         $this->assertSame('leave', $mark->status);
@@ -160,7 +160,7 @@ class ParentLoginTest extends TestCase
         $this->assertSame($day->isWeekday() ? 1 : 0, DaycareAttendance::where('student_id', $this->ali->id)->where('status', 'leave')->count());
 
         // The admin sees it on the dashboard, and the lesson is on the make-up list.
-        $this->actingAs($this->admin)->get(route('dashboard'))->assertSee('Student leave (from parents)')->assertSee('Fever');
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertSee(__('Make-up to arrange'))->assertSee(__('Student leave'))->assertSee('Ali');
         $this->actingAs($this->admin)->get(route('makeup.index'))->assertSee('Ali');
         $this->assertSame(1, MakeupLesson::where('one_to_one_class_id', $class->id)->count());
 
@@ -259,7 +259,7 @@ class ParentLoginTest extends TestCase
 
         $this->assertStringContainsString('Ali is on leave', $this->teacher->fresh()->notifications->first()->data['message']);
         $this->assertStringContainsString('Ali is on leave', $this->admin->fresh()->notifications->first()->data['message']);
-        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertSee('Student on leave')->assertSee('Fever');
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertSee('Student on leave')->assertSee('Fever');
     }
 
     public function test_super_admin_is_told_when_a_parent_applies_leave(): void

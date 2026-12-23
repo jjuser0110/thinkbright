@@ -92,24 +92,29 @@ class ParentController extends Controller
         $leave->save();
         $leave->markAttendance();
 
-        // The child's 1-to-1 teachers with a lesson in those days, the branch admins and every Super Admin are told.
+        // The child's 1-to-1 and secondary teachers with a lesson in those days, the branch admins and every Super Admin are told.
         $teacherIds = collect(\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->get())
             ->filter(fn ($c) => collect(\Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date))->contains(fn ($d) => $d->dayOfWeekIso === (int) $c->day))
             ->pluck('teacher_id')->unique();
+        foreach (\Carbon\CarbonPeriod::create($leave->start_date, $leave->end_date) as $d) {
+            $teacherIds = $teacherIds->merge($leave->secondaryClassesOn($child->id, $d)->pluck('teacher_id'));
+        }
         if (! $leave->coversOneToOne()) $teacherIds = collect();
         $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
         $admins = \App\Models\User::adminsOfBranch($child->branch_id)->where('is_active', 1)->get()
             ->merge(\App\Models\User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
-        foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('my_classes.index')));
+        foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
         foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
 
-        return redirect()->route('parent.home', ['child' => $child->id])->with('success', __('Leave applied for :name.', ['name' => $child->name]));
+        return redirect()->to(route('parent.home', ['child' => $child->id]).'#leave')->with('success', __('Leave applied for :name.', ['name' => $child->name]));
     }
 
-    /** True when the child is in daycare and has an active 1-to-1 class, so leave can be for one of them. */
+    /** True when the child is in daycare and has an active 1-to-1 or secondary class, so leave can be for one of them. */
     public static function hasBoth(Student $child): bool
     {
-        return (bool) $child->daycare && \App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->exists();
+        return (bool) $child->daycare && (\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->exists()
+            || (\App\Models\SecondaryClass::ready() && \App\Models\SecondaryEnrolment::allBranches()->where('student_id', $child->id)
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))->exists()));
     }
 
     /** Cancel a leave that has not started yet. */
@@ -124,7 +129,7 @@ class ParentController extends Controller
         $leave->unmarkAttendance();
         $leave->delete();
 
-        return redirect()->route('parent.home', ['child' => $child->id])->with('success', __('Leave cancelled.'));
+        return redirect()->to(route('parent.home', ['child' => $child->id]).'#leave')->with('success', __('Leave cancelled.'));
     }
 
     /** One of the logged-in parent's own children, or 404. */

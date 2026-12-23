@@ -102,6 +102,10 @@
       out.innerHTML = '<strong>' + t.days.replace(':n', n) + ' × ' + lessons + '</strong><br>' + t.month.replace(':amount', total.toFixed(2))
         + ' · ' + t.teacher.replace(':amount', (total * (parseFloat(pct.value) || 0) / 100).toFixed(2));
       row.dataset.total = total;
+      var sel = row.querySelector('[name$="[teacher_id]"]'), st = row.querySelector('[name$="[start_time]"]').value;
+      var days = Array.prototype.filter.call(row.querySelectorAll('[name$="[days][]"]'), function (c) { return c.checked; }).map(function (c) { return c.parentNode.textContent.trim(); });
+      row.querySelector('[data-class-label]').textContent = [row.querySelector('[name$="[subject]"]').value.trim(), sel.value ? sel.options[sel.selectedIndex].text.trim() : '',
+        [days.join(', '), st ? st + ' – ' + tbCalendar.plus90(st) : ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
     }
     function all() { box.querySelectorAll('[data-class-row]').forEach(preview); document.dispatchEvent(new Event('tb-fees')); }
     box.addEventListener('input', function (e) {

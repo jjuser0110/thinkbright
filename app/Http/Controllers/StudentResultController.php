@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\OneToOneClass;
 use App\Models\Student;
 use App\Models\StudentResult;
 use Carbon\Carbon;
@@ -43,7 +42,6 @@ class StudentResultController extends Controller
             'result' => null,
             // The subjects of last time, to be filled in.
             'rows' => array_map(fn ($s) => ['subject' => $s], $last ? array_column($last->subjects, 'subject') : self::USUAL),
-            'subjects' => OneToOneClass::SUBJECTS,
         ]);
     }
 
@@ -51,7 +49,7 @@ class StudentResultController extends Controller
     {
         $result = $this->result($request, $student, $result);
 
-        return view('student_result.form', ['student' => $student, 'result' => $result, 'rows' => $result->subjects, 'subjects' => OneToOneClass::SUBJECTS]);
+        return view('student_result.form', ['student' => $student, 'result' => $result, 'rows' => $result->subjects]);
     }
 
     public function store(Request $request, Student $student)

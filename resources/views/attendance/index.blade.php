@@ -8,29 +8,34 @@
 
 @section('body')
 @php
-  $attStatus = $rows->map(fn ($r) => $r['marked']->first()?->status);
+  // 1-to-1: one mark per lesson. Secondary: one mark per student in each lesson.
+  $attStatus = $type === 'secondary' ? $rows->flatMap(fn ($r) => $r['marked']->pluck('status')) : $rows->map(fn ($r) => $r['marked']->first()?->status);
+  $attTotal = $type === 'secondary' ? $attStatus->count() : $rows->count();
   $attN = fn (array $st) => $attStatus->filter(fn ($v) => in_array($v, $st, true))->count();
 @endphp
-<x-page-header :title="__('Attendance')" :subtitle="__('1-to-1 classes').' · '.__($month->format('F')).' '.$month->format('Y').' · '.__(':n lesson(s)', ['n' => $rows->count()]).($notMarked ? ' · '.__(':count not marked', ['count' => $notMarked]) : '')" />
+<x-page-header :title="__('Attendance')" :subtitle="($type === 'secondary' ? __('Secondary classes') : __('1-to-1 classes')).' · '.__($month->format('F')).' '.$month->format('Y').' · '.__(':n lesson(s)', ['n' => $rows->count()]).($notMarked ? ' · '.__(':count not marked', ['count' => $notMarked]) : '')" />
 
 {{-- Summary pills (same as daycare attendance). --}}
 <div class="tb-att-pills">
-  <span class="tb-att-pill is-present"><i class="fa-solid fa-check"></i>{{ __('Attended') }} <strong>{{ $attN(['present', 'late']) }}/{{ $rows->count() }}</strong></span>
+  <span class="tb-att-pill is-present"><i class="fa-solid fa-check"></i>{{ __('Attended') }} <strong>{{ $attN(['present', 'late']) }}/{{ $attTotal }}</strong></span>
   <span class="tb-att-pill is-absent"><i class="fa-solid fa-xmark"></i>{{ __('Absent') }} <strong>{{ $attN(['absent']) }}</strong></span>
   <span class="tb-att-pill is-leave"><i class="fa-solid fa-calendar-minus"></i>{{ __('On leave') }} <strong>{{ $attN(['leave']) }}</strong></span>
   <span class="tb-att-pill is-cancelled"><i class="fa-solid fa-ban"></i>{{ __('Cancelled') }} <strong>{{ $attN(['cancelled']) }}</strong></span>
-  <span class="tb-att-pill"><i class="fa-solid fa-users"></i>{{ __('Total') }} <strong>{{ $rows->count() }}</strong></span>
+  <span class="tb-att-pill"><i class="fa-solid fa-users"></i>{{ __('Total') }} <strong>{{ $attTotal }}</strong></span>
 </div>
 
 <x-filter-row table="#att-sessions">
   <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+    @if ($type === 'secondary')<input type="hidden" name="type" value="secondary">@endif
     <input type="month" class="form-control form-control-sm w-auto" id="month" name="month" value="{{ $month->format('Y-m') }}" aria-label="{{ __('Month') }}" onchange="this.form.submit()">
+    @if (auth()->user()->isAdmin())
     <select class="form-select form-select-sm w-auto" id="teacher_id" name="teacher_id" aria-label="{{ __('Teacher') }}" onchange="this.form.submit()">
       <option value="">{{ __('All teachers') }}</option>
       @foreach ($teachers as $t)
         <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}</option>
       @endforeach
     </select>
+    @endif
     <select class="form-select form-select-sm w-auto" id="show" name="show" aria-label="{{ __('Show') }}" onchange="this.form.submit()">
       <option value="all" @selected($show === 'all')>{{ __('All classes') }}</option>
       <option value="not_marked" @selected($show === 'not_marked')>{{ __('Not marked only') }}</option>
@@ -62,9 +67,9 @@
             @foreach ($rows as $r)
               @php $m = $r['marked']->first(); $st = $r['class']->student; @endphp
               <tr>
-                <td>@if ($st)<span class="tb-att-name">{{ $st->name }}</span>@if ($st->c_name)<span class="tb-att-sub">{{ $st->c_name }}</span>@endif @else — @endif</td>
+                <td>@if ($st)<span class="tb-att-name">{{ $st->name }}</span>@if ($st->c_name)<span class="tb-att-sub">{{ $st->c_name }}</span>@endif @elseif ($r['class'] instanceof \App\Models\SecondaryClass)<span class="tb-att-name">{{ __('Secondary') }} · {{ $r['class']->levelName() }}</span><span class="tb-att-sub">{{ __(':n marked', ['n' => $r['marked']->count()]) }}</span>@else — @endif</td>
                 <td class="text-sm text-nowrap" data-order="{{ $r['date']->format('Y-m-d') }}{{ $r['class']->start_time }}">{{ $r['date']->format('d M') }} <span class="text-xs text-secondary">{{ __($r['date']->format('D')) }}</span><br><span class="text-xs text-secondary">{{ $r['class']->timeRange() }}</span></td>
-                <td class="text-sm">{{ $r['class']->subject }}<span class="tb-att-sub">{{ $r['class']->teacher?->name ?? '-' }}</span></td>
+                <td class="text-sm">{{ $r['class']->subject }}@include('layouts.partials.makeup_tag', ['makeup' => $r['makeup'] ?? null])<span class="tb-att-sub">{{ $r['class']->teacher?->name ?? '-' }}</span></td>
                 <td class="text-sm" data-order="{{ $r['marked']->isEmpty() ? 0 : 1 }}">
                   @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $m, 'back' => request()->fullUrl()])
                   @if ($m)<span class="tb-att-sub" title="{{ __('Last updated') }}">{{ $m->updated_at?->format('d M H:i') }} · {{ $m->markedBy?->name }}</span>@endif
@@ -92,7 +97,7 @@
             @foreach ($students as $s)
               @php $came = ($s['counts']['present'] ?? 0) + ($s['counts']['late'] ?? 0); @endphp
               <tr>
-                <td class="text-sm">@if ($s['student'])<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@endif
+                <td class="text-sm">@if ($s['student'] && auth()->user()->isAdmin())<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@elseif ($s['student']){{ $s['student']->displayName() }}@endif
                   <span class="tb-att-sub">{{ __('Attended') }} {{ $came }} · <span class="{{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ __('Absent') }} {{ $s['counts']['absent'] ?? 0 }}</span> · {{ __('On leave') }} {{ $s['counts']['leave'] ?? 0 }}</span></td>
                 <td class="text-sm text-end font-weight-bold {{ $s['rate'] !== null && $s['rate'] < 80 ? 'text-danger' : 'text-success' }}" data-order="{{ $s['rate'] ?? -1 }}">{{ $s['rate'] !== null ? $s['rate'].'%' : '-' }}</td>
               </tr>

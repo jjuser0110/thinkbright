@@ -94,6 +94,11 @@ class Student extends Model
         return $this->hasMany(OneToOneClass::class);
     }
 
+    public function secondaryEnrolments()
+    {
+        return $this->hasMany(SecondaryEnrolment::class);
+    }
+
     /** Parent logins linked to this student. */
     public function parents()
     {
@@ -110,6 +115,22 @@ class Student extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', 1);
+    }
+
+    /** School level: Year 1 – 6 (primary) are stored as 1 – 6, Form 1 – 6 (secondary) as 7 – 12. */
+    public const LEVELS = [1 => 'Year 1', 2 => 'Year 2', 3 => 'Year 3', 4 => 'Year 4', 5 => 'Year 5', 6 => 'Year 6',
+        7 => 'Form 1', 8 => 'Form 2', 9 => 'Form 3', 10 => 'Form 4', 11 => 'Form 5', 12 => 'Form 6'];
+
+    /** "Year 4" / "Form 2", or null when no level is set. */
+    public function levelName(): ?string
+    {
+        return isset(self::LEVELS[(int) $this->level]) ? __(self::LEVELS[(int) $this->level]) : ($this->level ? (string) $this->level : null);
+    }
+
+    /** The secondary class level that fits the student (form1 – form6), null for primary or no level. */
+    public function secondaryLevel(): ?string
+    {
+        return (int) $this->level >= 7 && (int) $this->level <= 12 ? 'form'.((int) $this->level - 6) : null;
     }
 
     public function displayName(): string
@@ -138,11 +159,16 @@ class Student extends Model
             $oneToOne = (float) collect($breakdown['one_to_one'])->sum('amount');
             // Lessons cancelled earlier (already paid) come off this month's 1-to-1 fee.
             $oneToOne = max(0.0, round($oneToOne - MakeupLesson::deductionsFor($this->id, $year, $month), 2));
+            $secondary = (float) collect($breakdown['secondary'])->sum('amount');
+            // Secondary lessons with no make-up come off too (see SecondaryMakeup::deductionsFor).
+            $secondary = max(0.0, round($secondary - SecondaryMakeup::deductionsFor($this->id, $year, $month)->sum('amount'), 2));
         } else {
             $daycare = $this->daycare ? (float) ($this->daycare_fee ?? Setting::daycareFee()) : 0.0;
             $bathLunch = $this->bath_lunch ? (float) ($this->bath_lunch_fee ?? Setting::bathLunchFee()) : 0.0;
             $own = array_map(fn ($k) => $this->{$k} ? (float) $this->{$k.'_fee'} : 0.0, $own);
             $oneToOne = (float) $this->oneToOneClasses()->currentlyActive()->sum('monthly_fee');
+            $secondary = SecondaryClass::ready() ? (float) $this->secondaryEnrolments()->allBranches()->with('secondaryClass')->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                ->get()->pluck('secondaryClass')->filter(fn ($c) => $c && $c->is_active)->sum('monthly_fee') : 0.0;
         }
 
         return [
@@ -151,7 +177,8 @@ class Student extends Model
             ...$own,
             'transport' => $transport,
             'one_to_one' => $oneToOne,
-            'total' => $daycare + $bathLunch + array_sum($own) + $transport + $oneToOne,
+            'secondary' => $secondary,
+            'total' => $daycare + $bathLunch + array_sum($own) + $transport + $oneToOne + $secondary,
         ];
     }
 

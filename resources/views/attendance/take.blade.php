@@ -37,7 +37,7 @@
           @forelse ($students as $s)
             @php $mark = $marks->get($s->id); $current = old('status.'.$s->id, $mark?->status); @endphp
             <tr>
-              <td><span class="tb-att-name">{{ $s->name }}</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif</td>
+              <td><span class="tb-att-name">{{ $s->name }}@if ($s->makeup_guest)<span class="badge bg-gradient-primary ms-1">{{ __('Make-up') }}</span>@endif</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif</td>
               <td>@include('attendance._seg', ['statuses' => \App\Models\ClassAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'st'])</td>
               <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
               <td class="text-xs text-secondary text-nowrap">@if ($mark){{ $mark->updated_at?->format('d M H:i') }}<span class="d-block">{{ $mark->markedBy?->name }}</span>@else — @endif</td>

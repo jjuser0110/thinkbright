@@ -20,6 +20,7 @@ class Ui
         'tea_break' => 'fa-mug-hot',
         'transport' => 'fa-bus',
         'one_to_one' => 'fa-book-open',
+        'secondary' => 'fa-people-group',
         'money' => 'fa-sack-dollar',
         // Pages
         'dashboard' => 'fa-house',
@@ -110,11 +111,20 @@ class Ui
     {
         return [
             'attendance' => [
-                ['label' => 'Daycare today', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.index']],
+                ['label' => 'Daycare today', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.index'], 'admin' => true],
+                ['label' => 'Daycare', 'route' => 'daycare_attendance.index', 'pattern' => ['daycare_attendance.index'], 'admin' => false],
                 // Opens the month of the day being viewed (?date=YYYY-MM-DD), like the old "Whole month" button.
                 ['label' => 'Daycare month', 'route' => 'daycare_attendance.month', 'pattern' => ['daycare_attendance.month'], 'admin' => true,
                     'query' => fn () => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request('date')) ? ['month' => substr(request('date'), 0, 7)] : []],
-                ['label' => '1-to-1', 'route' => 'attendance.index', 'pattern' => ['attendance.*'], 'admin' => true],
+                // 1-to-1 and secondary classes are marked on the same pages; ?type=secondary (or a secondary lesson) is the Secondary tab.
+                ['label' => '1-to-1', 'route' => 'attendance.index', 'pattern' => ['attendance.*'], 'when' => fn () => ! self::secondaryAttendance()],
+                ['label' => 'Secondary', 'route' => 'attendance.index', 'pattern' => ['attendance.*'], 'query' => fn () => ['type' => 'secondary'],
+                    'when' => fn () => self::secondaryAttendance(), 'if' => fn () => \App\Models\SecondaryClass::ready()],
+            ],
+            // One "Timetable" (teacher menu): 1-to-1 and secondary are tabs.
+            'timetable' => [
+                ['label' => '1-to-1', 'route' => 'one_to_one_timetable', 'pattern' => ['one_to_one_timetable']],
+                ['label' => 'Secondary', 'route' => 'secondary.timetable', 'pattern' => ['secondary.timetable'], 'if' => fn () => \App\Models\SecondaryClass::ready()],
             ],
             'transport' => [
                 ['label' => 'Driver schedule', 'route' => 'transport.driver', 'pattern' => ['transport.driver']],
@@ -125,6 +135,12 @@ class Ui
                 ['label' => 'Monthly bills', 'route' => 'recurring_expense.index', 'pattern' => ['recurring_expense.*']],
             ],
         ];
+    }
+
+    /** True on the secondary part of the attendance pages. */
+    public static function secondaryAttendance(): bool
+    {
+        return request()->query('type') === 'secondary' || request()->route('type') === 'secondary';
     }
 
     /** Tabs for the current page, already filtered for this user. Empty when the page has fewer than two. */
@@ -138,11 +154,12 @@ class Ui
                 $admin = $tab['admin'] ?? null;
                 if ($admin === true && ! $user->isAdmin()) return false;
                 if ($admin === false && $user->isAdmin()) return false;
+                if (isset($tab['if']) && ! ($tab['if'])()) return false;
 
                 return Route::has($tab['route']);
             }));
             foreach ($tabs as $i => $tab) {
-                $tabs[$i]['active'] = request()->routeIs(...$tab['pattern']);
+                $tabs[$i]['active'] = request()->routeIs(...$tab['pattern']) && (! isset($tab['when']) || ($tab['when'])());
                 $tabs[$i]['url'] = route($tab['route'], isset($tab['query']) ? ($tab['query'])() : []);
             }
             if (count($tabs) > 1 && collect($tabs)->contains('active', true)) {

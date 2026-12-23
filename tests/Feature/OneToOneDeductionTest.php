@@ -55,6 +55,25 @@ class OneToOneDeductionTest extends TestCase
         $this->get(route('makeup.index', ['status' => 'skipped']))->assertOk()->assertSee('Deduct RM55.00 from 2027-04 bill');
     }
 
+    public function test_cancelled_lesson_is_not_deducted_twice_when_bills_go_by_attendance(): void
+    {
+        \App\Models\ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $this->class->id,
+            'date' => '2027-03-15', 'student_id' => $this->ali->id, 'status' => 'cancelled']);
+        $this->put(route('makeup.update', $this->missed), ['plan' => 'none'])->assertRedirect();
+
+        // Full monthly fees: March is charged in full, so April gets the deduction.
+        $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 3)['one_to_one']);
+        $this->assertSame(165.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
+
+        // By attendance: March already leaves the lesson out, so April stays full.
+        \App\Models\Setting::updateOrCreate(['key' => 'bill_by_attendance'], ['value' => '1']);
+        \Illuminate\Support\Facades\Cache::forget('settings');
+        $this->assertSame(165.0, $this->ali->monthlyCharges(2027, 3)['one_to_one']);
+        $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
+        $this->get(route('makeup.edit', $this->missed))->assertOk()->assertSee('already not charged');
+        $this->get(route('makeup.index', ['status' => 'skipped']))->assertOk()->assertDontSee('Deduct RM55.00');
+    }
+
     public function test_admin_can_choose_the_month_and_replacement_counts_in_its_own_month(): void
     {
         $this->put(route('makeup.update', $this->missed), ['plan' => 'none', 'apply_month' => '2027-05']);

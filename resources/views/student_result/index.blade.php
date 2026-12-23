@@ -26,7 +26,7 @@
             <tr>
               <td data-order="{{ $s->name }}"><a href="{{ route('student_result.show', $s) }}" class="tb-cell-title">{{ $s->name }}</a>@if ($s->c_name)<span class="tb-cell-sub">{{ $s->c_name }}</span>@endif</td>
               @allbranches<td>{{ $s->branch?->name }}</td>@endallbranches
-              <td>{{ $s->school?->name ?? '-' }}@if ($s->level) <span class="tb-dot">·</span> {{ __('Year') }} {{ $s->level }}@endif</td>
+              <td>{{ $s->school?->name ?? '-' }}@if ($s->level) <span class="tb-dot">·</span> {{ $s->levelName() }}@endif</td>
               <td data-order="{{ $last?->month->format('Y-m') }}">@if ($last){{ $last->label() }}@if ($last->exam)<span class="tb-cell-sub">{{ $last->exam }}</span>@endif @else<span class="text-secondary">—</span>@endif</td>
               <td class="text-end">{{ $mine->count() ?: '' }}</td>
               <td class="text-end"><x-actions><a href="{{ route('student_result.show', $s) }}" title="{{ __('View') }}" aria-label="{{ __('View') }} {{ $s->name }}"><i class="fa-regular fa-eye"></i></a><a href="{{ route('student_result.create', $s) }}" title="{{ __('Add result') }}" aria-label="{{ __('Add result') }} {{ $s->name }}"><i class="fa-solid fa-plus"></i></a></x-actions></td>

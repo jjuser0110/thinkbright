@@ -27,7 +27,7 @@ class MenuOrderTest extends TestCase
     {
         $this->assertSame(['Dashboard',
             'Daily', 'Attendance', 'Bath, lunch & tea break', 'Transport', 'Make-up classes',
-            'Students', 'Students', '1-to-1 classes', '1-to-1 timetable', 'Student results',
+            'Students', 'Students', '1-to-1 classes', '1-to-1 timetable', 'Secondary classes', 'Secondary timetable', 'Student results',
             'Accounts', 'Monthly fees', 'Other income', 'Expenses', 'Bank accounts',
             'Teachers', 'Teachers', 'Payroll', 'Leave applications',
             'Reports', 'Reports', 'Branch performance', 'Activity log',
@@ -38,13 +38,13 @@ class MenuOrderTest extends TestCase
     {
         $this->assertSame(['Dashboard',
             'Daily', 'Attendance', 'Bath, lunch & tea break', 'Transport', 'Make-up classes',
-            'Students', 'Students', '1-to-1 classes', '1-to-1 timetable', 'Student results', 'Schools',
+            'Students', 'Students', '1-to-1 classes', '1-to-1 timetable', 'Secondary classes', 'Secondary timetable', 'Student results', 'Schools',
             'Accounts', 'Monthly fees', 'Other income', 'Expenses', 'Bank accounts',
             'Teachers', 'Teachers', 'Payroll', 'Leave applications'], $this->menu('admin'));
     }
 
-    public function test_teacher_menu_is_unchanged(): void
+    public function test_teacher_menu(): void
     {
-        $this->assertSame(['Today', 'Teaching', 'Daycare attendance', 'My classes', 'Student comments', 'Student results', '1-to-1 timetable', 'Me', 'My leave', 'My payslips'], $this->menu('teacher'));
+        $this->assertSame(['Dashboard', 'Attendance', 'Attendance', 'Classes', 'My classes', 'Timetable', 'Students', 'Student comments', 'Student results', 'Me', 'My leave', 'My payslips'], $this->menu('teacher'));
     }
 }

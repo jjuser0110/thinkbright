@@ -46,6 +46,21 @@ class OneToOneClassController extends Controller
      * (any teacher). Weekly mode lists the classes running on or after `from`; with `week=1` it lists the real
      * lessons of the 7 days from `from` (Monday): classes, scheduled make-ups and the teacher's leave, each with its date.
      */
+    /** Weekly secondary class times of the teacher (or every teacher with $all) and of the student, as busy rows. */
+    public static function secondaryBusy(int $teacher, int $student, bool $all, \Carbon\Carbon $from, int $except = 0): array
+    {
+        if (! \App\Models\SecondaryClass::ready()) {
+            return [];
+        }
+        $mineIds = $student ? \App\Models\SecondaryEnrolment::allBranches()->where('student_id', $student)
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))->pluck('secondary_class_id')->all() : [];
+        $classes = \App\Models\SecondaryClass::with('teacher')->running($from)->when($except, fn ($q) => $q->whereKeyNot($except))
+            ->when(! $all, fn ($q) => $q->where(fn ($w) => $w->where('teacher_id', $teacher ?: -1)->orWhereIn('id', $mineIds ?: [-1])))->get();
+
+        return $classes->map(fn ($c) => ['day' => (int) $c->day, 'start' => substr($c->start_time, 0, 5), 'end' => substr($c->end_time, 0, 5),
+            'who' => in_array($c->id, $mineIds) ? 'student' : 'teacher', 'label' => $c->subject.' ('.__('Secondary').') · '.$c->teacher?->name, 'teacher_id' => (int) $c->teacher_id])->values()->all();
+    }
+
     public function busy(Request $request)
     {
         $data = $request->validate([
@@ -56,6 +71,7 @@ class OneToOneClassController extends Controller
             'except_makeup' => ['nullable', 'integer'],
             'week' => ['nullable', 'boolean'],
             'all' => ['nullable', 'boolean'],
+            'except_secondary' => ['nullable', 'integer'],
         ]);
         $teacher = (int) ($data['teacher_id'] ?? 0);
         $student = (int) ($data['student_id'] ?? 0);
@@ -70,6 +86,8 @@ class OneToOneClassController extends Controller
             ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
             ->where(fn ($q) => $q->where('teacher_id', $teacher)->orWhere('student_id', $student))
             ->get();
+        // Secondary (group) classes keep their teacher and students busy too.
+        $secondary = self::secondaryBusy($teacher, $student, (bool) ($data['all'] ?? false), $from, (int) ($data['except_secondary'] ?? 0));
         $label = fn (OneToOneClass $c) => $c->subject.' · '.($mine($c->teacher_id) === 'teacher' ? $c->student?->name : $c->teacher?->name);
 
         // No teacher chosen yet: every teacher's weekly classes (to count who is free), the student's own in yellow.
@@ -80,11 +98,11 @@ class OneToOneClassController extends Controller
                 ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $from))->get();
 
             return response()->json($rows->map(fn ($c) => $row($c->day, $c->start_time, $c->end_time,
-                (int) $c->student_id === $student ? 'student' : 'teacher', $c->subject.' · '.$c->teacher?->name) + ['teacher_id' => (int) $c->teacher_id])->values());
+                (int) $c->student_id === $student ? 'student' : 'teacher', $c->subject.' · '.$c->teacher?->name) + ['teacher_id' => (int) $c->teacher_id])->values()->concat($secondary)->values());
         }
 
         if (! ($data['week'] ?? false)) {
-            return response()->json($classes->map(fn ($c) => $row($c->day, $c->start_time, $c->end_time, $mine($c->teacher_id), $label($c)))->values());
+            return response()->json($classes->map(fn ($c) => $row($c->day, $c->start_time, $c->end_time, $mine($c->teacher_id), $label($c)))->values()->concat($secondary)->values());
         }
 
         // Week of real dates. With all=1 (no teacher chosen) every teacher is listed, each row tagged with teacher_id.
@@ -111,6 +129,10 @@ class OneToOneClassController extends Controller
             $who = $mine($m->teacher_id, $m->student_id);
             $out[] = $row($m->makeup_date->dayOfWeekIso, $m->start_time, $m->end_time, $who,
                 __('Make-up').' '.$m->oneToOneClass?->subject.' · '.($who === 'teacher' && ! $all ? $m->student?->name : $m->teacher?->name), $m->makeup_date->toDateString()) + ['teacher_id' => (int) $m->teacher_id];
+        }
+        foreach ($secondary as $r) {
+            $date = $from->copy()->addDays(($r['day'] - $from->dayOfWeekIso + 7) % 7);
+            $out[] = $r + ['date' => $date->toDateString()];
         }
         $leaves = \App\Models\LeaveApplication::when(! $all, fn ($q) => $q->where('user_id', $teacher))->where('status', 'approved')
             ->whereDate('start_date', '<=', $from->copy()->addDays(6))->whereDate('end_date', '>=', $from)->get();

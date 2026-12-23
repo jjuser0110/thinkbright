@@ -61,12 +61,14 @@
             @endif
             <div class="col-md-6">
               <label class="form-label" for="handling_teacher_id">{{ __('Handling teacher') }}</label>
-              <select class="form-select" id="handling_teacher_id" name="handling_teacher_id">
+              {{-- Type to search; only teachers of this branch (a current one from another branch stays, marked). --}}
+              <select class="form-select tb-select2 @error('handling_teacher_id') is-invalid @enderror" id="handling_teacher_id" name="handling_teacher_id" data-placeholder="{{ __('None') }}">
                 <option value="">{{ __('None') }}</option>
-                @foreach (\App\Models\User::allBranches()->teachers()->where('is_active', 1)->when(isset($user), fn ($q) => $q->whereKeyNot($user->id))->orderBy('name')->get(['id', 'name']) as $h)
-                  <option value="{{ $h->id }}" @selected((string) old('handling_teacher_id', $user->handling_teacher_id ?? '') === (string) $h->id)>{{ $h->name }}</option>
+                @foreach (\App\Http\Controllers\UserController::handlerOptions($user ?? null) as $h)
+                  <option value="{{ $h->id }}" @selected((string) old('handling_teacher_id', $user->handling_teacher_id ?? '') === (string) $h->id)>{{ $h->name }}@if ($h->other_branch ?? false) ({{ __('other branch: :name', ['name' => $h->branch?->name ?? '?']) }})@endif</option>
                 @endforeach
               </select>
+              @error('handling_teacher_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6" id="handling-percent" @unless (old('handling_teacher_id', $user->handling_teacher_id ?? '')) hidden @endunless>
               <label class="form-label" for="handling_commission_percent">{{ __('Handling commission (%)') }}</label>
@@ -222,6 +224,11 @@
 document.getElementById('handling_teacher_id').addEventListener('change', function () {
   document.getElementById('handling-percent').hidden = ! this.value;
 });
+// Searchable list (select2 sends its own events, so tell the page when the choice changes).
+if (window.jQuery && jQuery.fn.select2) {
+  jQuery('#handling_teacher_id').select2({ width: '100%', allowClear: true, placeholder: @json(__('None')) })
+    .on('select2:select select2:clear', function () { this.dispatchEvent(new Event('change')); });
+}
   (function () {
     var el = function (k) { return document.getElementById(k); }, pay = el('pay-summary');
     var SIXTY = @json(isset($user) && \App\Support\Statutory::isSixty($user, now()));

@@ -691,6 +691,7 @@ button.tb-svc.is-off:hover { color: #71717a; border-color: #d4d4d8; }
 .tb-svc-tea_break.is-on { background: #fdf2fa; color: #c11574; border-color: #fcceee; }
 .tb-svc-transport.is-on { background: #eff8ff; color: #175cd3; border-color: #b2ddff; }
 .tb-svc-one_to_one.is-on { background: #ecfdf3; color: #067647; border-color: #abefc6; }
+.tb-svc-secondary.is-on { background: #f4f3ff; color: #5925dc; border-color: #d9d6fe; }
 button.tb-svc.is-on:hover { filter: brightness(.96); }
 .tb-svc-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; align-items: center; }
 .tb-svc-legend > span { display: inline-flex; align-items: center; gap: .4rem; }
@@ -1105,3 +1106,14 @@ th.text-end + th, td.text-end > .tb-actions { justify-content: flex-end; }
 .tb-meal-price { display: flex; align-items: center; gap: .35rem; margin: .15rem 0 .4rem; font-size: .8rem; }
 .tb-meal-price[hidden] { display: none; }
 .tb-meal-price .form-control { width: 5.5rem; }
+
+/* Lesson type tag (1-to-1 / Secondary) in the teacher's lesson lists; colours from .tb-svc-* */
+.tb-class-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .68rem; font-weight: 700; line-height: 1.4; padding: 1px 6px; border: 1px solid; border-radius: 6px; margin-right: 6px; vertical-align: middle; }
+
+/* Segmented choice (e.g. Make-up: All / 1-to-1 / Secondary; parent: which child): the picked one in the theme colour. */
+.tb-seg .btn { border: 1px solid var(--tb-border, #e9ecef); color: var(--tb-text-muted, #67748e); background: var(--tb-surface, #fff); box-shadow: none; }
+.tb-seg .btn:hover { color: var(--tb-primary); background: var(--tb-primary-soft); }
+.tb-seg .btn.is-on { color: var(--tb-primary-hover, var(--tb-primary)); background: var(--tb-primary-soft); border-color: var(--tb-primary); font-weight: 600; }
+
+/* A select2 box hidden with the hidden attribute (e.g. student School while typing a new school). */
+.select2-container[hidden] { display: none !important; }

@@ -114,10 +114,16 @@ class UserController extends Controller
             // "Remember me" logins made with the old password end too.
             $user->forceFill(['password' => Hash::make($password), 'remember_token' => \Illuminate\Support\Str::random(60)]);
         }
+        $madeInactive = $user->isDirty('is_active') && ! $user->is_active;
         $user->save();
         $this->saveContributions($request, $user);
+        $back = redirect()->route('user.index')->with('success', __('Teacher saved.'));
+        // Made Inactive with classes still running: nothing is moved by itself, the admin picks the new teacher.
+        if ($madeInactive && $user->role === 'teacher' && ($left = \App\Support\TeacherStatus::classesToHandOver($user))->isNotEmpty()) {
+            $back->with('warning', __(':name still teaches :n class(es): give them a new teacher: :list.', ['name' => $user->name, 'n' => $left->count(), 'list' => $left->pluck('label')->implode('; ')]));
+        }
 
-        return redirect()->route('user.index')->with('success', __('Teacher saved.'));
+        return $back;
     }
 
     public function change_password()
@@ -170,6 +176,24 @@ class UserController extends Controller
     /** Monthly pay fields on the staff form: see Statutory::canSet. */
     public const PAY_FIELDS = ['basic_salary', 'allowances', 'income_tax'];
 
+    /**
+     * Teachers who can be this teacher's handling teacher: active teachers of the same branch (not the teacher).
+     * A current handling teacher from another branch is kept in the list (flagged other_branch) so saving does not drop it.
+     */
+    public static function handlerOptions(?User $user): \Illuminate\Support\Collection
+    {
+        $branch = $user?->branch_id ?? \App\Support\BranchContext::forNewRecord();
+        $list = User::allBranches()->teachers()->where('is_active', 1)->where('branch_id', $branch)
+            ->when($user, fn ($q) => $q->whereKeyNot($user->id))->orderBy('name')->get(['id', 'name', 'branch_id']);
+        if ($user?->handling_teacher_id && ! $list->contains('id', $user->handling_teacher_id)
+            && $current = User::allBranches()->with('branch')->find($user->handling_teacher_id)) {
+            $current->other_branch = true;
+            $list->prepend($current);
+        }
+
+        return $list;
+    }
+
     private function validated(Request $request, ?User $user = null): array
     {
         $rules = [
@@ -184,7 +208,13 @@ class UserController extends Controller
             'contributions.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'no_of_annual_leave' => ['nullable', ...User::halfLeaveDays() ? ['numeric', 'multiple_of:0.5'] : ['integer'], 'min:0', 'max:365'],
             'no_of_sick_leave' => ['nullable', ...User::halfLeaveDays() ? ['numeric', 'multiple_of:0.5'] : ['integer'], 'min:0', 'max:365'],
-            'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'teacher'), Rule::notIn([$user?->id])],
+            // Same branch only (a handling teacher already set from another branch may stay as it is).
+            'handling_teacher_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'teacher'), Rule::notIn([$user?->id]),
+                function ($attr, $value, $fail) use ($user) {
+                    if ($value && (int) $value !== (int) $user?->handling_teacher_id && ! self::handlerOptions($user)->contains('id', (int) $value)) {
+                        $fail(__('Pick a teacher of the same branch.'));
+                    }
+                }],
             'handling_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'join_date' => ['nullable', 'date'],
             'probation_months' => ['nullable', 'integer', 'min:0', 'max:24'],

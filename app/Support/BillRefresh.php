@@ -8,13 +8,13 @@ use App\Models\Student;
 
 /**
  * Keeps unpaid bills in step with what the student takes. Daycare, bath & lunch, transport and
- * 1-to-1 come from the student's form and 1-to-1 classes; paid bills and past months are left alone.
+ * 1-to-1 and secondary come from the student's form and classes; paid bills and past months are left alone.
  * Other columns (deposit, material, extras) are typed on the bill and never touched here.
  */
 class BillRefresh
 {
     public const AMOUNT_COLUMNS = [
-        'tuition', 'tuition_extra', 'one_to_one', 'food', 'transport', 'transport_extra',
+        'tuition', 'tuition_extra', 'one_to_one', 'secondary', 'food', 'transport', 'transport_extra',
         'deposit', 'material', 'registration', 'extra', 'extra_2',
     ];
 
@@ -30,7 +30,7 @@ class BillRefresh
             'food' => $student->bath_lunch || $food > 0 ? $food : null,
             'transport' => $student->transport ? $charges['transport'] : null,
             'one_to_one' => $charges['one_to_one'] > 0 ? $charges['one_to_one'] : null,
-        ];
+        ] + (\App\Models\SecondaryClass::ready() ? ['secondary' => $charges['secondary'] > 0 ? $charges['secondary'] : null] : []);
     }
 
     public static function total(Account $account): float

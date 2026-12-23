@@ -127,12 +127,24 @@ class OneToOneClass extends Model
             }
         }
 
-        // Lessons where the student is already marked On leave (e.g. a parent applied leave).
-        $leave = $sessions->isEmpty() ? collect() : ClassAttendance::allBranches()->where('attendable_type', self::class)
-            ->whereIn('attendable_id', $sessions->map(fn ($s) => $s['class']->id)->unique())->where('status', 'leave')
-            ->whereBetween('date', [$start->toDateString(), $start->copy()->addDays($days)->toDateString()])->get()
-            ->keyBy(fn ($a) => $a->attendable_id.':'.$a->date->toDateString());
-        $sessions = $sessions->map(fn ($s) => $s + ['leave' => $leave->get($s['class']->id.':'.$s['date']->toDateString())]);
+        // Lessons where a student is already marked On leave (e.g. a parent applied leave): the 1-to-1 student,
+        // or the secondary students (named).
+        $range = [$start->toDateString(), $start->copy()->addDays($days)->toDateString()];
+        $leaveOf = fn (string $type) => $sessions->isEmpty() ? collect() : ClassAttendance::allBranches()->with('student')->where('attendable_type', $type)
+            ->whereIn('attendable_id', $sessions->filter(fn ($s) => $s['class'] instanceof $type)->map(fn ($s) => $s['class']->id)->unique())
+            ->where('status', 'leave')->whereBetween('date', $range)->get()->groupBy(fn ($a) => $a->attendable_id.':'.$a->date->toDateString());
+        $leave = $leaveOf(self::class);
+        $secLeave = $leaveOf(SecondaryClass::class);
+        $sessions = $sessions->map(function ($s) use ($leave, $secLeave) {
+            $key = $s['class']->id.':'.$s['date']->toDateString();
+            if ($s['class'] instanceof SecondaryClass) {
+                $names = $secLeave->get($key, collect())->map(fn ($a) => $a->student?->displayName())->filter()->values();
+
+                return $s + ['leave' => null, 'leave_names' => $names];
+            }
+
+            return $s + ['leave' => $leave->get($key)?->first()];
+        });
 
         return $sessions->sortBy(fn ($s) => $s['date']->format('Y-m-d').' '.$s['class']->start_time)->values();
     }

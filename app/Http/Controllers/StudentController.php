@@ -19,12 +19,25 @@ class StudentController extends Controller
     {
         $student = Student::with(['school', 'branch', 'oneToOneClasses' => fn ($q) => $q->currentlyActive()])->orderByDesc('is_active')->orderBy('name')->get()
             ->each(fn ($s) => $s->charges = $s->monthlyCharges());
+        // Secondary classes each student is in now (for the icon and the filter).
+        $inSecondary = \App\Models\SecondaryClass::ready() ? \App\Models\SecondaryEnrolment::allBranches()
+            ->whereDate('start_date', '<=', today())->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+            ->whereHas('secondaryClass', fn ($q) => $q->allBranches()->where('is_active', true))->get()->countBy('student_id') : collect();
+        $student->each(fn ($s) => $s->secondaryCount = (int) ($inSecondary[$s->id] ?? 0));
         $active = $student->where('is_active', true);
-        $service = in_array($request->query('service'), ['daycare', 'bath_lunch', 'bath', 'lunch', 'tea_break', 'transport', 'one_to_one'], true) ? $request->query('service') : null;
+        $service = in_array($request->query('service'), ['daycare', 'bath_lunch', 'bath', 'lunch', 'tea_break', 'transport', 'one_to_one', 'secondary'], true) ? $request->query('service') : null;
+        // Level filter: one level (1 – 12), or all primary / all secondary.
+        $level = $request->query('level');
+        $level = in_array($level, ['primary', 'secondary'], true) || array_key_exists((int) $level, Student::LEVELS) ? $level : null;
+        $list = $service ? $active->filter(fn ($s) => match ($service) { 'one_to_one' => $s->oneToOneClasses->isNotEmpty(), 'secondary' => $s->secondaryCount > 0, default => $s->takes($service) }) : $student;
+        if ($level) {
+            $list = $list->filter(fn ($s) => match ($level) { 'primary' => $s->level >= 1 && $s->level <= 6, 'secondary' => $s->level >= 7 && $s->level <= 12, default => (int) $s->level === (int) $level });
+        }
 
         return view('student.index', [
-            'student' => $service ? $active->filter(fn ($s) => $service === 'one_to_one' ? $s->oneToOneClasses->isNotEmpty() : $s->takes($service)) : $student,
+            'student' => $list,
             'service' => $service,
+            'level' => $level,
             'totals' => [
                 'students' => $active->count(),
                 'inactive' => $student->count() - $active->count(),
@@ -35,6 +48,7 @@ class StudentController extends Controller
                 'tea_break' => $active->filter(fn ($s) => $s->takes('tea_break'))->count(),
                 'transport' => $active->where('transport', true)->count(),
                 'one_to_one' => $active->filter(fn ($s) => $s->oneToOneClasses->isNotEmpty())->count(),
+                'secondary' => $active->filter(fn ($s) => $s->secondaryCount > 0)->count(),
                 'amount' => $active->sum(fn ($s) => $s->charges['total']),
             ],
         ]);
@@ -70,6 +84,7 @@ class StudentController extends Controller
         $student = DB::transaction(function () use ($data, $classes, $request) {
             $student = Student::create($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
+            $this->saveSecondary($student, $request);
 
             return $student;
         });
@@ -101,6 +116,8 @@ class StudentController extends Controller
             'student' => $student,
             'charges' => $student->monthlyCharges(),
             'oneToOne' => $student->oneToOneClasses()->allBranches()->with('teacher')->orderByDesc('start_date')->get(),
+            'secondary' => \App\Models\SecondaryClass::ready() ? $student->secondaryEnrolments()->allBranches()->with('secondaryClass.teacher')
+                ->orderByDesc('start_date')->get()->filter(fn ($e) => $e->secondaryClass)->values() : null,
             'since' => $since,
             'comments' => ($comments = \App\Models\StudentComment::forStudent($student->id, request()->boolean('older_comments')))[0],
             'olderComments' => $comments[1],
@@ -127,12 +144,40 @@ class StudentController extends Controller
         $data = $this->validated($request);
         $typed = $this->parentLogins($request, $student);
         $classes = $this->newClasses($request, $student);
-        DB::transaction(function () use ($student, $data, $classes, $request) {
+        $wasActive = (bool) $student->is_active;
+        $note = null;
+        DB::transaction(function () use ($student, $data, $classes, $request, $wasActive, &$note) {
             $student->update($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
+            $this->saveSecondary($student, $request);
+            $note = $this->statusNote($student, $wasActive);
         });
 
-        return $this->saved($student, count($classes), $typed);
+        return $note ? $this->saved($student, count($classes), $typed)->with('warning', $note) : $this->saved($student, count($classes), $typed);
+    }
+
+    /** Made Inactive: stop their classes. Made Active again: say what was stopped (nothing is added back). */
+    private function statusNote(Student $student, bool $wasActive): ?string
+    {
+        $now = (bool) $student->is_active;
+        if ($wasActive && ! $now) {
+            $stopped = \App\Support\StudentStatus::stopClasses($student);
+            $booked = \App\Support\StudentStatus::bookedMakeups($student);
+            $parts = [];
+            if ($stopped) {
+                $parts[] = __('Classes stopped from today: :list.', ['list' => implode(', ', $stopped)]);
+            }
+            if ($booked) {
+                $parts[] = __('Make-ups still booked (cancel them in Make-up classes if not needed): :list.', ['list' => implode(', ', $booked)]);
+            }
+
+            return $parts ? implode(' ', $parts) : null;
+        }
+        if (! $wasActive && $now && ($was = \App\Support\StudentStatus::stoppedSinceInactive($student))) {
+            return __('Stopped when the student was made inactive: :list. Add them again on this page if needed.', ['list' => implode(', ', $was)]);
+        }
+
+        return null;
     }
 
     /**
@@ -242,6 +287,79 @@ class StudentController extends Controller
         }
     }
 
+    /**
+     * Secondary classes from the form: stop the ticked places, then join the ticked classes.
+     * A full class, another branch's class or a time the student is busy stops the whole save.
+     */
+    private function saveSecondary(Student $student, Request $request): void
+    {
+        if (! \App\Models\SecondaryClass::ready()) {
+            return;
+        }
+        $request->validate(['secondary_join' => ['nullable', 'array'], 'secondary_join.*' => ['integer'], 'secondary_stop' => ['nullable', 'array'], 'secondary_stop.*' => ['integer']]);
+        $student->secondaryEnrolments()->allBranches()->whereIn('id', (array) $request->input('secondary_stop', []))->get()
+            ->each(fn ($e) => SecondaryClassController::stop($e));
+        // Rows of the form ("Add secondary class"): join the class picked on the calendar, or start a new one.
+        foreach (array_values((array) $request->input('new_secondary', [])) as $n => $row) {
+            $this->secondaryRow($student, (array) $row, $n + 1, $request);
+        }
+        foreach (array_unique(array_map('intval', (array) $request->input('secondary_join', []))) as $id) {
+            $class = \App\Models\SecondaryClass::allBranches()->running()->where('branch_id', $student->branch_id)->find($id);
+            $error = $class ? SecondaryClassController::join($student, $class) : __('That secondary class is not open in this branch.');
+            if ($error) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['secondary_join' => ($class ? $class->subject.' ('.$class->levelName().'): ' : '').$error]);
+            }
+        }
+    }
+
+    /** One "Add secondary class" row: an existing class (class_id) or a new class with this student as the first one in it. */
+    private function secondaryRow(Student $student, array $row, int $n, Request $request): void
+    {
+        $fail = fn (string $why) => throw \Illuminate\Validation\ValidationException::withMessages(['secondary_join' => __('Secondary class :n', ['n' => $n]).': '.$why]);
+        if (filled($row['class_id'] ?? null)) {
+            $class = \App\Models\SecondaryClass::allBranches()->running()->where('branch_id', $student->branch_id)->find((int) $row['class_id']);
+            if (! $class) {
+                $fail(__('That secondary class is not open in this branch.'));
+            }
+        } else {
+            $v = \Illuminate\Support\Facades\Validator::make($row, [
+                'level' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Models\SecondaryClass::LEVELS))],
+                'subject' => ['required', 'string', 'max:100'],
+                'teacher_id' => ['required', \Illuminate\Validation\Rule::exists('users', 'id')->where('role', 'teacher')],
+                'day' => ['required', 'integer', 'between:1,7'],
+                'start_time' => ['required', 'date_format:H:i'],
+                'monthly_fee' => ['required', 'numeric', 'min:0', 'max:100000'],
+                'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            ], [], ['teacher_id' => __('Teacher'), 'start_time' => __('Start'), 'monthly_fee' => __('Fee (RM / month)')]);
+            if ($v->fails()) {
+                $fail($v->errors()->first());
+            }
+            $d = $v->validated();
+            // The same class already open (same form, subject, teacher and time): join it instead of making a second one.
+            $class = \App\Models\SecondaryClass::allBranches()->running()->where('branch_id', $student->branch_id)->where('level', $d['level'])
+                ->where('teacher_id', $d['teacher_id'])->where('day', $d['day'])->where('start_time', 'like', $d['start_time'].'%')
+                ->get()->first(fn ($c) => strcasecmp(trim($c->subject), trim($d['subject'])) === 0);
+            if (! $class) {
+                $class = new \App\Models\SecondaryClass(['level' => $d['level'], 'subject' => trim($d['subject']), 'teacher_id' => $d['teacher_id'], 'day' => $d['day'],
+                    'start_time' => $d['start_time'], 'end_time' => \App\Models\SecondaryClass::endOf($d['start_time']), 'capacity' => \App\Models\SecondaryClass::LEVELS[$d['level']][1],
+                    'monthly_fee' => $d['monthly_fee'], 'commission_percent' => $d['commission_percent'] ?? Setting::oneToOneCommission(), 'start_date' => today()->toDateString(), 'is_active' => true]);
+                $class->branch_id = $student->branch_id;
+                // A time clash is a warning (like 1-to-1): shown with "I know, save anyway".
+                ClassClash::stopUnlessConfirmed($request, $class->clashLines([$student->id]));
+                $class->save();
+            }
+        }
+        if ($class->wasRecentlyCreated) {
+            $clashChecked = true;
+        } else {
+            ClassClash::stopUnlessConfirmed($request, array_map(fn ($l) => $student->name.': '.$l, $class->clashesForStudent($student->id)));
+            $clashChecked = true;
+        }
+        if ($error = SecondaryClassController::join($student, $class, null, $clashChecked)) {
+            $fail($class->subject.' ('.$class->levelName().'): '.$error);
+        }
+    }
+
     private function formData(): array
     {
         return [
@@ -280,7 +398,7 @@ class StudentController extends Controller
             'deposit' => ['nullable', 'numeric', 'min:0'],
             'school_id' => ['nullable', 'exists:schools,id'],
             'new_school' => ['nullable', 'string', 'max:255'],
-            'level' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'level' => ['nullable', 'integer', 'in:'.implode(',', array_keys(Student::LEVELS))],
             'class' => ['nullable', 'string', 'max:50'],
             'parent_name' => ['nullable', 'string', 'max:255'],
             'parent_relation' => ['nullable', 'string', 'max:50'],

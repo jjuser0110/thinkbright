@@ -13,4 +13,7 @@ Route::prefix('/make-up')->as('makeup.')->middleware(['auth', 'admin'])->group(f
     Route::get('/{makeup}/edit', 'MakeupLessonController@edit')->name('edit');
     Route::put('/{makeup}', 'MakeupLessonController@update')->name('update');
     Route::post('/{makeup}/done', 'MakeupLessonController@done')->name('done');
+    // Missed secondary (group) lessons.
+    Route::get('/secondary/{secondaryMakeup}/edit', 'SecondaryMakeupController@edit')->whereNumber('secondaryMakeup')->name('secondary.edit');
+    Route::put('/secondary/{secondaryMakeup}', 'SecondaryMakeupController@update')->whereNumber('secondaryMakeup')->name('secondary.update');
 });

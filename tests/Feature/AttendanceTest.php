@@ -68,7 +68,7 @@ class AttendanceTest extends TestCase
         $this->actingAs($this->teacher)->post($this->url(null, 'attendance.save'), [
             'status' => [$this->ali->id => 'absent'],
             'note' => [$this->ali->id => 'Sick'],
-        ])->assertRedirect(route('my_classes.index'));
+        ])->assertRedirect(route('attendance.index'));
 
         $row = ClassAttendance::where('student_id', $this->ali->id)->first();
         $this->assertSame('absent', $row->status);
@@ -91,7 +91,9 @@ class AttendanceTest extends TestCase
         $this->actingAs($this->user('teacher', $this->kepong))->get($this->url())->assertForbidden();
         $this->actingAs($this->user('admin', $this->kepong))->get($this->url())->assertOk();
         $this->actingAs($this->user('admin', $this->puchong))->get($this->url())->assertNotFound();
-        $this->actingAs($this->user('teacher', $this->kepong))->get(route('attendance.index'))->assertForbidden();
+        // The attendance list: a teacher sees only their own classes, with no teacher filter.
+        $this->actingAs($this->user('teacher', $this->kepong))->get(route('attendance.index'))->assertOk()->assertDontSee('Maths')->assertDontSee('id="teacher_id"', false);
+        $this->actingAs($this->teacher)->get(route('attendance.index'))->assertOk()->assertSee('Maths');
     }
 
     public function test_only_real_past_sessions_and_class_students(): void
@@ -138,7 +140,7 @@ class AttendanceTest extends TestCase
 
     public function test_teacher_sees_classes_to_mark(): void
     {
-        $this->actingAs($this->teacher)->get(route('my_classes.index'))->assertOk()->assertSee('name="status['.$this->ali->id.']" value="present"', false)
+        $this->actingAs($this->teacher)->get(route('dashboard'))->assertOk()->assertSee('name="status['.$this->ali->id.']" value="present"', false)
             ->assertSee('Attended')->assertSee('On leave')->assertSee('Cancelled')->assertDontSee('>Late<', false);
     }
 

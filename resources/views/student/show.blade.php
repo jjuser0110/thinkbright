@@ -25,7 +25,7 @@
         <dl class="row mb-0">
           @allbranches<dt class="col-5">{{ __('Branch') }}</dt><dd class="col-7">{{ $student->branch?->name }}</dd>@endallbranches
           <dt class="col-5">{{ __('School') }}</dt><dd class="col-7">{{ $student->school?->name ?? '-' }}</dd>
-          <dt class="col-5">{{ __('Level') }} / {{ __('Class') }}</dt><dd class="col-7">{{ $student->level ?? '-' }} · {{ $student->class ?? '-' }}</dd>
+          <dt class="col-5">{{ __('Level') }} / {{ __('Class') }}</dt><dd class="col-7">{{ $student->levelName() ?? '-' }} · {{ $student->class ?? '-' }}</dd>
           @if ($student->dob)<dt class="col-5">{{ __('Date of birth') }}</dt><dd class="col-7">{{ \Carbon\Carbon::parse($student->dob)->format('d M Y') }}</dd>@endif
           <dt class="col-5">{{ __('Deposit') }}</dt><dd class="col-7">RM {{ $rm($student->deposit) }}</dd>
         </dl>
@@ -101,6 +101,7 @@
             ...collect(\App\Models\Student::foodServices())->map(fn ($n, $k) => [$k, $n, $student->{$k}, $charges[$k]])->values(),
             ['transport', __('Transport'), $student->transport, $charges['transport']],
             ['one_to_one', __('1-to-1 classes'), $charges['one_to_one'] > 0, $charges['one_to_one']],
+            ...($secondary !== null ? [['secondary', __('Secondary classes'), $charges['secondary'] > 0, $charges['secondary']]] : []),
           ];
         @endphp
         {{-- Same service icons and green / grey as the Students list. --}}
@@ -173,6 +174,34 @@
         </table>
       </div>
     </div>
+
+    @if ($secondary !== null && ($secondary->isNotEmpty() || auth()->user()->isAdmin()))
+      <div class="card mb-4" id="secondary-card">
+        <div class="tb-card-head">
+          <h2 class="tb-card-title">{{ __('Secondary classes') }}</h2>
+          @if (auth()->user()->isAdmin())<a href="{{ route('student.edit', $student) }}#secondary" class="btn btn-sm btn-outline-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Join a class') }}</a>@endif
+        </div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>{{ __('Class') }}</th><th>{{ __('Days & time') }}</th><th>{{ __('Teacher') }}</th><th class="text-end">{{ __('Fee / month') }}</th><th>{{ __('Period') }}</th></tr></thead>
+            <tbody>
+              @forelse ($secondary as $e)
+                @php $c = $e->secondaryClass; $ended = $e->end_date && $e->end_date->lt(today()); @endphp
+                <tr class="{{ $ended ? 'text-secondary' : '' }}">
+                  <td class="text-sm"><i class="fa-solid fa-people-group text-xs me-1"></i>@if (auth()->user()->isAdmin())<a href="{{ route('secondary.show', $c) }}">{{ $c->subject }}</a>@else{{ $c->subject }}@endif <span class="text-xs text-secondary">· {{ $c->levelName() }}</span></td>
+                  <td class="text-sm">{{ $c->dayName() }} {{ $c->timeRange() }}</td>
+                  <td class="text-sm">{{ $c->teacher?->name }}</td>
+                  <td class="text-sm text-end">RM {{ $rm((float) $c->monthly_fee) }}</td>
+                  <td class="text-sm">{{ $e->start_date->format('d M Y') }} – {{ $e->end_date?->format('d M Y') ?? __('ongoing') }}</td>
+                </tr>
+              @empty
+                <tr><td colspan="5" class="text-sm text-secondary text-center py-3">{{ __('Not in any secondary class.') }}</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    @endif
 
     @if ($results)
       <div class="card mb-4" id="results-card">

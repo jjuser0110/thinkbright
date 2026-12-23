@@ -36,14 +36,13 @@
         <div id="result-lines">
           @foreach ($lines as $i => $l)
             <div class="row g-2 mb-2 align-items-center" data-line>
-              <div class="col-5"><input type="text" class="form-control" name="subjects[{{ $i }}][subject]" value="{{ $l['subject'] ?? '' }}" list="subject-names" maxlength="60" autocomplete="off" aria-label="{{ __('Subject') }}"></div>
+              <div class="col-5"><input type="text" class="form-control" name="subjects[{{ $i }}][subject]" value="{{ $l['subject'] ?? '' }}" maxlength="60" autocomplete="off" aria-label="{{ __('Subject') }}"></div>
               <div class="col-3"><input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" class="form-control" name="subjects[{{ $i }}][mark]" value="{{ $l['mark'] ?? '' }}" autocomplete="off" aria-label="{{ __('Mark') }}" data-mark></div>
               <div class="col-3"><input type="text" class="form-control" name="subjects[{{ $i }}][grade]" value="{{ $l['grade'] ?? '' }}" maxlength="5" autocomplete="off" aria-label="{{ __('Grade') }}"></div>
               <div class="col-1 text-end"><button type="button" class="btn btn-link btn-sm p-0 m-0 text-secondary" data-remove title="{{ __('Remove') }}" aria-label="{{ __('Remove') }}"><i class="fa-solid fa-xmark"></i></button></div>
             </div>
           @endforeach
         </div>
-        <datalist id="subject-names">@foreach ($subjects as $short => $full)<option value="{{ $short }}">{{ $full }}</option>@endforeach</datalist>
         <button type="button" class="btn btn-sm btn-outline-primary mb-0" id="add-subject"><i class="fa-solid fa-plus me-1"></i>{{ __('Add subject') }}</button>
       </div>
       <div class="col-12">

@@ -6,6 +6,7 @@
 @php
   $class = $lesson->oneToOneClass;
   $plan = old('plan', $lesson->plan ?? ($lesson->reason === 'teacher_leave' ? 'cover' : 'makeup'));
+  $offBill = $lesson->alreadyOffBill();
 @endphp
 <x-page-header :title="__('Arrange make-up')" :subtitle="__('Scheduling make-up for :name (:subject)', ['name' => $lesson->student?->name, 'subject' => $class->subject])" />
 <form method="POST" action="{{ route('makeup.update', $lesson) }}">
@@ -20,7 +21,7 @@
             @foreach (\App\Models\MakeupLesson::PLANS as $key => $label)
               <div class="form-check">
                 <input class="form-check-input" type="radio" name="plan" id="plan_{{ $key }}" value="{{ $key }}" @checked($plan === $key)>
-                <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}@if ($key === 'makeup') ({{ __('no deduction') }})@elseif ($key === 'none') ({{ __('deduct RM:amount', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }})@endif</label>
+                <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}@if ($key === 'makeup') ({{ __('no deduction') }})@elseif ($key === 'none' && $offBill) ({{ __('already not charged') }})@elseif ($key === 'none') ({{ __('deduct RM:amount', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }})@endif</label>
               </div>
             @endforeach
           </div>
@@ -57,8 +58,12 @@
           </div>
 
           <div class="mt-3" id="deduct" @if ($plan !== 'none') style="display:none" @endif>
+            @if ($offBill)
+            <div class="form-text">{{ __('This lesson was marked Cancelled, so its month already does not charge it. Nothing more is deducted.') }}</div>
+            @else
             <label class="form-label" for="apply_month">{{ __('Deduct RM:amount from the bill of', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }}</label>
             <input type="month" class="form-control" id="apply_month" name="apply_month" value="{{ old('apply_month', $lesson->plan === 'none' ? ($lesson->apply_month ?? $lesson->nextMonth()) : $lesson->nextMonth()) }}">
+            @endif
           </div>
 
           <div class="mt-3">

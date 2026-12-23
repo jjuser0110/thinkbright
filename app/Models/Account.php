@@ -11,6 +11,8 @@ class Account extends Model
     use Concerns\BelongsToBranch;
     use HasFactory;
 	use SoftDeletes;
+
+    protected $casts = ['leave_days_used' => 'array'];
 	protected $fillable = [
         'student_id',
         'account_month_id',

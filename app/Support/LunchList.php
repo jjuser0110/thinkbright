@@ -210,10 +210,13 @@ class LunchList
                 ->whereHas('month', fn ($q) => $q->where('year', $y)->where('month', $m))->exists();
     }
 
-    /** The bill a new charge goes on: the month of the day, or the next one that is still open. */
+    /**
+     * The bill a new charge goes on: fees are paid in advance, so the month after the day, or the next one
+     * that is still open.
+     */
     private static function billMonth(int $studentId, Carbon $date): string
     {
-        $m = $date->copy()->startOfMonth()->max(now()->startOfMonth());
+        $m = $date->copy()->startOfMonth()->addMonth()->max(now()->startOfMonth());
         while (self::billClosed($studentId, $m->format('Y-m'))) {
             $m->addMonth();
         }

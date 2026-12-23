@@ -109,39 +109,41 @@ class TeaBreakTest extends TestCase
         $dec = AccountMonth::create(['month' => '12', 'year' => '2026', 'is_active' => 1, 'branch_id' => $this->branch->id]);
         $jan = AccountMonth::create(['month' => '01', 'year' => '2027', 'is_active' => 1, 'branch_id' => $this->branch->id]);
         $chong = $this->student('Chong');
-        $bills = collect([$dec, $jan])->map(fn ($m) => Account::create(['student_id' => $chong->id, 'account_month_id' => $m->id]));
+        $feb = AccountMonth::create(['month' => '02', 'year' => '2027', 'is_active' => 1, 'branch_id' => $this->branch->id]);
+        $bills = collect([$dec, $jan, $feb])->map(fn ($m) => Account::create(['student_id' => $chong->id, 'account_month_id' => $m->id]));
         $food = fn () => $bills->map(fn ($b) => (float) $b->fresh()->food)->all();
 
         $this->post(route('lunch.store'), ['date' => '2026-12-08', 'tea' => 1, 'tea_student_ids' => [$chong->id]])->assertSessionHasErrors('tea_prices');
         $this->save(['tea' => 1, 'tea_student_ids' => [$chong->id], 'tea_prices' => [$chong->id => 3], 'student_ids' => [$chong->id], 'lunch_prices' => [$chong->id => 6]]);
-        $this->assertStringContainsString('Added to the bill: Chong · Lunch RM6.00 (Dec 2026), Chong · Tea break RM3.00 (Dec 2026).', session('success'));
-        $this->assertSame([9.0, 0.0], $food());
-        $this->assertSame(['lunch' => 6.0, 'tea_break' => 3.0], FeeBreakdown::foodParts($bills[0]->fresh()));
-        $this->get(route('account_month.edit', $dec))->assertOk()->assertSee('"meals_total":6', false)->assertSee('title="8/12 RM6.00"', false);
-        [$receipt, $printed] = \App\Http\Controllers\ReceiptController::receiptData($bills[0]->fresh(), ['food']);
+        // Fees are paid in advance: what he ate in December goes on January's bill.
+        $this->assertStringContainsString('Added to the bill: Chong · Lunch RM6.00 (Jan 2027), Chong · Tea break RM3.00 (Jan 2027).', session('success'));
+        $this->assertSame([0.0, 9.0, 0.0], $food());
+        $this->assertSame(['lunch' => 6.0, 'tea_break' => 3.0], FeeBreakdown::foodParts($bills[1]->fresh()));
+        $this->get(route('account_month.edit', $jan))->assertOk()->assertSee('"meals_total":6', false)->assertSee('title="8/12 RM6.00"', false);
+        [$receipt, $printed] = \App\Http\Controllers\ReceiptController::receiptData($bills[1]->fresh(), ['food']);
         $this->assertSame([['Lunch (8/12)', '6.00'], ['Tea Break (8/12)', '3.00']], array_map('array_values', $receipt['item']));
         $this->assertSame('Lunch,Tea Break,', $printed);
 
         // The price can be changed until the bill is paid; then it stays, and new ones go on the next bill.
         $again = fn (float $p, string $d = '2026-12-08') => $this->save(['date' => $d, 'tea' => 1, 'tea_student_ids' => [$chong->id], 'tea_prices' => [$chong->id => $p]]);
         $again(4);
-        $this->assertSame([4.0, 0.0], $food());
-        $bills[0]->fresh()->update(['paid' => now()]);
+        $this->assertSame([0.0, 4.0, 0.0], $food());
+        $bills[1]->fresh()->update(['paid' => now()]);
         $again(9);
         $this->assertEquals(4, LunchDay::first()->charges['tea_break'][$chong->id]['price']);
         $this->get(route('lunch.index'))->assertSee('readonly', false);
         $again(5, '2026-12-09');
-        $this->assertSame([4.0, 5.0], $food());
+        $this->assertSame([0.0, 4.0, 5.0], $food());
 
         // Taking tea break monthly later adds to it; a day of a month that is over goes on this month's bill.
         $chong->update(['tea_break' => 1, 'tea_break_fee' => 30]);
         \App\Support\BillRefresh::student($chong->fresh());
-        $this->assertSame([4.0, 35.0], $food());
+        $this->assertSame([30.0, 4.0, 35.0], $food());
         Carbon::setTestNow('2027-01-04 09:00');
         $this->save(['date' => '2026-12-30', 'student_ids' => [$chong->id], 'lunch_prices' => [$chong->id => 7]]);
-        $this->assertSame([4.0, 42.0], $food());
+        $this->assertSame([30.0, 4.0, 42.0], $food());
         $this->save(['date' => '2026-12-31', 'student_ids' => [$chong->id], 'lunch_prices' => [$chong->id => 7]]);
-        $this->assertSame(['Lunch RM7.00 x 2 (30/12, 31/12)', 'Tea Break', 'Tea Break (9/12)'], array_column(FeeBreakdown::foodLines($bills[1]->fresh()), 'name'));
+        $this->assertSame(['Lunch RM7.00 x 2 (30/12, 31/12)', 'Tea Break', 'Tea Break (9/12)'], array_column(FeeBreakdown::foodLines($bills[2]->fresh()), 'name'));
     }
 
     public function test_auto_days_take_the_usual_tea_list(): void

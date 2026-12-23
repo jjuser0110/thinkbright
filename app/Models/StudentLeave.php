@@ -99,7 +99,9 @@ class StudentLeave extends Model
                         $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();
                     }
                 }
-                if ($student->daycare && $this->coversDaycare() && $day->isWeekday()) {
+                // Daycare services (daycare, bath, meals, transport) are billed by these marks: lunch-only students too.
+                $takesDaycare = $student->daycare || $student->bath_lunch || $student->bath || $student->lunch || $student->tea_break || $student->transport;
+                if ($takesDaycare && $this->coversDaycare() && $day->isWeekday()) {
                     $row = DaycareAttendance::allBranches()->firstOrNew(['student_id' => $student->id, 'date' => $day->toDateString()]);
                     if (! $row->exists) {
                         $row->fill(['status' => 'leave', 'note' => $note, 'marked_by' => $this->applied_by])->save();

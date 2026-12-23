@@ -50,18 +50,40 @@ class MakeupLesson extends Model
     /** Total cancelled-lesson deductions on a student's bill for a month. */
     public static function deductionsFor(int $studentId, int $year, int $month): float
     {
-        return (float) self::allBranches()->where('student_id', $studentId)->where('plan', 'none')
-            ->where('apply_month', sprintf('%04d-%02d', $year, $month))->get()
-            ->reject(fn (self $m) => $m->alreadyOffBill())->sum('deduct_amount');
+        return (float) collect(self::deductionLines($studentId, $year, $month))->sum('amount');
     }
 
     /**
-     * True when the missed month's bill already leaves this lesson out: bills go by attendance and
-     * the lesson is marked Cancelled (see FeeBreakdown). It must not be deducted a second time.
+     * Lessons with no make-up taken off a student's bill for a month, e.g.
+     * ['subject' => 'BI', 'date' => '16 Jan 2027', 'amount' => 55.0].
+     *
+     * @return list<array{subject: string, date: string, amount: float}>
+     */
+    public static function deductionLines(int $studentId, int $year, int $month): array
+    {
+        return self::allBranches()->with('oneToOneClass')->where('student_id', $studentId)->where('plan', 'none')
+            ->where('apply_month', sprintf('%04d-%02d', $year, $month))->orderBy('missed_date')->get()
+            ->reject(fn (self $m) => $m->alreadyOffBill())
+            ->map(fn (self $m) => ['subject' => $m->oneToOneClass?->subject ?? '1-to-1', 'date' => $m->missed_date->format('j M Y'), 'amount' => (float) $m->deduct_amount])
+            ->values()->all();
+    }
+
+    /** The bill a no make-up goes on: never the lesson's own month (paid in advance), and never a paid one. */
+    public function billMonthFrom(?string $chosen): string
+    {
+        $month = max((string) $chosen, $this->nextMonth());
+
+        return $this->student_id ? \App\Support\FeeBreakdown::firstUnpaidMonth($this->student_id, $month) : $month;
+    }
+
+    /**
+     * True when the missed month's bill already left this lesson out: before fees went "changes on the next
+     * bill", bills by attendance took cancelled lessons off their own month. It must not come off again.
      */
     public function alreadyOffBill(): bool
     {
         return Setting::billByAttendance()
+            && $this->missed_date->format('Y-m') < \App\Support\FeeBreakdown::nextMonthRuleSince()->format('Y-m')
             && ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)
                 ->where('attendable_id', $this->one_to_one_class_id)->where('status', 'cancelled')
                 ->whereDate('date', $this->missed_date)->exists();

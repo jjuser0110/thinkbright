@@ -75,19 +75,29 @@ class DaycareAttendanceController extends Controller
         $marks = DaycareAttendance::whereYear('date', $month->year)->whereMonth('date', $month->month)->get()
             ->groupBy('student_id')->map(fn ($rows) => $rows->keyBy(fn ($r) => $r->date->day));
         $students = Student::with('branch')
-            ->where(fn ($q) => $q->where(fn ($w) => $w->where('daycare', 1)->where('is_active', 1))->orWhereIn('id', $marks->keys()))
+            ->where(fn ($q) => $q->where(fn ($w) => self::takesDaycareService($w)->where('is_active', 1))->orWhereIn('id', $marks->keys()))
             ->orderBy('name')->get();
 
         return view('daycare_attendance.month', compact('month', 'days', 'marks', 'students'));
     }
 
-    /** Active daycare students, plus anyone already marked that day. */
+    /**
+     * Students billed by these marks: daycare, bath & lunch, bath, lunch, tea break or transport
+     * (a day off comes off each of them on a later bill).
+     */
+    private static function takesDaycareService($query)
+    {
+        return $query->where(fn ($w) => $w->where('daycare', 1)->orWhere('bath_lunch', 1)->orWhere('bath', 1)
+            ->orWhere('lunch', 1)->orWhere('tea_break', 1)->orWhere('transport', 1));
+    }
+
+    /** Active students who take a daycare service, plus anyone already marked that day. */
     private function students(Carbon $date)
     {
         $marked = DaycareAttendance::whereDate('date', $date)->pluck('student_id');
 
         return Student::with('branch')
-            ->where(fn ($q) => $q->where(fn ($w) => $w->where('daycare', 1)->where('is_active', 1))->orWhereIn('id', $marked))
+            ->where(fn ($q) => $q->where(fn ($w) => self::takesDaycareService($w)->where('is_active', 1))->orWhereIn('id', $marked))
             ->orderBy('name')->get();
     }
 }

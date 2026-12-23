@@ -1836,5 +1836,6 @@
     ":name still teaches :n class(es): give them a new teacher: :list.": ":name masih mengajar :n kelas: beri guru baru: :list.",
     "Other": "Lain-lain",
     "Cancelled, no make-up": "Dibatalkan, tiada ganti",
-    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "Kadar = hadir ÷ kelas yang ditanda. Kelas yang dibatalkan dikira tidak hadir kecuali ada kelas ganti (kelas ganti yang dikira). Bawah 80% ditunjuk merah."
+    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "Kadar = hadir ÷ kelas yang ditanda. Kelas yang dibatalkan dikira tidak hadir kecuali ada kelas ganti (kelas ganti yang dikira). Bawah 80% ditunjuk merah.",
+    "leave": "cuti"
 }

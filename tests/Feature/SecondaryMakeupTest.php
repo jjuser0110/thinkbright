@@ -195,6 +195,40 @@ class SecondaryMakeupTest extends TestCase
         $this->get(route('makeup.index', ['reason' => 'teacher_leave', 'status' => 'all']))->assertOk()->assertDontSee(route('makeup.secondary.edit', $m->id), false);
     }
 
+    public function test_by_attendance_secondary_charges_each_lesson_of_the_month(): void
+    {
+        \App\Models\Setting::set('bill_by_attendance', 1);
+        // March 2027 has 5 Wednesdays: RM160 / 4 = RM40 x 5 = RM200; April has 4.
+        $this->assertEquals([200.0, 160.0], [$this->ali->monthlyCharges(2027, 3)['secondary'], $this->ali->monthlyCharges(2027, 4)['secondary']]);
+        $line = \App\Support\FeeBreakdown::for($this->ali, 2027, 3)['secondary'][0];
+        $this->assertSame([40.0, 5, 200.0], [$line['price'], $line['lessons'], $line['amount']]);
+
+        // Joining on 15 March: 17, 24 and 31 March = RM120.
+        $bob = $this->student('Bob');
+        $this->post("/secondary/{$this->class->id}/students", ['student_id' => $bob->id, 'start_date' => '2027-03-15'])->assertSessionHasNoErrors();
+        $this->assertEquals(120.0, $bob->monthlyCharges(2027, 3)['secondary']);
+    }
+
+    public function test_whole_class_no_make_up_skips_a_students_bill_paid_before(): void
+    {
+        $bob = $this->student('Bob');
+        $this->post("/secondary/{$this->class->id}/students", ['student_id' => $bob->id, 'start_date' => '2027-03-01'])->assertSessionHasNoErrors();
+        // Bob paid April in advance; Ali did not.
+        $april = \App\Models\AccountMonth::create(['month' => '04', 'year' => '2027', 'is_active' => 1]);
+        \App\Models\Account::create(['student_id' => $bob->id, 'account_month_id' => $april->id, 'secondary' => 160, 'total' => 160, 'paid' => now()]);
+
+        Carbon::setTestNow('2027-03-03 19:00');
+        ClassAttendance::create(['attendable_type' => SecondaryClass::class, 'attendable_id' => $this->class->id, 'date' => '2027-03-03',
+            'student_id' => $this->ali->id, 'status' => 'cancelled']);
+        $this->get(route('makeup.index'));
+        $whole = SecondaryMakeup::whereNull('student_id')->firstOrFail();
+        $this->put(route('makeup.secondary.update', $whole->id), ['plan' => 'none'])->assertSessionHasNoErrors();
+
+        $this->assertEquals(120.0, $this->ali->monthlyCharges(2027, 4)['secondary']);
+        $this->assertEquals([160.0, 120.0], [$bob->monthlyCharges(2027, 4)['secondary'], $bob->monthlyCharges(2027, 5)['secondary']]);
+        $this->assertEquals(160.0, $this->ali->monthlyCharges(2027, 5)['secondary']); // once only
+    }
+
     public function test_no_make_up_comes_off_next_months_bill_once_and_goes_back_when_changed(): void
     {
         $bob = $this->student('Bob');

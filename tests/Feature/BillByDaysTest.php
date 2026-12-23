@@ -92,20 +92,21 @@ class BillByDaysTest extends TestCase
         $this->assertSame([350.0, 16.67, null], [$bill['amount'], $bill['daily'], $bill['days']]);
         Setting::set('bill_by_attendance', 1);
 
-        // 2 absent days come off; days not marked are charged.
-        $bill = FeeBreakdown::for($ali, 2026, 11);
-        $this->assertSame([316.66, 16.67, 19, 2], [$bill['daycare']['amount'], $bill['daycare']['daily'], $bill['daycare']['days'], $bill['daycare']['absent']]);
+        // Fees are paid in advance: November's 2 absent days come off December's bill (not November's).
+        $this->assertSame(350.0, FeeBreakdown::for($ali, 2026, 11)['daycare']['amount']);
+        $bill = FeeBreakdown::for($ali, 2026, 12);
+        $this->assertSame([316.67, 16.67, 2, 'Nov 2026'], [$bill['daycare']['amount'], $bill['daycare']['credits'][0]['daily'], $bill['daycare']['credits'][0]['days'], $bill['daycare']['credits'][0]['month']]);
         $this->assertSame(144.76, $bill['bath_lunch']['amount']);
-        $this->assertEquals(461.42, $ali->monthlyCharges(2026, 11)['total']);
+        $this->assertEquals(461.43, $ali->monthlyCharges(2026, 12)['total']);
 
         // On leave counts as a day off too; a weekend mark does not.
         $this->mark($ali, '2026-11-25', 'leave');
         $this->mark($ali, '2026-11-28', 'absent');
-        $this->assertSame(299.99, FeeBreakdown::for($ali, 2026, 11)['daycare']['amount']);
+        $this->assertSame(300.0, FeeBreakdown::for($ali, 2026, 12)['daycare']['amount']);
 
         // A fixed per-day price from Fee Setting replaces monthly fee / weekdays.
         Setting::set('daycare_daily_fee', 20);
-        $this->assertSame(290.0, FeeBreakdown::for($ali, 2026, 11)['daycare']['amount']);
+        $this->assertSame(290.0, FeeBreakdown::for($ali, 2026, 12)['daycare']['amount']);
 
         // A month with no days off: the full monthly fee.
         $this->assertSame(350.0, FeeBreakdown::for($ali, 2026, 10)['daycare']['amount']);
@@ -119,8 +120,9 @@ class BillByDaysTest extends TestCase
         $this->mark($ali, '2026-12-01', 'absent');
         $this->mark($ali, '2027-02-01', 'absent');
 
-        $this->assertSame([15.22, 334.78], [FeeBreakdown::for($ali, 2026, 12)['daycare']['daily'], FeeBreakdown::for($ali, 2026, 12)['daycare']['amount']]);
-        $this->assertSame([17.5, 332.5], [FeeBreakdown::for($ali, 2027, 2)['daycare']['daily'], FeeBreakdown::for($ali, 2027, 2)['daycare']['amount']]);
+        // Each comes off the next bill at the price of its own month.
+        $this->assertSame([15.22, 334.78], [FeeBreakdown::for($ali, 2027, 1)['daycare']['credits'][0]['daily'], FeeBreakdown::for($ali, 2027, 1)['daycare']['amount']]);
+        $this->assertSame([17.5, 332.5], [FeeBreakdown::for($ali, 2027, 3)['daycare']['credits'][0]['daily'], FeeBreakdown::for($ali, 2027, 3)['daycare']['amount']]);
     }
 
     public function test_bill_keeps_typed_tt_add_and_trans_add(): void
@@ -150,11 +152,11 @@ class BillByDaysTest extends TestCase
         $this->actingAs($this->user('admin'))->get(route('account_month.edit', $month))->assertOk()->assertSee('RM30.00 / day');
     }
 
-    public function test_one_to_one_is_billed_by_lessons_and_cancelled_ones_are_free(): void
+    public function test_one_to_one_is_billed_by_lessons_and_cancelled_ones_come_off_later(): void
     {
         $ali = $this->student('Ali');
         $teacher = $this->user('teacher');
-        // Tuesdays: December 2026 has five (1, 8, 15, 22, 29), but at most four are charged.
+        // Tuesdays: December 2026 has five (1, 8, 15, 22, 29): all five are charged, RM55 each.
         $class = OneToOneClass::create([
             'student_id' => $ali->id, 'teacher_id' => $teacher->id, 'subject' => 'Maths', 'day' => 2,
             'start_time' => '16:00', 'end_time' => '17:00', 'monthly_fee' => 220, 'commission_percent' => 30,
@@ -165,12 +167,11 @@ class BillByDaysTest extends TestCase
         Setting::set('bill_by_attendance', 1);
 
         $line = FeeBreakdown::for($ali, 2026, 12)['one_to_one'][0];
-        $this->assertSame(['subject' => 'Maths', 'price' => 55.0, 'lessons' => 4, 'amount' => 220.0, 'cancelled' => []], $line);
+        $this->assertSame(['subject' => 'Maths', 'price' => 55.0, 'lessons' => 5, 'amount' => 275.0, 'cancelled' => []], $line);
 
         ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $class->id, 'date' => '2026-12-15', 'student_id' => $ali->id, 'status' => 'cancelled']);
         $line = FeeBreakdown::for($ali, 2026, 12)['one_to_one'][0];
-        $this->assertSame(165.0, $line['amount']);
-        $this->assertSame(['15/12'], $line['cancelled']);
+        $this->assertSame(275.0, $line['amount']); // paid in advance: it comes off a later bill (Make-up list), not this one
 
         // With no make-up, the cancelled lesson counts as missed in the attendance rate.
         $this->assertSame(0, ClassAttendance::rateOf(ClassAttendance::where('student_id', $ali->id)->get()));

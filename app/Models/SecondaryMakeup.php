@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Scopes\BranchScope;
 use App\Support\ClassSessions;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -126,10 +127,26 @@ class SecondaryMakeup extends Model
             return collect();
         }
         $classIds = SecondaryEnrolment::allBranches()->where('student_id', $studentId)->pluck('secondary_class_id');
+        $ym = sprintf('%04d-%02d', $year, $month);
+        // A whole-class row has one month for everyone: for a student whose bill of that month was already
+        // paid (and not touched since the decision), it moves on to the first such bill that was not.
+        $paid = \App\Support\FeeBreakdown::paidBills($studentId);
+        $billMonth = function (self $m) use ($paid): string {
+            if ($m->student_id) {
+                return $m->apply_month;
+            }
+            $d = Carbon::parse($m->apply_month.'-01');
+            for ($i = 0; $i < 24 && ($b = $paid->get($d->format('Y-m'))) && $b->updated_at->lt($m->updated_at); $i++) {
+                $d->addMonth();
+            }
 
-        return self::allBranches()->with('secondaryClass')->where('plan', 'none')->where('apply_month', sprintf('%04d-%02d', $year, $month))
+            return $d->format('Y-m');
+        };
+
+        return self::allBranches()->with('secondaryClass')->where('plan', 'none')->where('apply_month', '<=', $ym)
             ->where(fn ($q) => $q->where('student_id', $studentId)->orWhere(fn ($w) => $w->whereNull('student_id')->whereIn('secondary_class_id', $classIds)))
             ->orderBy('missed_date')->get()
+            ->filter(fn ($m) => $billMonth($m) === $ym)
             ->filter(fn ($m) => $m->secondaryClass && ($m->student_id || $m->secondaryClass->studentsOn($m->missed_date)->contains('id', $studentId)))
             ->unique(fn ($m) => $m->secondary_class_id.':'.$m->missed_date->toDateString())
             ->map(fn ($m) => ['subject' => $m->secondaryClass->subject, 'date' => $m->missed_date, 'amount' => (float) $m->deduct_amount])->values();

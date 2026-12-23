@@ -1836,5 +1836,6 @@
     ":name still teaches :n class(es): give them a new teacher: :list.": ":name 还在教 :n 堂班，请换老师：:list。",
     "Other": "其他",
     "Cancelled, no make-up": "已取消、没补课",
-    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "出席率 = 出席 ÷ 已标记的课。取消的课算缺席，除非有补课（那就看补课的出席）。低于 80% 显示红色。"
+    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "出席率 = 出席 ÷ 已标记的课。取消的课算缺席，除非有补课（那就看补课的出席）。低于 80% 显示红色。",
+    "leave": "请假"
 }

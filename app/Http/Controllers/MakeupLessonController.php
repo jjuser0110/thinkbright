@@ -84,7 +84,8 @@ class MakeupLessonController extends Controller
         if ($data['plan'] === 'none') {
             // Cancelled: the lesson's fee comes off a later bill (default: the month after the absence).
             $data = array_merge($data, ['makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null, 'status' => 'skipped',
-                'deduct_amount' => \App\Support\Commission::lessonPrice($class), 'apply_month' => $data['apply_month'] ?? $makeup->nextMonth()]);
+                'deduct_amount' => \App\Support\Commission::lessonPrice($class), // A month whose bill is already paid passes it on to the first unpaid one.
+                'apply_month' => $makeup->billMonthFrom($data['apply_month'] ?? null)]);
         } elseif ($data['plan'] === 'cover') {
             // Same day and time as the missed lesson, only the teacher changes.
             $data = array_merge($data, ['makeup_date' => $makeup->missed_date->toDateString(),

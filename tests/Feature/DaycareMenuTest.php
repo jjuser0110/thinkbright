@@ -66,14 +66,15 @@ class DaycareMenuTest extends TestCase
         \Carbon\Carbon::setTestNow('2026-12-08 10:00');
         $ali = Student::create(['name' => 'Ali', 'is_active' => 1, 'daycare' => 1, 'bath_lunch' => 1]);
         $abu = Student::create(['name' => 'Abu', 'is_active' => 1, 'daycare' => 1]);
-        $month = AccountMonth::create(['month' => '12', 'year' => '2026', 'is_active' => 1]);
+        // Fees are paid in advance: meals eaten in December go on January's bill.
+        $month = AccountMonth::create(['month' => '01', 'year' => '2027', 'is_active' => 1]);
         $bill = Account::create(['student_id' => $abu->id, 'account_month_id' => $month->id, 'tuition' => 350, 'total' => 350]);
 
         // Abu (no Bath & Lunch) is not ticked, only offered under "Someone else eats today".
         $this->get(route('lunch.index', ['date' => '2026-12-08']))->assertOk()
             ->assertSeeInOrder(['Ali', 'Someone else eats today', 'Abu', 'tb-meal-price"', 'hidden', 'lunch_prices['.$abu->id], false)->assertDontSee('a meal')->assertDontSee('lunch_prices['.$ali->id, false);
 
-        // A price is needed. He eats twice: RM 13.50 on his December bill; taken off again when unticked.
+        // A price is needed. He eats twice: RM 13.50 on his January bill; taken off again when unticked.
         $this->post(route('lunch.store'), ['date' => '2026-12-08', 'student_ids' => [$ali->id, $abu->id]])->assertSessionHasErrors('lunch_prices');
         foreach (['2026-12-07', '2026-12-08'] as $d) {
             $this->post(route('lunch.store'), ['date' => $d, 'student_ids' => [$ali->id, $abu->id], 'lunch_prices' => [$abu->id => $d === '2026-12-07' ? 6 : 7.5]])->assertSessionHasNoErrors();

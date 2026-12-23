@@ -41,9 +41,9 @@ class FourServicesTest extends TestCase
         return Student::create($more + ['name' => $name, 'is_active' => 1]);
     }
 
-    private function bill(Student $student): Account
+    private function bill(Student $student, string $mm = '12', string $yyyy = '2026'): Account
     {
-        $month = AccountMonth::firstOrCreate(['month' => '12', 'year' => '2026'], ['is_active' => 1]);
+        $month = AccountMonth::firstOrCreate(['month' => $mm, 'year' => $yyyy], ['is_active' => 1]);
 
         return Account::create(['student_id' => $student->id, 'account_month_id' => $month->id, 'total' => 0]);
     }
@@ -72,8 +72,9 @@ class FourServicesTest extends TestCase
         Setting::set('bill_by_attendance', 1);
         $ali = $this->student('Ali', ['bath' => 1, 'bath_fee' => 69, 'tea_break' => 1, 'tea_break_fee' => 23]);
         $old = $this->student('Old', ['bath_lunch' => 1, 'bath_lunch_fee' => 160]);
-        $bill = $this->bill($ali);
-        $oldBill = $this->bill($old);
+        // Fees are paid in advance: a December day off comes off January's bill.
+        $bill = $this->bill($ali, '01', '2027');
+        $oldBill = $this->bill($old, '01', '2027');
         DaycareAttendance::create(['student_id' => $ali->id, 'date' => '2026-12-08', 'status' => 'absent']);
         \App\Support\BillRefresh::account($bill->fresh());
         \App\Support\BillRefresh::account($oldBill->fresh());
@@ -93,7 +94,7 @@ class FourServicesTest extends TestCase
         $this->assertEquals([$bill->id => ['bath' => 66, 'tea_break' => 22], $oldBill->id => ['food' => 160]], $cells());
 
         [$receipt] = ReceiptController::receiptData($bill->fresh(), ['food']);
-        $this->assertEquals([['item_name' => 'Bath', 'cost' => '66.00'], ['item_name' => 'Tea Break', 'cost' => '22.00']], $receipt['item']);
+        $this->assertEquals([['item_name' => 'Bath - leave Dec 2026 (1 day) -RM3.00', 'cost' => '66.00'], ['item_name' => 'Tea Break - leave Dec 2026 (1 day) -RM1.00', 'cost' => '22.00']], $receipt['item']);
         $this->assertEquals(88, $receipt['total']);
         // An amount changed by hand stays one line.
         $bill->fresh()->update(['food' => 50]);

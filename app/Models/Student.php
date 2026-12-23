@@ -151,8 +151,9 @@ class Student extends Model
         $own = ['bath' => 'bath', 'lunch' => 'lunch', 'tea_break' => 'tea_break'];
         $transport = $this->transport ? (float) $this->transport_fee : 0.0;
         if ($year && $month) {
-            // A real month: daycare and bath & lunch by days present, 1-to-1 by lessons (see FeeBreakdown).
+            // A real month: daycare, bath & meals and transport by days present, 1-to-1 by lessons (see FeeBreakdown).
             $breakdown = \App\Support\FeeBreakdown::for($this, $year, $month);
+            $transport = (float) ($breakdown['transport']['amount'] ?? 0);
             $daycare = (float) ($breakdown['daycare']['amount'] ?? 0);
             $bathLunch = (float) ($breakdown['bath_lunch']['amount'] ?? 0);
             $own = array_map(fn ($k) => (float) ($breakdown[$k]['amount'] ?? 0), $own);

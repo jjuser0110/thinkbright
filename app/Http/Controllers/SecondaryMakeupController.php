@@ -47,7 +47,10 @@ class SecondaryMakeupController extends Controller
         if ($data['plan'] === 'none') {
             // No make-up: that lesson comes off a later bill (default the month after), for each student it was for.
             $row = array_merge($row, ['status' => 'skipped', 'deduct_amount' => \App\Support\Commission::lessonPrice($class),
-                'apply_month' => $data['apply_month'] ?? $m->nextMonth()]);
+                // One student's lesson: a month whose bill is already paid passes it on to the first unpaid one.
+                // Never the lesson's own month (fees are paid in advance).
+                'apply_month' => $m->student_id ? \App\Support\FeeBreakdown::firstUnpaidMonth($m->student_id, max((string) ($data['apply_month'] ?? ''), $m->nextMonth()))
+                    : max((string) ($data['apply_month'] ?? ''), $m->nextMonth())]);
         } elseif ($data['plan'] === 'cover') {
             // Same day and time, another teacher.
             if ((int) $data['teacher_id'] === (int) $class->teacher_id && $m->reason === 'teacher_leave') {

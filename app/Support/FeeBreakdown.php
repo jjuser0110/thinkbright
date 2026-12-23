@@ -12,11 +12,14 @@ use Carbon\Carbon;
 /**
  * How a student's bill for one month is worked out. By default (Setting "bill_by_attendance" off)
  * every fee is the full monthly fee. With it on:
- *   - Daycare ("Tuition"), bath & lunch, bath, lunch and tea break: monthly fee less absent and on-leave days (Mon-Fri).
+ *   - Daycare ("Tuition"), bath & lunch, bath, lunch, tea break and transport: the monthly fee (paid in advance),
+ *     less last month's absent and on-leave days (Mon-Fri); days of a month whose next bill is already paid go
+ *     on the first unpaid bill after it (leaveCredit). Single lunches / tea breaks also go on the next bill.
  *     Price per day = monthly fee / Mon-Fri days of that month (Dec 2026: 23 days, RM300 -> RM13.04),
  *     or the fixed per-day price when one is set in Fee Setting.
  *   - 1-to-1: one line per class. Price per lesson = monthly fee / Setting "1-to-1 lessons"
- *     (4: RM220 -> RM55). Lessons = the class's lessons that month (at most 4) minus cancelled ones.
+ *     (4: RM220 -> RM55). Lessons = the class's lessons that month (5 Fridays: 5 x RM55 = RM275).
+ *     Lessons with no make-up come off a later bill (MakeupLesson::deductionLines), not their own month's.
  */
 class FeeBreakdown
 {
@@ -27,27 +30,29 @@ class FeeBreakdown
         $weekdays = Setting::weekdaysIn($year, $month);
         $byAttendance = Setting::billByAttendance();
 
-        // Mon-Fri days the student was absent or on leave this month.
-        $absent = $byAttendance
-            ? DaycareAttendance::allBranches()->where('student_id', $student->id)->whereIn('status', ['absent', 'leave'])
-                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])->pluck('date')
-                ->filter(fn ($d) => Carbon::parse($d)->isWeekday())->count()
-            : 0;
+        // Fees are collected in advance: days off of a month come off a later bill (the next one not paid yet).
+        $credits = $byAttendance ? self::leaveCredit($student->id, $start) : [];
 
-        $perDay = function (bool $taken, float $monthly, string $service) use ($absent, $weekdays, $byAttendance) {
+        $perDay = function (bool $taken, float $monthly, string $service) use ($weekdays, $byAttendance, $credits) {
             if (! $taken) {
                 return null;
             }
             $daily = Setting::dailyFee($service) ?? round($monthly / $weekdays, 2);
-            if (! $byAttendance) {
-                return ['amount' => $monthly, 'daily' => $daily, 'days' => null, 'absent' => 0, 'monthly' => $monthly];
+            $lines = [];
+            foreach ($credits as $c) {
+                // Round the amount only: RM350 / 23 days * 1 day = RM15.22.
+                $amount = Setting::dailyFee($service) !== null ? Setting::dailyFee($service) * $c['days'] : $monthly * $c['days'] / $c['weekdays'];
+                $lines[] = ['month' => $c['month'], 'days' => $c['days'], 'daily' => round(Setting::dailyFee($service) ?? $monthly / $c['weekdays'], 2),
+                    'amount' => round(min($monthly, $amount), 2)];
             }
+            $off = round(array_sum(array_column($lines, 'amount')), 2);
 
-            return ['amount' => max(0.0, round($monthly - $daily * $absent, 2)), 'daily' => $daily,
-                'days' => $weekdays - $absent, 'absent' => $absent, 'monthly' => $monthly];
+            return ['amount' => max(0.0, round($monthly - $off, 2)), 'daily' => $daily, 'days' => null, 'absent' => 0,
+                'monthly' => $monthly, 'credit' => $off, 'credits' => $lines];
         };
 
-        // Single lunches and tea breaks of students who do not take them monthly, at the price typed that day.
+        // Single lunches and tea breaks of students who do not take them monthly, at the price typed that day
+        // (each saved with the bill it goes on: the month after the day, see LunchList).
         $single = LunchList::chargesOf($student->id, $year, $month);
 
         return [
@@ -58,9 +63,139 @@ class FeeBreakdown
             'bath' => $perDay((bool) $student->bath, (float) $student->bath_fee, 'bath'),
             'lunch' => self::withMeals($perDay((bool) $student->lunch, (float) $student->lunch_fee, 'lunch'), $single['lunch']),
             'tea_break' => self::withMeals($perDay((bool) $student->tea_break, (float) $student->tea_break_fee, 'tea_break'), $single['tea_break']),
+            'transport' => $perDay((bool) $student->transport, (float) $student->transport_fee, 'transport'),
             'one_to_one' => self::oneToOne($student, $start, $end, $byAttendance),
-            'secondary' => self::secondary($student, $start->year, $start->month),
+            // 1-to-1 lessons of earlier months with no make-up, taken off this bill.
+            'one_to_one_off' => \App\Models\MakeupLesson::deductionLines($student->id, $year, $month),
+            'secondary' => self::secondary($student, $start->year, $start->month, $byAttendance),
+            // Secondary lessons of earlier months with no make-up, taken off this bill.
+            'secondary_off' => \App\Models\SecondaryMakeup::deductionsFor($student->id, $year, $month)
+                ->map(fn ($d) => ['subject' => $d['subject'], 'date' => $d['date']->format('j M Y'), 'amount' => $d['amount']])->values()->all(),
         ];
+    }
+
+    /** The bill column each per-day service is saved in. */
+    public const BILL_COLUMN = ['daycare' => 'tuition', 'bath_lunch' => 'food', 'bath' => 'food', 'lunch' => 'food', 'tea_break' => 'food', 'transport' => 'transport'];
+
+    /** Mon-Fri days a student is marked Absent or On leave (daycare attendance; parent leave writes it too) in a month. */
+    public static function absentDays(int $studentId, Carbon $monthStart, $markedBy = null): int
+    {
+        return DaycareAttendance::allBranches()->where('student_id', $studentId)->whereIn('status', ['absent', 'leave'])
+            ->whereBetween('date', [$monthStart->copy()->startOfMonth()->toDateString(), $monthStart->copy()->endOfMonth()->toDateString()])
+            ->when($markedBy, fn ($q) => $q->where('updated_at', '<=', $markedBy))
+            ->pluck('date')->filter(fn ($d) => Carbon::parse($d)->isWeekday())->count();
+    }
+
+    /** True once the migration adding accounts.leave_days_used has run. */
+    public static function tracksLeaveDays(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('accounts', 'leave_days_used');
+    }
+
+    /** When "changes go on the next bill" started (kept on first use): bills before it took their own month's days off. */
+    public static function nextMonthRuleSince(): Carbon
+    {
+        $v = Setting::get('bill_next_month_since');
+        if (! $v) {
+            $v = now()->toDateTimeString();
+            Setting::set('bill_next_month_since', $v);
+        }
+
+        return Carbon::parse($v);
+    }
+
+    /** The student's paid bills, keyed YYYY-MM. */
+    public static function paidBills(int $studentId): \Illuminate\Support\Collection
+    {
+        return \App\Models\Account::allBranches()->with(['month' => fn ($q) => $q->withoutGlobalScopes()])
+            ->where('student_id', $studentId)->whereNotNull('paid')->get()
+            ->filter(fn ($a) => $a->month)->keyBy(fn ($a) => sprintf('%04d-%02d', $a->month->year, $a->month->month));
+    }
+
+    /** The first month from $ym (YYYY-MM) on whose bill is not paid yet: where a credit or deduction can still go. */
+    public static function firstUnpaidMonth(int $studentId, string $ym): string
+    {
+        $paid = self::paidBills($studentId);
+        $m = Carbon::parse($ym.'-01');
+        while ($paid->has($m->format('Y-m'))) {
+            $m->addMonth();
+        }
+
+        return $m->format('Y-m');
+    }
+
+    /**
+     * Days off (leave, absent) that come off this bill. Fees are paid in advance, so the days of a month come
+     * off the next bill; when that one is already paid, the first unpaid one after it. Worked out from the
+     * attendance each time (a leave cancelled before the bill is paid takes the credit away). A paid bill
+     * keeps the days it took in leave_days_used, so they are never taken twice, and it never changes.
+     *
+     * @return list<array{days: int, weekdays: int, month: string, ym: string}>
+     */
+    public static function leaveCredit(int $studentId, Carbon $monthStart): array
+    {
+        $paid = self::paidBills($studentId);
+        $here = $monthStart->copy()->startOfMonth();
+        $track = self::tracksLeaveDays();
+        $make = fn (Carbon $m, int $days) => ['days' => $days, 'weekdays' => Setting::weekdaysIn($m->year, $m->month),
+            'month' => $m->format('M Y'), 'ym' => $m->format('Y-m')];
+
+        if ($bill = $paid->get($here->format('Y-m'))) {
+            // A paid bill shows what it took when it was paid.
+            return $track ? collect((array) ($bill->leave_days_used ?? []))->filter()
+                ->map(fn ($days, $ym) => $make(Carbon::parse($ym.'-01'), (int) $days))->values()->all() : [];
+        }
+
+        // Days already taken by bills, per month of the days.
+        $since = self::nextMonthRuleSince();
+        $used = [];
+        foreach ($paid as $ym => $bill) {
+            foreach ((array) ($track ? $bill->leave_days_used : null) as $from => $days) {
+                $used[$from] = ($used[$from] ?? 0) + (int) $days;
+            }
+            if ($bill->leave_days_used === null && Carbon::parse($bill->paid)->lt($since)) {
+                // Paid before this rule: that bill took its own month's days off marked by then.
+                $used[$ym] = ($used[$ym] ?? 0) + self::absentDays($studentId, Carbon::parse($ym.'-01'), $bill->paid);
+            }
+        }
+        // Unpaid bills of months over before this rule were worked out the old way (own month's days off).
+        $old = \App\Models\Account::allBranches()->with(['month' => fn ($q) => $q->withoutGlobalScopes()])->where('student_id', $studentId)->whereNull('paid')->get()
+            ->filter(fn ($a) => $a->month && sprintf('%04d-%02d', $a->month->year, $a->month->month) < $since->format('Y-m'));
+        foreach ($old as $bill) {
+            $ym = sprintf('%04d-%02d', $bill->month->year, $bill->month->month);
+            $used[$ym] = ($used[$ym] ?? 0) + self::absentDays($studentId, Carbon::parse($ym.'-01'), $bill->updated_at);
+        }
+
+        $out = [];
+        // Last month always; earlier months too while the bills after them are paid. Without the
+        // leave_days_used column nothing records what a paid bill took, so only last month.
+        $back = $track ? 12 : 1;
+        for ($i = 1, $m = $here->copy()->subMonth(); $i <= $back; $i++, $m->subMonth()) {
+            if ($i > 1 && ! $paid->has($m->copy()->addMonth()->format('Y-m'))) {
+                break; // the month after is not paid: these days go on that bill
+            }
+            $days = self::absentDays($studentId, $m) - ($used[$m->format('Y-m')] ?? 0);
+            if ($days > 0) {
+                $out[] = $make($m->copy(), $days);
+            }
+        }
+
+        return array_reverse($out);
+    }
+
+    /** What a bill takes off when it is paid: month of the days => days, saved in leave_days_used. */
+    public static function leaveDaysTaken(int $studentId, Carbon $monthStart): array
+    {
+        return collect(self::leaveCredit($studentId, $monthStart))->mapWithKeys(fn ($c) => [$c['ym'] => $c['days']])->all();
+    }
+
+    /** "leave Dec 2026 (3 days) -RM39.12" (one per month) for a per-day service with days off, else ''. */
+    public static function creditNote(?array $fee): string
+    {
+        return collect($fee['credits'] ?? [])->map(fn ($c) => 'leave '.$c['month'].' ('.$c['days'].' '.($c['days'] > 1 ? 'days' : 'day').') -RM'.number_format($c['amount'], 2))
+            ->implode(' - ');
     }
 
     /** What the food amount of a bill can hold (English names, for receipts). */
@@ -126,6 +261,9 @@ class FeeBreakdown
         $lines = [];
         foreach (self::foodParts($account, $parts ?: null) as $service => $cost) {
             $name = self::FOOD[$service];
+            if ($note = self::creditNote($parts[$service] ?? null)) {
+                $name .= ' - '.$note;
+            }
             $meals = $parts[$service]['meals'] ?? [];
             $monthly = round($cost - ($meals ? $parts[$service]['meals_total'] : 0), 2);
             if ($monthly > 0) {
@@ -153,15 +291,41 @@ class FeeBreakdown
     }
 
     /** One line per secondary class the student is in for at least part of the month: its full monthly fee. */
-    private static function secondary(Student $student, int $year, int $month): array
+    /**
+     * Secondary classes of the month. By attendance (like 1-to-1): every lesson the student is enrolled for
+     * is charged at monthly fee / Setting "1-to-1 lessons" (RM160 / 4 = RM40; 5 Wednesdays = RM200), joining
+     * or leaving mid-month by the lessons in between. Lessons with no make-up come off a later bill.
+     */
+    private static function secondary(Student $student, int $year, int $month, bool $byLessons = false): array
     {
         if (! \App\Models\SecondaryClass::ready()) {
             return [];
         }
+        $start = Carbon::create($year, $month, 1)->startOfDay();
+        $end = $start->copy()->endOfMonth();
+        $cap = Setting::oneToOneLessons();
 
         return \App\Models\SecondaryEnrolment::allBranches()->with('secondaryClass')->where('student_id', $student->id)->inMonth($year, $month)->get()
-            ->pluck('secondaryClass')->filter(fn ($c) => $c && $c->is_active)->unique('id')
-            ->map(fn ($c) => ['subject' => $c->subject, 'level' => $c->levelName(), 'amount' => (float) $c->monthly_fee])->values()->all();
+            ->filter(fn ($e) => $e->secondaryClass && $e->secondaryClass->is_active)->groupBy('secondary_class_id')
+            ->map(function ($enrolments) use ($byLessons, $start, $end, $cap) {
+                $c = $enrolments->first()->secondaryClass;
+                $line = ['subject' => $c->subject, 'level' => $c->levelName(), 'amount' => (float) $c->monthly_fee];
+                if (! $byLessons) {
+                    return $line;
+                }
+                $dates = collect();
+                foreach ($enrolments as $e) {
+                    $from = $e->start_date ? $e->start_date->copy()->max($start) : $start;
+                    $to = $e->end_date ? $e->end_date->copy()->min($end) : $end;
+                    if ($from->lte($to)) {
+                        $dates = $dates->merge(ClassSessions::between([$c], $from, $to)->map(fn ($s) => $s['date']->toDateString()));
+                    }
+                }
+                $lessons = $dates->unique()->count();
+
+                return array_merge($line, ['price' => round((float) $c->monthly_fee / $cap, 2), 'lessons' => $lessons,
+                    'amount' => round((float) $c->monthly_fee * $lessons / $cap, 2)]);
+            })->values()->all();
     }
 
     /** One line per 1-to-1 class running in the month. */
@@ -177,20 +341,17 @@ class FeeBreakdown
 
                 continue;
             }
+            // Every lesson of the month is charged (a month with 5 Fridays: 5 lessons). Fees are paid in
+            // advance: a cancelled lesson comes off a later bill through the Make-up list, never this one.
             $lessons = ClassSessions::between([$class], $start, $end)->count();
-            $cancelled = ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)
-                ->where('attendable_id', $class->id)->where('status', 'cancelled')
-                ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-                ->orderBy('date')->pluck('date')->map(fn ($d) => Carbon::parse($d));
-            $charged = max(0, min($lessons, $cap) - $cancelled->count());
             $price = round((float) $class->monthly_fee / $cap, 2);
 
             $lines[] = [
                 'subject' => $class->subject,
                 'price' => $price,
-                'lessons' => $charged,
-                'amount' => round($price * $charged, 2),
-                'cancelled' => $cancelled->map(fn ($d) => $d->format('j/n'))->values()->all(),
+                'lessons' => $lessons,
+                'amount' => round((float) $class->monthly_fee * $lessons / $cap, 2),
+                'cancelled' => [],
             ];
         }
 

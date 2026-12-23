@@ -419,13 +419,15 @@
       var v = parseFloat(i.dataset.value) || 0, f = i.dataset.field, label = msgLabels[f] || cols[f];
       if (!v) return;
       total += v;
-      var perDay = { tuition: d.daycare, food: d.bath_lunch, bath: d.bath, lunch: d.lunch, tea_break: d.tea_break }[f] || null;
+      var perDay = { tuition: d.daycare, food: d.bath_lunch, bath: d.bath, lunch: d.lunch, tea_break: d.tea_break, transport: d.transport }[f] || null;
       // Single lunches / tea breaks come after the monthly part: "Lunch RM6*2=RM12 (7/12, 8/12)".
       var meals = perDay && perDay.meals && same(v, perDay.amount) ? perDay.meals : [];
       var base = meals.length ? v - perDay.meals_total : v;
-      // Daycare / bath & lunch with days off: "Tuition RM300-RM13.04*2=RM273.92".
-      var daysOff = perDay && perDay.absent && same(v, perDay.amount);
-      if (daysOff && base > 0.004) lines.push(label + ' ' + rm(perDay.monthly) + '-' + rm(perDay.daily) + '*' + perDay.absent + '=' + rm(base));
+      // Days off of an earlier month (fees are paid in advance): "Tuition RM350-RM15.22 (leave Dec 2026 1 days)=RM334.78".
+      var daysOff = perDay && (perDay.absent || perDay.credit > 0) && same(v, perDay.amount);
+      if (daysOff && base > 0.004) lines.push(label + ' ' + rm(perDay.monthly)
+        + (perDay.credits || []).map(function (c) { return '-' + rm(c.amount) + ' (' + @json(__('leave')) + ' ' + c.month + ' ' + c.days + ' ' + @json(__('days')) + ')'; }).join('')
+        + '=' + rm(base));
       if (meals.length) {
         if (!daysOff && base > 0.004) lines.push(label + ' ' + rm(base));
         var byPrice = {};
@@ -436,13 +438,16 @@
         });
       }
       if (daysOff || meals.length) return;
-      var lessons = f === 'one_to_one' ? (d.one_to_one || []) : [];
-      var sum = lessons.reduce(function (s, l) { return s + l.amount; }, 0);
-      if (lessons.length && same(v, sum)) {
+      // 1-to-1: "BI RM55*5=RM275", then lessons of earlier months with no make-up: "BI 16 Jan 2027 no make-up -RM55".
+      var lessons = { one_to_one: d.one_to_one, secondary: d.secondary }[f] || [];
+      var off = { one_to_one: d.one_to_one_off, secondary: d.secondary_off }[f] || [];
+      var sum = lessons.reduce(function (s, l) { return s + l.amount; }, 0) - off.reduce(function (s, o) { return s + o.amount; }, 0);
+      if (lessons.length && same(v, Math.max(0, sum))) {
         lines.push(label);
         lessons.forEach(function (l) {
-          lines.push(l.subject + ' ' + rm(l.amount) + (l.cancelled.length ? ' (' + l.cancelled.join(', ') + ' cancel)' : ''));
+          lines.push(l.subject + ' ' + (l.lessons ? rm(l.price) + '*' + l.lessons + '=' : '') + rm(l.amount));
         });
+        off.forEach(function (o) { lines.push(o.subject + ' ' + o.date + ' ' + @json(__('no make-up')) + ' -' + rm(o.amount)); });
         return;
       }
       lines.push(label + ' ' + rm(v));

@@ -85,12 +85,24 @@ class ReceiptController extends Controller
                   break;
                 case "one_to_one":
                   $item_name = "1-to-1 Class";
+                  // Lessons of the month, e.g. "1-to-1 Class (BI 5 lessons)", then ones with no make-up taken
+                  // off, e.g. " - no make-up BI 16 Jan 2027 -RM55.00".
+                  if ($account->student && $account->month) {
+                      $classes = collect(\App\Support\FeeBreakdown::for($account->student, (int) $account->month->year, (int) $account->month->month)['one_to_one'] ?? [])
+                          ->filter(fn ($l) => $l['lessons'])->map(fn ($l) => $l['subject'].' '.$l['lessons'].' '.($l['lessons'] > 1 ? 'lessons' : 'lesson'))->implode(', ');
+                      $item_name .= $classes !== '' ? " ($classes)" : '';
+                      foreach (\App\Models\MakeupLesson::deductionLines($account->student->id, (int) $account->month->year, (int) $account->month->month) as $d) {
+                          $item_name .= ' - no make-up '.$d['subject'].' '.$d['date'].' -RM'.number_format($d['amount'], 2);
+                      }
+                  }
                   break;
                 case "secondary":
                   $item_name = "Secondary Class";
                   // The subjects of that month, e.g. "Secondary Class (Maths, Science)".
                   if ($account->student && $account->month) {
-                      $subjects = collect(\App\Support\FeeBreakdown::for($account->student, (int) $account->month->year, (int) $account->month->month)['secondary'] ?? [])->pluck('subject')->unique()->implode(', ');
+                      // With lessons counted: "Secondary Class (BM 5 lessons)".
+                      $subjects = collect(\App\Support\FeeBreakdown::for($account->student, (int) $account->month->year, (int) $account->month->month)['secondary'] ?? [])
+                          ->map(fn ($l) => isset($l['lessons']) ? $l['subject'].' '.$l['lessons'].' '.($l['lessons'] == 1 ? 'lesson' : 'lessons') : $l['subject'])->unique()->implode(', ');
                       $item_name .= $subjects !== '' ? " ($subjects)" : "";
                       // Lessons with no make-up taken off, e.g. " - no make-up Maths 03 Mar -RM40.00".
                       foreach (\App\Models\SecondaryMakeup::deductionsFor($account->student->id, (int) $account->month->year, (int) $account->month->month) as $d) {
@@ -130,6 +142,13 @@ class ReceiptController extends Controller
                   break;
                 default:
                     $item_name = "Wrong";
+            }
+            if(in_array($row, ['tuition', 'transport'], true) && $account->student && $account->month){
+                // Days off of last month marked after that bill was paid, e.g. " - leave credit Dec 2026 (3 days) -RM39.12".
+                $fee = \App\Support\FeeBreakdown::for($account->student, (int) $account->month->year, (int) $account->month->month)[$row === 'tuition' ? 'daycare' : 'transport'] ?? null;
+                if($note = \App\Support\FeeBreakdown::creditNote($fee)){
+                    $item_name .= ' - '.$note;
+                }
             }
             if($row==="food" && $account->food>0){
                 // Bath & Lunch, Bath, Lunch and Tea break: one line each, single ones with their dates.

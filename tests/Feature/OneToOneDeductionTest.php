@@ -39,6 +39,15 @@ class OneToOneDeductionTest extends TestCase
             'missed_date' => '2027-03-15', 'reason' => 'student_absent', 'status' => 'waiting']);
     }
 
+    public function test_a_paid_month_passes_the_deduction_to_the_first_unpaid_bill(): void
+    {
+        $april = \App\Models\AccountMonth::create(['month' => '04', 'year' => '2027', 'is_active' => 1]);
+        \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $april->id, 'one_to_one' => 220, 'total' => 220, 'paid' => now()]);
+
+        $this->put(route('makeup.update', $this->missed), ['plan' => 'none'])->assertRedirect();
+        $this->assertSame('2027-05', $this->missed->fresh()->apply_month);
+    }
+
     public function test_cancelled_lesson_is_deducted_from_next_months_bill(): void
     {
         $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
@@ -65,13 +74,23 @@ class OneToOneDeductionTest extends TestCase
         $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 3)['one_to_one']);
         $this->assertSame(165.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
 
-        // By attendance: March already leaves the lesson out, so April stays full.
+        // By attendance (lessons of the month: March has 5 Mondays, April 4): March is not reduced, April takes it off.
         \App\Models\Setting::updateOrCreate(['key' => 'bill_by_attendance'], ['value' => '1']);
         \Illuminate\Support\Facades\Cache::forget('settings');
-        $this->assertSame(165.0, $this->ali->monthlyCharges(2027, 3)['one_to_one']);
+        $this->assertSame(275.0, $this->ali->monthlyCharges(2027, 3)['one_to_one']);
+        $this->assertSame(165.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
+        $this->assertSame([['subject' => 'Maths', 'date' => '15 Mar 2027', 'amount' => 55.0]], \App\Models\MakeupLesson::deductionLines($this->ali->id, 2027, 4));
+
+        // A bill worked out before this rule already left it out: not taken off again.
+        \App\Models\Setting::set('bill_next_month_since', '2027-04-01 00:00:00');
         $this->assertSame(220.0, $this->ali->monthlyCharges(2027, 4)['one_to_one']);
         $this->get(route('makeup.edit', $this->missed))->assertOk()->assertSee('already not charged');
-        $this->get(route('makeup.index', ['status' => 'skipped']))->assertOk()->assertDontSee('Deduct RM55.00');
+    }
+
+    public function test_a_no_make_up_never_goes_on_its_own_month(): void
+    {
+        $this->put(route('makeup.update', $this->missed), ['plan' => 'none', 'apply_month' => '2027-03'])->assertRedirect();
+        $this->assertSame('2027-04', $this->missed->fresh()->apply_month);
     }
 
     public function test_admin_can_choose_the_month_and_replacement_counts_in_its_own_month(): void

@@ -19,6 +19,7 @@ class OneToOneClass extends Model
                 \App\Support\BillRefresh::student($student);
             }
         };
+        static::updating(fn (OneToOneClass $class) => ClassScheduleChange::remember($class));
         static::saved($refresh);
         static::deleted($refresh);
     }

@@ -41,7 +41,7 @@ class SecondaryTimetableController extends Controller
             $from = $class->start_date->gt($first) ? $class->start_date->copy() : $first->copy();
             $to = $class->end_date && $class->end_date->lt($last) ? $class->end_date->copy() : $last->copy();
             for ($d = $from; $d->lte($to); $d->addDay()) {
-                $thisMonth += $d->dayOfWeekIso === (int) $class->day ? 1 : 0;
+                $thisMonth += $d->dayOfWeekIso === \App\Support\ClassSessions::dayOn($class, $d) ? 1 : 0;
             }
         }
 

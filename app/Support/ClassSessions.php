@@ -32,10 +32,18 @@ class ClassSessions
         return $sessions->sortBy(fn ($s) => $s['date']->format('Y-m-d').' '.$s['class']->start_time)->values();
     }
 
+    /** The weekday (ISO) the class met on that date: its old day before a change of day (ClassScheduleChange). */
+    public static function dayOn(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): int
+    {
+        $change = \App\Models\ClassScheduleChange::of($class)->first(fn ($c) => $c->effective_date->gt($date));
+
+        return $change ? (int) $change->old_day : (int) $class->day;
+    }
+
     /** True when the class has a session on that date. */
     public static function meetsOn(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): bool
     {
-        if ($date->dayOfWeekIso !== (int) $class->day) {
+        if ($date->dayOfWeekIso !== self::dayOn($class, $date)) {
             return false;
         }
 

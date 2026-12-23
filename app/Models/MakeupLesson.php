@@ -184,7 +184,7 @@ class MakeupLesson extends Model
         $lessons = [];
         foreach (CarbonPeriod::create($start, $end) as $day) {
             foreach ($classes as $class) {
-                if ((int) $class->day !== $day->dayOfWeekIso) continue;
+                if (\App\Support\ClassSessions::dayOn($class, $day) !== $day->dayOfWeekIso) continue;
                 if ($class->start_date && $class->start_date->gt($day)) continue;
                 if ($class->end_date && $class->end_date->lt($day)) continue;
                 $lessons[] = ['date' => $day->copy(), 'class' => $class];

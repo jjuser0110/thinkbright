@@ -40,7 +40,8 @@ class SecondaryClass extends Model
         // A change of fee or dates reaches the unpaid bills of the students in it.
         $refresh = fn (SecondaryClass $class) => $class->enrolments()->allBranches()->with('student')->get()
             ->each(fn ($e) => $e->student && \App\Support\BillRefresh::student($e->student));
-        static::saved(fn ($c) => $c->wasRecentlyCreated || ! $c->wasChanged(['monthly_fee', 'start_date', 'end_date', 'is_active']) ? null : $refresh($c));
+        static::updating(fn (SecondaryClass $c) => ClassScheduleChange::remember($c));
+        static::saved(fn ($c) => $c->wasRecentlyCreated || ! $c->wasChanged(['monthly_fee', 'start_date', 'end_date', 'is_active', 'day']) ? null : $refresh($c));
         // Each place is ended with its own delete, so the bills follow.
         static::deleting(fn (SecondaryClass $c) => $c->enrolments()->allBranches()->get()->each->delete());
     }

@@ -82,7 +82,7 @@ class StudentLeave extends Model
         DB::transaction(function () use ($student, $classes, $note) {
             foreach (CarbonPeriod::create($this->start_date, $this->end_date) as $day) {
                 foreach ($classes as $class) {
-                    if ((int) $class->day !== $day->dayOfWeekIso) continue;
+                    if (\App\Support\ClassSessions::dayOn($class, $day) !== $day->dayOfWeekIso) continue;
                     if ($class->start_date && $class->start_date->gt($day)) continue;
                     if ($class->end_date && $class->end_date->lt($day)) continue;
                     $row = ClassAttendance::allBranches()->firstOrNew(['attendable_type' => OneToOneClass::class,

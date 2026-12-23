@@ -67,11 +67,32 @@ class BillRefresh
     public static function month(AccountMonth $month, bool $force = false): int
     {
         if (! $force && self::isPast($month)) {
-            return 0;
+            return self::onceUnderNextMonthRule($month);
         }
 
         return $month->accounts()->whereNull('paid')->with(['student.school', 'month'])->get()
             ->filter(fn ($a) => self::account($a))->count();
+    }
+
+    /**
+     * The month "changes go on the next bill" started: its unpaid bills may have been worked out the old way
+     * (taking that month's own days off). Once that month is over, work each of them out once more under the
+     * new rule (marked by an empty leave_days_used), so those days come off only the next bill.
+     */
+    private static function onceUnderNextMonthRule(AccountMonth $month): int
+    {
+        $ym = sprintf('%04d-%02d', (int) $month->year, (int) $month->month);
+        if (! FeeBreakdown::tracksLeaveDays() || $ym !== FeeBreakdown::nextMonthRuleSince()->format('Y-m')) {
+            return 0;
+        }
+
+        return $month->accounts()->whereNull('paid')->whereNull('leave_days_used')->with(['student.school', 'month'])->get()
+            ->filter(function ($a) {
+                $changed = self::account($a);
+                $a->forceFill(['leave_days_used' => []])->saveQuietly();
+
+                return $changed;
+            })->count();
     }
 
     public static function isPast(AccountMonth $month): bool

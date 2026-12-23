@@ -141,6 +141,27 @@ class LeaveCreditTest extends TestCase
         $this->assertSame([['Dec 2026', 1]], array_map(fn ($c) => [$c['month'], $c['days']], FeeBreakdown::for($ali->fresh(), 2027, 1)['daycare']['credits']));
     }
 
+    public function test_an_old_way_bill_of_the_switch_month_is_worked_out_once_more_when_opened_later(): void
+    {
+        Setting::set('bill_next_month_since', '2026-12-23 12:00:00');
+        $ali = $this->student(['daycare' => 1, 'daycare_fee' => 350]);
+        DaycareAttendance::create(['student_id' => $ali->id, 'date' => '2026-12-01', 'status' => 'absent']);
+        // December's bill was worked out the old way (its own day off taken) and is still unpaid.
+        $dec = Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('12', '2026')->id, 'tuition' => 334.78, 'total' => 334.78]);
+        $jan = Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('01')->id, 'tuition' => 350, 'total' => 350]);
+
+        Carbon::setTestNow('2027-01-05 10:00');
+        $this->actingAs($this->admin)->get(route('account_month.edit', $this->month('12', '2026')))->assertOk();
+        $this->assertEquals([350, []], [(float) $dec->fresh()->tuition, $dec->fresh()->leave_days_used]); // full, marked
+        $this->actingAs($this->admin)->get(route('account_month.edit', $this->month('01')))->assertOk();
+        $this->assertEquals(334.78, (float) $jan->fresh()->tuition); // the day off counted once, on January
+
+        // Only once: a typed change to December stays.
+        $dec->fresh()->update(['tuition' => 300]);
+        $this->actingAs($this->admin)->get(route('account_month.edit', $this->month('12', '2026')))->assertOk();
+        $this->assertEquals(300, (float) $dec->fresh()->tuition);
+    }
+
     public function test_lunch_only_student_parent_leave_takes_lunch_off_next_month(): void
     {
         $ali = $this->student(['daycare' => 0, 'lunch' => 1, 'lunch_fee' => 100]);

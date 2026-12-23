@@ -172,8 +172,8 @@ class BillByDaysTest extends TestCase
         $this->assertSame(165.0, $line['amount']);
         $this->assertSame(['15/12'], $line['cancelled']);
 
-        // A cancelled lesson does not lower the attendance rate.
-        $this->assertNull(ClassAttendance::rateOf(collect(['cancelled' => 1])));
+        // With no make-up, the cancelled lesson counts as missed in the attendance rate.
+        $this->assertSame(0, ClassAttendance::rateOf(ClassAttendance::where('student_id', $ali->id)->get()));
     }
 
     public function test_bill_page_groups_brothers_and_sisters(): void

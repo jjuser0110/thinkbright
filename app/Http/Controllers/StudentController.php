@@ -123,7 +123,7 @@ class StudentController extends Controller
             'olderComments' => $comments[1],
             'results' => \App\Models\StudentResult::ready() ? \App\Models\StudentResult::of($student->id) : null,
             'attendanceCounts' => $counts,
-            'attendanceRate' => \App\Models\ClassAttendance::rateOf($counts),
+            'attendanceRate' => \App\Models\ClassAttendance::rateOf($attendance),
             'missed' => $attendance->whereIn('status', ['absent', 'leave', 'cancelled'])->take(10),
             'bills' => $bills,
             'unpaid' => $bills->filter(fn ($b) => ! $b->paid && $b->total > 0)->sum('total'),

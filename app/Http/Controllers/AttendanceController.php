@@ -55,10 +55,10 @@ class AttendanceController extends Controller
             }))
             ->get()->groupBy('student_id')
             ->map(function ($marks) {
-                $counts = $marks->countBy('status');
+                $tally = ClassAttendance::tally($marks);
 
-                return ['student' => $marks->first()->student, 'counts' => $counts, 'marked' => $marks->count(),
-                    'rate' => ClassAttendance::rateOf($counts)];
+                return ['student' => $marks->first()->student, 'counts' => $marks->countBy('status'), 'marked' => $marks->count(),
+                    'tally' => $tally, 'rate' => ClassAttendance::rate($tally['attended'], $tally['counted'])];
             })
             ->sortBy(fn ($r) => [$r['rate'] ?? 101, $r['student']?->name])->values();
 

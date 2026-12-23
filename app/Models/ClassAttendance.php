@@ -11,8 +11,8 @@ class ClassAttendance extends Model
     use Concerns\BelongsToBranch;
 
     /**
-     * Status => English label. "Cancelled" means the lesson did not happen (not charged, and
-     * not counted in the attendance rate). Old "late" marks (no longer offered) count as attended.
+     * Status => English label. "Cancelled" means the lesson did not happen (not charged; in the
+     * attendance rate it counts as missed unless it is made up, see tally()). Old "late" marks (no longer offered) count as attended.
      */
     public const STATUSES = ['present' => 'Attended', 'absent' => 'Absent', 'leave' => 'On leave', 'cancelled' => 'Cancelled'];
 
@@ -56,12 +56,67 @@ class ClassAttendance extends Model
         return $marked > 0 ? (int) round($attended * 100 / $marked) : null;
     }
 
-    /** Rate from status counts; cancelled lessons are left out. */
-    public static function rateOf($counts): ?int
+    /** Rate from a list of marks (see tally()). */
+    public static function rateOf($marks): ?int
     {
-        $attended = ($counts['present'] ?? 0) + ($counts['late'] ?? 0);
-        $marked = collect($counts)->sum() - ($counts['cancelled'] ?? 0);
+        $t = self::tally($marks);
 
-        return self::rate($attended, $marked);
+        return self::rate($t['attended'], $t['counted']);
+    }
+
+    /**
+     * Counts for the attendance rate. A Cancelled lesson counts as missed, unless it has a make-up:
+     * - 1-to-1 make-up on another day: its result counts (attended, or missed); not marked yet = left out.
+     * - 1-to-1 cover, secondary cover / whole-class make-up / joining another class: left out, the
+     *   make-up lesson has its own mark.
+     * "No make-up" (or nothing arranged yet) = missed.
+     *
+     * @return array{attended: int, counted: int, cancelled_missed: int, made_up: int}
+     */
+    public static function tally($marks): array
+    {
+        $marks = collect($marks);
+        $out = ['attended' => 0, 'counted' => 0, 'cancelled_missed' => 0, 'made_up' => 0];
+        $cancelled = $marks->where('status', 'cancelled');
+        $oneMakeups = $secMakeups = collect();
+        if ($ids = $cancelled->where('attendable_type', OneToOneClass::class)->pluck('attendable_id')->unique()->values()->all()) {
+            $oneMakeups = MakeupLesson::allBranches()->whereIn('one_to_one_class_id', $ids)->get()
+                ->keyBy(fn ($m) => $m->one_to_one_class_id.'|'.$m->student_id.'|'.$m->missed_date->toDateString());
+        }
+        if (SecondaryMakeup::ready() && ($ids = $cancelled->where('attendable_type', SecondaryClass::class)->pluck('attendable_id')->unique()->values()->all())) {
+            $secMakeups = SecondaryMakeup::allBranches()->whereIn('secondary_class_id', $ids)->whereIn('plan', ['cover', 'makeup', 'join'])->get();
+        }
+
+        foreach ($marks as $mark) {
+            $status = $mark->status;
+            if ($status !== 'cancelled') {
+                $out['counted']++;
+                $out['attended'] += in_array($status, self::ATTENDED, true) ? 1 : 0;
+                continue;
+            }
+            $day = $mark->date->toDateString();
+            if ($mark->attendable_type === OneToOneClass::class) {
+                $m = $oneMakeups->get($mark->attendable_id.'|'.$mark->student_id.'|'.$day);
+                if ($m && $m->plan === 'makeup' && $m->attendance === 'present') {
+                    $out['counted']++;
+                    $out['attended']++;
+                    $out['made_up']++;
+                    continue;
+                }
+                if ($m && in_array($m->plan, ['makeup', 'cover'], true) && in_array($m->status, ['scheduled', 'done'], true)) {
+                    $out['made_up']++;
+                    continue; // make-up still to come, or the cover lesson has its own mark
+                }
+            } elseif ($secMakeups->contains(fn ($m) => (int) $m->secondary_class_id === (int) $mark->attendable_id
+                && $m->missed_date->toDateString() === $day
+                && ($m->student_id === null || (int) $m->student_id === (int) $mark->student_id))) {
+                $out['made_up']++;
+                continue; // the make-up lesson has its own mark
+            }
+            $out['counted']++;
+            $out['cancelled_missed']++;
+        }
+
+        return $out;
     }
 }

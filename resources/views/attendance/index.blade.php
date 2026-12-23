@@ -95,16 +95,16 @@
           </thead>
           <tbody>
             @foreach ($students as $s)
-              @php $came = ($s['counts']['present'] ?? 0) + ($s['counts']['late'] ?? 0); @endphp
+              @php $came = $s['tally']['attended']; @endphp
               <tr>
                 <td class="text-sm">@if ($s['student'] && auth()->user()->isAdmin())<a href="{{ route('student.show', $s['student']) }}">{{ $s['student']->displayName() }}</a>@elseif ($s['student']){{ $s['student']->displayName() }}@endif
-                  <span class="tb-att-sub">{{ __('Attended') }} {{ $came }} · <span class="{{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ __('Absent') }} {{ $s['counts']['absent'] ?? 0 }}</span> · {{ __('On leave') }} {{ $s['counts']['leave'] ?? 0 }}</span></td>
+                  <span class="tb-att-sub">{{ __('Attended') }} {{ $came }} · <span class="{{ ($s['counts']['absent'] ?? 0) ? 'text-danger font-weight-bold' : '' }}">{{ __('Absent') }} {{ $s['counts']['absent'] ?? 0 }}</span> · {{ __('On leave') }} {{ $s['counts']['leave'] ?? 0 }}@if ($s['tally']['cancelled_missed']) · <span class="text-danger font-weight-bold">{{ __('Cancelled, no make-up') }} {{ $s['tally']['cancelled_missed'] }}</span>@endif</span></td>
                 <td class="text-sm text-end font-weight-bold {{ $s['rate'] !== null && $s['rate'] < 80 ? 'text-danger' : 'text-success' }}" data-order="{{ $s['rate'] ?? -1 }}">{{ $s['rate'] !== null ? $s['rate'].'%' : '-' }}</td>
               </tr>
             @endforeach
           </tbody>
         </table>
-        <p class="tb-help px-3 pb-3 mb-0">{{ __('Rate = attended ÷ classes marked (cancelled lessons not counted). Below 80% is shown in red.') }}</p>
+        <p class="tb-help px-3 pb-3 mb-0">{{ __('Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.') }}</p>
       </div>
     </div>
   </div>

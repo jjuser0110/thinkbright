@@ -1834,5 +1834,7 @@
     "Make-ups still booked (cancel them in Make-up classes if not needed): :list.": "Kelas ganti masih ditempah (batalkan di Make-up classes jika tidak perlu): :list.",
     "Stopped when the student was made inactive: :list. Add them again on this page if needed.": "Dihentikan semasa pelajar dijadikan tidak aktif: :list. Tambah semula di halaman ini jika perlu.",
     ":name still teaches :n class(es): give them a new teacher: :list.": ":name masih mengajar :n kelas: beri guru baru: :list.",
-    "Other": "Lain-lain"
+    "Other": "Lain-lain",
+    "Cancelled, no make-up": "Dibatalkan, tiada ganti",
+    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "Kadar = hadir ÷ kelas yang ditanda. Kelas yang dibatalkan dikira tidak hadir kecuali ada kelas ganti (kelas ganti yang dikira). Bawah 80% ditunjuk merah."
 }

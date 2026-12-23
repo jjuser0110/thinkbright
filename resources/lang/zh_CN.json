@@ -1834,5 +1834,7 @@
     "Make-ups still booked (cancel them in Make-up classes if not needed): :list.": "还有已安排的补课（不需要的话请到 Make-up classes 取消）：:list。",
     "Stopped when the student was made inactive: :list. Add them again on this page if needed.": "学生改成 Inactive 时停掉的课：:list。需要的话在这页重新加。",
     ":name still teaches :n class(es): give them a new teacher: :list.": ":name 还在教 :n 堂班，请换老师：:list。",
-    "Other": "其他"
+    "Other": "其他",
+    "Cancelled, no make-up": "已取消、没补课",
+    "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "出席率 = 出席 ÷ 已标记的课。取消的课算缺席，除非有补课（那就看补课的出席）。低于 80% 显示红色。"
 }

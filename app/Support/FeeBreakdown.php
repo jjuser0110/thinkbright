@@ -282,7 +282,7 @@ class FeeBreakdown
     }
 
     /** Where the money of a bill comes from, in the order of the reports. */
-    public const SERVICES = ['daycare' => 'Daycare'] + self::FOOD + ['food' => 'Bath & meals, not split', 'one_to_one' => '1-to-1', 'secondary' => 'Secondary class', 'transport' => 'Transport', 'other' => 'Deposit, material & others'];
+    public const SERVICES = ['daycare' => 'Daycare'] + self::FOOD + ['food' => 'Bath & meals, not split', 'one_to_one' => '1-to-1', 'secondary' => 'Secondary class', 'transport' => 'Transport', 'other' => 'Deposit, material & others', 'credit' => 'Credit'];
 
     /**
      * A bill's total split by service (key of SERVICES => amount). Food that can not be split is 'food';
@@ -294,6 +294,8 @@ class FeeBreakdown
     {
         $parts = ['daycare' => (float) $account->tuition, 'one_to_one' => (float) $account->one_to_one, 'secondary' => (float) $account->secondary, 'transport' => (float) $account->transport]
             + (self::splitFood($account) ?? ['food' => (float) $account->food]);
+        // Deductions taken off the total (see BillRefresh::total): their own line, not in "others".
+        $parts['credit'] = -(float) $account->credit;
         $parts['other'] = round((float) $account->total - array_sum($parts), 2);
 
         return array_filter($parts, fn ($v) => abs($v) >= 0.005);

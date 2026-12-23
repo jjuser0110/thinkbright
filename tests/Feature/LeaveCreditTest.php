@@ -172,6 +172,21 @@ class LeaveCreditTest extends TestCase
         $this->assertSame([], $jan->fresh()->leave_days_used);
     }
 
+    public function test_credit_has_its_own_report_line_and_a_receipt_takes_no_more_than_its_items(): void
+    {
+        $ali = $this->student(['daycare' => 1, 'daycare_fee' => 100]);
+        $bill = Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('01')->id,
+            'tuition' => 100, 'transport' => 20, 'credit' => 30, 'total' => 90, 'paid' => now(), 'receipt_no' => '2026120001']);
+
+        $this->assertEquals(['daycare' => 100, 'transport' => 20, 'credit' => -30], FeeBreakdown::services($bill->fresh()));
+
+        $this->actingAs($this->admin)->postJson(route('receipt.pdfDetails'), ['account_id' => $bill->id, 'selected_field' => ['tuition', 'transport']])
+            ->assertOk()->assertJsonPath('total', 90);
+        // Only transport: the credit stops at RM20, the receipt is never below zero.
+        $this->actingAs($this->admin)->postJson(route('receipt.pdfDetails'), ['account_id' => $bill->id, 'selected_field' => ['transport']])
+            ->assertOk()->assertJsonPath('total', 0);
+    }
+
     public function test_an_old_way_bill_of_the_switch_month_is_worked_out_once_more_when_opened_later(): void
     {
         Setting::set('bill_next_month_since', '2026-12-23 12:00:00');

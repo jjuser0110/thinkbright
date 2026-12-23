@@ -167,10 +167,12 @@ class ReceiptController extends Controller
                 $field.=$item_name.",";
             }
         }
-        if ((float) $account->credit > 0 && $item) {
-            // Deductions the services could not take (service stopped, or more than this month).
-            $item[] = ['item_name' => 'Credit (deductions carried)', 'cost' => number_format(-(float) $account->credit, 2, '.', '')];
-            $total -= (float) $account->credit;
+        if ((float) $account->credit > 0 && $item && $total > 0) {
+            // Deductions the services could not take (service stopped, or more than this month), at most
+            // what this receipt's items add up to.
+            $credit = round(min((float) $account->credit, $total), 2);
+            $item[] = ['item_name' => 'Credit (deductions carried)', 'cost' => number_format(-$credit, 2, '.', '')];
+            $total -= $credit;
         }
         $f = new NumberFormatter("en", NumberFormatter::SPELLOUT);
 

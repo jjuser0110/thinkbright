@@ -29,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
         Blade::if('allbranches', fn () => BranchContext::viewingAll());
         Blade::if('superadmin', fn () => (bool) auth()->user()?->isSuperadmin());
 
+        \App\Console\Commands\ShiftToMalaysiaTime::rememberSwitch();
+
         // Activity log: every create / update / delete made by a logged-in user.
         \App\Support\ActivityRecorder::register();
 

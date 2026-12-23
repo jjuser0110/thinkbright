@@ -67,7 +67,9 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Malaysia time: "today" and every time shown and saved. Times saved before the switch were UTC;
+    // php artisan time:shift-to-malaysia moves them once (see that command).
+    'timezone' => 'Asia/Kuala_Lumpur',
 
     /*
     |--------------------------------------------------------------------------

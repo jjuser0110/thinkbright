@@ -40,7 +40,7 @@
 </nav>
 
 @if ($showTimetable)
-<div class="card mb-4" id="timetable" data-panel="timetable">
+<div class="card mb-4" data-panel="timetable">
   <div class="card-header pb-0 d-flex justify-content-between align-items-start">
     <h6 class="tb-card-title">{{ __('Weekly timetable') }}</h6>
     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -63,7 +63,7 @@
 <div>
   <div>
     {{-- Leave --}}
-    <div class="card mb-4" id="leave" data-panel="leave">
+    <div class="card mb-4" data-panel="leave">
       <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Apply leave for :name', ['name' => $child->name]) }}</h6></div>
       <div class="card-body">
         <form method="POST" action="{{ route('parent.leave.store', $child->id) }}">
@@ -115,10 +115,10 @@
   </div>
 
   <div>
-    <div id="comments" data-panel="comments">@include('student._comments')</div>
+    <div data-panel="comments">@include('student._comments')</div>
 
     {{-- Bills --}}
-    <div class="card mb-4" id="fees" data-panel="fees">
+    <div class="card mb-4" data-panel="fees">
       <div class="card-header pb-0"><h6 class="tb-card-title">{{ __('Monthly fees') }}</h6></div>
       <div class="card-body">
         @forelse ($bills as $b)
@@ -137,7 +137,7 @@
     </div>
 
     {{-- Attendance --}}
-    <div class="card mb-4" id="attendance" data-panel="attendance">
+    <div class="card mb-4" data-panel="attendance">
       <div class="card-header pb-0">
         <h6 class="tb-card-title">{{ __('Attendance') }}</h6>
         <p class="text-xs text-secondary mb-0">{{ __('Last 2 months') }}</p>
@@ -176,6 +176,16 @@
       a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.tab); });
     });
     show(@json($errors->any() ? 'leave' : null) || location.hash.slice(1) || first);
+
+    // Switching child reloads the page: come back to the same scroll spot instead of the top.
+    document.querySelectorAll('.tb-seg a[href]').forEach(function (a) {
+      a.addEventListener('click', function () { sessionStorage.setItem('parentScroll', String(window.scrollY)); });
+    });
+    var y = sessionStorage.getItem('parentScroll');
+    if (y !== null) {
+      sessionStorage.removeItem('parentScroll');
+      window.scrollTo(0, parseInt(y, 10) || 0);
+    }
   })();
 
   document.querySelectorAll('[data-receipt]').forEach(function (btn) {

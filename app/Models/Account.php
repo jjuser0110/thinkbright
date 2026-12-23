@@ -36,7 +36,28 @@ class Account extends Model
         'sent',
         'remarks',
         'receipt_no',
+        'credit',
+        'credit_left',
+        'credit_in',
     ];
+
+    protected static function booted(): void
+    {
+        // However a bill is marked paid (pay form, Paid tick): keep the days off it takes, so no other bill
+        // takes them again. Marked not paid: it takes nothing any more.
+        static::saving(function (Account $account) {
+            if (! $account->isDirty('paid') || ! \App\Support\FeeBreakdown::tracksLeaveDays()) {
+                return;
+            }
+            if ($account->paid && ! $account->getOriginal('paid') && $account->student_id && ($month = AccountMonth::withoutGlobalScopes()->find($account->account_month_id))) {
+                $account->leave_days_used = \App\Support\FeeBreakdown::leaveDaysTaken($account->student_id, \Carbon\Carbon::create((int) $month->year, (int) $month->month, 1));
+            } elseif (! $account->paid && $account->getOriginal('paid')) {
+                $account->leave_days_used = [];
+            }
+        });
+        // Parents with a login are told when their bill is sent and when it is paid.
+        static::updated(fn (Account $account) => \App\Support\ParentNotifier::billChanged($account));
+    }
 
     /** How a bill can be paid. */
     public const METHODS = ['transfer' => 'Bank transfer', 'duitnow' => 'DuitNow / QR', 'cash' => 'Cash', 'cheque' => 'Cheque'];
@@ -66,12 +87,6 @@ class Account extends Model
         }
 
         return $this->paidInto?->account_name ?: __('Cash');
-    }
-
-    protected static function booted(): void
-    {
-        // Parents with a login are told when their bill is sent and when it is paid.
-        static::updated(fn (Account $account) => \App\Support\ParentNotifier::billChanged($account));
     }
 
     public function month()

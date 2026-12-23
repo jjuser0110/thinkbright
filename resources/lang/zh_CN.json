@@ -1837,5 +1837,12 @@
     "Other": "其他",
     "Cancelled, no make-up": "已取消、没补课",
     "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "出席率 = 出席 ÷ 已标记的课。取消的课算缺席，除非有补课（那就看补课的出席）。低于 80% 显示红色。",
-    "leave": "请假"
+    "leave": "请假",
+    "By bill month: fees collected are the bills of these months that are paid, whenever they were paid. For money by the day it came in, see Reports > Receipts.": "按账单月份：「Fees collected」是这几个月的账单中已付的，不管哪天付。要看每天实际收到的钱，请看 Reports > Receipts。",
+    "Paid: the bills of that month that are paid, whenever they were paid (bills are paid in advance). For money by the day it came in, see Reports > Receipts.": "Paid：那个月的账单中已付的，不管哪天付（账单是先付的）。要看每天实际收到的钱，请看 Reports > Receipts。",
+    "Fee payments received, by the day they were paid, and where the money went.": "按付钱日期列出收到的学费，以及钱存到哪里。",
+    "Credit": "Credit",
+    "Credit (deductions carried)": "Credit（转过来的扣款）",
+    "From earlier bills": "之前的账单转来",
+    "Left for the next bill": "留到下一张账单"
 }

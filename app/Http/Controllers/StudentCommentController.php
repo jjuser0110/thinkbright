@@ -14,9 +14,8 @@ class StudentCommentController extends Controller
         [$year, $month] = $this->month($request);
         $user = $request->user();
 
-        $students = $user->oneToOneClasses()->with('student')->activeInMonth($year, $month)->get()
-            ->filter(fn ($c) => $c->student)->groupBy('student_id')
-            ->map(fn ($classes) => (object) ['student' => $classes->first()->student, 'subjects' => $classes->pluck('subject')->unique()->implode(', ')])
+        $students = self::studentsOf($user, $year, $month)->groupBy(fn ($r) => $r[0]->id)
+            ->map(fn ($rows) => (object) ['student' => $rows->first()[0], 'subjects' => $rows->pluck(1)->unique()->implode(', ')])
             ->sortBy(fn ($s) => $s->student->name)->values();
 
         return view('student_comment.index', [
@@ -35,7 +34,7 @@ class StudentCommentController extends Controller
         [$year, $month] = $this->month($request);
         $user = $request->user();
         $data = $request->validate(['comment' => ['array'], 'comment.*' => ['nullable', 'string', 'max:2000']]);
-        $allowed = $user->oneToOneClasses()->activeInMonth($year, $month)->pluck('student_id')->all();
+        $allowed = self::studentsOf($user, $year, $month)->map(fn ($r) => (int) $r[0]->id)->unique()->values()->all();
 
         foreach ($data['comment'] ?? [] as $studentId => $text) {
             if (! in_array((int) $studentId, $allowed, true)) continue;
@@ -51,11 +50,32 @@ class StudentCommentController extends Controller
     }
 
     /** Add a short note on one of my students, any time. */
+    /**
+     * The teacher's students in the month, each as [Student, subject]: their 1-to-1 students and the students
+     * in their secondary classes.
+     *
+     * @return \Illuminate\Support\Collection<int, array{0: \App\Models\Student, 1: string}>
+     */
+    private static function studentsOf($user, int $year, int $month): \Illuminate\Support\Collection
+    {
+        $rows = $user->oneToOneClasses()->with('student')->activeInMonth($year, $month)->get()
+            ->filter(fn ($c) => $c->student)->map(fn ($c) => [$c->student, $c->subject]);
+        if (\App\Models\SecondaryClass::ready()) {
+            $classes = \App\Models\SecondaryClass::allBranches()->where('teacher_id', $user->id)->where('is_active', true)->pluck('subject', 'id');
+            \App\Models\SecondaryEnrolment::allBranches()->with('student')->whereIn('secondary_class_id', $classes->keys())->inMonth($year, $month)->get()
+                ->filter(fn ($e) => $e->student)->each(function ($e) use ($rows, $classes) {
+                    $rows->push([$e->student, $classes[$e->secondary_class_id]]);
+                });
+        }
+
+        return $rows->values();
+    }
+
     public function storeNote(Request $request)
     {
         $user = $request->user();
         $data = $request->validate(['student_id' => ['required', 'integer'], 'note' => ['required', 'string', 'max:500']]);
-        $mine = $user->oneToOneClasses()->currentlyActive()->where('student_id', $data['student_id'])->exists();
+        $mine = self::studentsOf($user, (int) now()->year, (int) now()->month)->contains(fn ($r) => $r[0]->id === (int) $data['student_id']);
         abort_unless($mine, 403);
 
         \App\Models\StudentNote::create(['student_id' => (int) $data['student_id'], 'teacher_id' => $user->id, 'note' => trim($data['note'])]);

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Account;
 use App\Models\AccountMonth;
 use App\Models\Student;
+use Carbon\Carbon;
 
 /**
  * Keeps unpaid bills in step with what the student takes. Daycare, bath & lunch, transport and
@@ -33,9 +34,71 @@ class BillRefresh
         ] + (\App\Models\SecondaryClass::ready() ? ['secondary' => $charges['secondary'] > 0 ? $charges['secondary'] : null] : []);
     }
 
+    /**
+     * The bill's total: its amounts less its credit (deductions its own services could not take, see
+     * FeeBreakdown::unused, and those carried from earlier bills). Credit is never more than the amounts:
+     * the rest stays in credit_left for the next bill not paid yet.
+     */
     public static function total(Account $account): float
     {
-        return array_sum(array_map(fn ($c) => (float) $account->{$c}, self::AMOUNT_COLUMNS));
+        $gross = round(array_sum(array_map(fn ($c) => (float) $account->{$c}, self::AMOUNT_COLUMNS)), 2);
+        if (! self::tracksCredit()) {
+            return $gross;
+        }
+        $due = round((float) $account->credit + (float) $account->credit_left, 2);
+        $take = round(min($due, max(0.0, $gross)), 2);
+        $account->credit = $take > 0 ? $take : null;
+        $account->credit_left = $due - $take > 0.004 ? round($due - $take, 2) : null;
+
+        return round($gross - $take, 2);
+    }
+
+    /** True once the migration adding accounts.credit has run. */
+    public static function tracksCredit(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('accounts', 'credit_left');
+    }
+
+    /** Work out the bill's credit again: what its services could not take, and what earlier bills pass on. */
+    public static function credit(Account $account, Student $student, int $year, int $month): void
+    {
+        if (! self::tracksCredit()) {
+            return;
+        }
+        $unused = round(collect(FeeBreakdown::for($student, $year, $month)['unused'])->sum('amount'), 2);
+        $in = self::carryIn($account, $year, $month);
+        $account->credit_in = $in > 0 ? $in : null;
+        $account->credit = round($unused + $in, 2) ?: null;
+        $account->credit_left = null;
+    }
+
+    /**
+     * Credit earlier bills could not take, that this bill takes: going back from last month while the bills are
+     * paid (credit goes to the next bill not paid yet), up to the first one not paid. What a paid bill took
+     * from before it (credit_in, kept when it was paid) is not passed on again.
+     */
+    public static function carryIn(Account $account, int $year, int $month): float
+    {
+        $bills = Account::allBranches()->with(['month' => fn ($q) => $q->withoutGlobalScopes()])->where('student_id', $account->student_id)
+            ->when($account->exists, fn ($q) => $q->whereKeyNot($account->id))->get()
+            ->filter(fn ($a) => $a->month)->keyBy(fn ($a) => sprintf('%04d-%02d', $a->month->year, $a->month->month));
+        $sum = 0.0;
+        $m = Carbon::create($year, $month, 1);
+        for ($i = 0; $i < 12; $i++) {
+            $bill = $bills->get($m->subMonth()->format('Y-m'));
+            if (! $bill) {
+                continue;
+            }
+            $sum += (float) $bill->credit_left;
+            if (! $bill->paid) {
+                break;
+            }
+            $sum -= (float) $bill->credit_in;
+        }
+
+        return max(0.0, round($sum, 2));
     }
 
     /** Update one unpaid bill. Returns true when something changed. */
@@ -45,6 +108,7 @@ class BillRefresh
             return false;
         }
         $account->fill(self::values($account->student, (int) $account->month->year, (int) $account->month->month));
+        self::credit($account, $account->student, (int) $account->month->year, (int) $account->month->month);
         $account->total = self::total($account);
         if (! $account->isDirty()) {
             return false;
@@ -58,7 +122,8 @@ class BillRefresh
     public static function student(Student $student): int
     {
         $accounts = Account::allBranches()->with(['month', 'student'])->where('student_id', $student->id)->whereNull('paid')->get()
-            ->filter(fn ($a) => $a->month && ! self::isPast($a->month));
+            ->filter(fn ($a) => $a->month && ! self::isPast($a->month))
+            ->sortBy(fn ($a) => sprintf('%04d-%02d', $a->month->year, $a->month->month)); // earlier bills pass credit on
 
         return $accounts->filter(fn ($a) => self::account($a))->count();
     }

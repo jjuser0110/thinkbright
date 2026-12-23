@@ -212,11 +212,6 @@ class AccountMonthController extends Controller
             ? BankAccount::allBranches()->where('branch_id', $account_month->branch_id)->findOrFail($data['bank_account_id']) : null;
 
         $paid = Carbon::parse($data['paid_date'])->setTimeFrom(now());
-        if (\App\Support\FeeBreakdown::tracksLeaveDays()) {
-            // The days off this bill takes off (of earlier months), kept so no other bill takes them again.
-            $account->leave_days_used = \App\Support\FeeBreakdown::leaveDaysTaken($account->student_id,
-                Carbon::create((int) $account_month->year, (int) $account_month->month, 1));
-        }
         $account->update(['paid' => $paid, 'paid_bank_account_id' => $bank?->id, 'paid_method' => $data['paid_method'] ?? null, 'paid_ref' => $data['paid_ref'] ?? null]);
         ReceiptController::assignNumber($account);
         $this->creditBank($account->fresh());
@@ -273,6 +268,7 @@ class AccountMonthController extends Controller
     {
         $account = new Account(['student_id' => $student->id, 'account_month_id' => $month->id]);
         $account->fill($this->enrolmentValues($student, $month));
+        BillRefresh::credit($account, $student, (int) $month->year, (int) $month->month);
         $account->total = $this->sumAmounts($account) ?: null;
         $account->save();
 

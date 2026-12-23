@@ -79,20 +79,27 @@ class BranchPerformance
     }
 
     /** Services counted by serviceCounts(), with their labels. */
-    public const SERVICES = ['daycare' => 'Daycare', 'bath_lunch' => 'Bath & Lunch', 'bath' => 'Bath', 'lunch' => 'Lunch', 'tea_break' => 'Tea break', 'transport' => 'Transport', 'one_to_one' => '1-to-1'];
+    public const SERVICES = ['daycare' => 'Daycare', 'bath_lunch' => 'Bath & Lunch', 'bath' => 'Bath', 'lunch' => 'Lunch', 'tea_break' => 'Tea break', 'transport' => 'Transport', 'one_to_one' => '1-to-1', 'secondary' => 'Secondary'];
 
     /** Active students per branch id and service, now. */
     public function serviceCounts(): Collection
     {
-        $flags = array_diff(array_keys(self::SERVICES), ['one_to_one']);
+        $flags = array_diff(array_keys(self::SERVICES), ['one_to_one', 'secondary']);
         $rows = DB::table('students')->whereNull('deleted_at')->where('is_active', 1)->whereIn('branch_id', $this->branchIds)->groupBy('branch_id')
             ->selectRaw('branch_id, '.implode(', ', array_map(fn ($k) => "SUM(CASE WHEN {$k} = 1 THEN 1 ELSE 0 END) as {$k}", $flags)))->get()->keyBy('branch_id');
         $oneToOne = DB::table('students')->whereNull('deleted_at')->where('is_active', 1)->whereIn('branch_id', $this->branchIds)
             ->whereIn('id', \App\Models\OneToOneClass::allBranches()->currentlyActive()->select('student_id'))
             ->groupBy('branch_id')->selectRaw('branch_id, COUNT(*) as total')->pluck('total', 'branch_id');
+        // Students in a running secondary class now.
+        $secondary = \App\Models\SecondaryClass::ready() ? DB::table('students')->whereNull('deleted_at')->where('is_active', 1)->whereIn('branch_id', $this->branchIds)
+            ->whereIn('id', \App\Models\SecondaryEnrolment::allBranches()->whereDate('start_date', '<=', today())
+                ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+                ->whereIn('secondary_class_id', \App\Models\SecondaryClass::allBranches()->running()->select('id'))->select('student_id'))
+            ->groupBy('branch_id')->selectRaw('branch_id, COUNT(*) as total')->pluck('total', 'branch_id') : collect();
 
         return collect($this->branchIds)->mapWithKeys(fn ($id) => [$id => collect($flags)
-            ->mapWithKeys(fn ($k) => [$k => (int) ($rows[$id]->{$k} ?? 0)])->all() + ['one_to_one' => (int) ($oneToOne[$id] ?? 0)]]);
+            ->mapWithKeys(fn ($k) => [$k => (int) ($rows[$id]->{$k} ?? 0)])->all()
+            + ['one_to_one' => (int) ($oneToOne[$id] ?? 0), 'secondary' => (int) ($secondary[$id] ?? 0)]]);
     }
 
     public static function nextMonth(int $ym): int

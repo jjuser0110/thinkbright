@@ -9,7 +9,10 @@
 <x-filter-row table="#account-months" />
 <div class="card">
   <div class="card-header pb-0 d-flex justify-content-between align-items-center">
-    <h6 class="tb-card-title">{{ __('Months') }}</h6>
+    <div>
+      <h6 class="tb-card-title mb-0">{{ __('Months') }}</h6>
+      <p class="text-xs text-secondary mb-0">{{ __('Paid: the bills of that month that are paid, whenever they were paid (bills are paid in advance). For money by the day it came in, see Reports > Receipts.') }}</p>
+    </div>
   </div>
   <div class="card-body p-3">
     <div class="table-responsive">

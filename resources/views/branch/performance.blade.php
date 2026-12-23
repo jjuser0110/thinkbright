@@ -52,7 +52,8 @@
   </div>
 </div>
 
-<h6 class="tb-card-title mb-3">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $from)) }} – {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $to)) }}</span></h6>
+<h6 class="tb-card-title mb-1">{{ $branchName }} <span class="text-secondary text-sm font-weight-normal">· {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $from)) }} – {{ \App\Support\BranchPerformance::label((int) str_replace('-', '', $to)) }}</span></h6>
+<p class="text-xs text-secondary mb-3"><i class="fa-regular fa-circle-question me-1"></i>{{ __('By bill month: fees collected are the bills of these months that are paid, whenever they were paid. For money by the day it came in, see Reports > Receipts.') }}</p>
 
 <div class="tb-stats">
   @foreach ($cards as [$label, $value, $icon, $color])

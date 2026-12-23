@@ -167,6 +167,11 @@ class ReceiptController extends Controller
                 $field.=$item_name.",";
             }
         }
+        if ((float) $account->credit > 0 && $item) {
+            // Deductions the services could not take (service stopped, or more than this month).
+            $item[] = ['item_name' => 'Credit (deductions carried)', 'cost' => number_format(-(float) $account->credit, 2, '.', '')];
+            $total -= (float) $account->credit;
+        }
         $f = new NumberFormatter("en", NumberFormatter::SPELLOUT);
 
         $dateee = date_create($account->month->year."/".$account->month->month."/01");

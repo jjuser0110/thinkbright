@@ -156,7 +156,7 @@ class ReportTest extends TestCase
         $perf = new \App\Support\BranchPerformance([$this->main->id], 202612, 202612);
         $t = $perf->total();
         $this->assertEquals([25, 400, 100, 1100, 1625], [$t['lunch'], $t['transport'], $t['other_costs'], $t['salary'], $t['costs']]);
-        $this->assertSame(['daycare' => 1, 'bath_lunch' => 1, 'bath' => 0, 'lunch' => 0, 'tea_break' => 0, 'transport' => 0, 'one_to_one' => 0], $perf->serviceCounts()[$this->main->id]);
+        $this->assertSame(['daycare' => 1, 'bath_lunch' => 1, 'bath' => 0, 'lunch' => 0, 'tea_break' => 0, 'transport' => 0, 'one_to_one' => 0, 'secondary' => 0], $perf->serviceCounts()[$this->main->id]);
 
         $this->actingAs($this->boss)->get(route('branch.performance', ['from' => '2026-12', 'to' => '2026-12', 'branch' => 0]))->assertOk()
             ->assertSeeInOrder(['Compare branches', 'Lunch', 'Transport', 'Other expenses', 'Students by service', 'Bath &amp; Lunch', 'Month by month'], false);

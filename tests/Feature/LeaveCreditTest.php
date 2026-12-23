@@ -134,11 +134,42 @@ class LeaveCreditTest extends TestCase
         Setting::set('bill_next_month_since', '2026-12-23 12:00:00'); // the December bill was paid before it
         $ali = $this->student(['daycare' => 1, 'daycare_fee' => 350]);
         DaycareAttendance::create(['student_id' => $ali->id, 'date' => '2026-12-01', 'status' => 'absent']);
-        Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('12', '2026')->id, 'tuition' => 334.78, 'total' => 334.78, 'paid' => now()]);
+        // Paid before this rule: nothing kept on it.
+        Account::withoutEvents(fn () => Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('12', '2026')->id, 'tuition' => 334.78, 'total' => 334.78, 'paid' => now()]));
         Carbon::setTestNow('2026-12-28 10:00');
         DaycareAttendance::create(['student_id' => $ali->id, 'date' => '2026-12-28', 'status' => 'absent']);
         // 1 Dec was already off the December bill; only 28 Dec comes off January.
         $this->assertSame([['Dec 2026', 1]], array_map(fn ($c) => [$c['month'], $c['days']], FeeBreakdown::for($ali->fresh(), 2027, 1)['daycare']['credits']));
+    }
+
+    public function test_days_off_of_a_stopped_service_come_off_the_total_and_the_rest_goes_on(): void
+    {
+        Setting::set('bill_next_month_since', '2026-11-01 00:00:00');
+        $ali = $this->student(['daycare' => 1, 'daycare_fee' => 345]);
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $d) {
+            DaycareAttendance::create(['student_id' => $ali->id, 'date' => $d, 'status' => 'absent']);
+        }
+        Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('12', '2026')->id, 'tuition' => 345, 'total' => 345, 'paid' => now()]);
+        // From January only transport: the December days (345 / 23 x 3 = RM45) can not come off daycare.
+        $ali->forceFill(['daycare' => 0, 'transport' => 1, 'transport_fee' => 20])->save();
+        $jan = Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('01')->id]);
+        $feb = Account::create(['student_id' => $ali->id, 'account_month_id' => $this->month('02')->id]);
+
+        $this->actingAs($this->admin)->get(route('account_month.edit', $this->month('01')))->assertOk()->assertSee(__('Credit'));
+        $jan = $jan->fresh();
+        // Transport RM20 (no transport on the December bill: its days off do not come off it), all taken by the credit; RM25 left.
+        $this->assertEquals([20, 20, 25, 0], [(float) $jan->transport, (float) $jan->credit, (float) $jan->credit_left, (float) $jan->total]);
+
+        // The RM25 left goes on February's bill, once, also after January is paid.
+        $this->post(route('account_month.pay', $this->month('01')), ['account_id' => $jan->id, 'paid_date' => '2026-12-23'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->get(route('account_month.edit', $this->month('02')))->assertOk();
+        $feb = $feb->fresh();
+        $this->assertEquals([20, 20, 5, 0], [(float) $feb->transport, (float) $feb->credit, (float) $feb->credit_left, (float) $feb->total]);
+        $this->assertEquals(['2026-12' => 3], $jan->fresh()->leave_days_used);
+
+        // Marked not paid again: it keeps no days.
+        $this->post(route('account_month.cell', $this->month('01')), ['account_id' => $jan->id, 'field' => 'paid', 'value' => 'no']);
+        $this->assertSame([], $jan->fresh()->leave_days_used);
     }
 
     public function test_an_old_way_bill_of_the_switch_month_is_worked_out_once_more_when_opened_later(): void

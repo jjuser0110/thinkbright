@@ -43,7 +43,7 @@
   $subtitles = [
     'summary' => __('Money in, money out and profit for any period.'),
     'billing' => __('Every bill in the period, and how much each service brings in.'),
-    'receipts' => __('Fee payments received, and where the money went.'),
+    'receipts' => __('Fee payments received, by the day they were paid, and where the money went.'),
     'income' => __('Fees collected and other income, month by month.'),
     'expenses' => __('Every expense entry in the period.'),
     'lunch' => __('Lunch sets, tea break portions and cost for each day saved.'),

@@ -20,6 +20,8 @@
     'registration' => ['Register', 'Registration'],
     'extra' => ['Extra', 'Extra'],
     'extra_2' => ['Extra 2', 'Extra 2'],
+    // Deductions the services could not take (service stopped, or more than this month), off the total.
+    'credit' => ['Credit', 'Credit (deductions carried)'],
   ];
   // TT Add / Trans Add are typed each month: the tooltip shows the Fee Setting price as a reference.
   foreach (['tuition_extra' => 'tt_add', 'transport_extra' => 'transport_add'] as $field => $key) {
@@ -33,7 +35,7 @@
   // Bath & Lunch, Bath, Lunch and Tea break are saved together in the bill's food amount: one column each here.
   $foodParts = $accounts->mapWithKeys(fn ($a) => [$a->id => \App\Support\FeeBreakdown::foodParts($a, $details[$a->id] ?? null)]);
   $foodCols = ['food' => 'bath_lunch', 'bath' => 'bath', 'lunch' => 'lunch', 'tea_break' => 'tea_break'];
-  $amount = fn ($a, $field) => isset($foodCols[$field]) ? ($foodParts[$a->id][$foodCols[$field]] ?? null) : $a->{$field};
+  $amount = fn ($a, $field) => isset($foodCols[$field]) ? ($foodParts[$a->id][$foodCols[$field]] ?? null) : ($field === 'credit' ? -(float) $a->credit : $a->{$field});
   // Every column shows. "Hide empty columns" can hide the ones nobody uses this month.
   $used = collect($cols)->keys()->filter(fn ($c) => $accounts->contains(fn ($a) => (float) $amount($a, $c) != 0))->all();
   $always = ['tuition', 'food', 'transport'];
@@ -52,6 +54,9 @@
   $fromStudent = ['tuition' => 'services', 'food' => 'services', 'bath' => 'services', 'lunch' => 'services', 'tea_break' => 'services', 'transport' => 'services', 'one_to_one' => 'one-to-one', 'secondary' => 'secondary'];
   if (! \App\Models\SecondaryClass::ready()) {
       unset($cols['secondary']);
+  }
+  if (! \App\Support\BillRefresh::tracksCredit()) {
+      unset($cols['credit']);
   }
 @endphp
 
@@ -138,7 +143,12 @@
                     // Single lunches / tea breaks: the dates under the amount (all of them when you point at it).
                     $meals = $v !== '' && in_array($field, ['lunch', 'tea_break'], true) ? collect($details[$a->id][$field]['meals'] ?? []) : collect();
                   @endphp
-                  @if (isset($fromStudent[$field]) && $s)
+                  @if ($field === 'credit')
+                    @php $why = collect($details[$a->id]['unused'] ?? [])->map(fn ($u) => $u['label'].' -RM'.number_format($u['amount'], 2))
+                      ->when((float) $a->credit_in > 0, fn ($c) => $c->push(__('From earlier bills').' -RM'.number_format((float) $a->credit_in, 2)))
+                      ->when((float) $a->credit_left > 0, fn ($c) => $c->push(__('Left for the next bill').' RM'.number_format((float) $a->credit_left, 2))); @endphp
+                    <span class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="credit" data-value="{{ $v }}" data-why="{{ $why->implode(' · ') }}" title="{{ $full }}{{ $why->isNotEmpty() ? ': '.$why->implode(' · ') : '' }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</span>
+                  @elseif (isset($fromStudent[$field]) && $s)
                     <a href="{{ route('student.edit', $s) }}#{{ $fromStudent[$field] }}" class="tb-amt {{ $v === '' ? 'is-empty' : '' }}" data-field="{{ $field }}" data-value="{{ $v }}" title="{{ __('Change in the student\'s form') }}: {{ $full }}">{{ $v === '' ? '·' : number_format((float) $v, 2) }}</a>
                     @if ($meals->isNotEmpty())<span class="tb-when" title="{{ $meals->map(fn ($m) => $m['date'].' RM'.number_format($m['price'], 2))->implode(', ') }}">{{ $meals->count() > 2 ? $meals->count().' '.__('days') : $meals->pluck('date')->implode(', ') }}</span>@endif
                   @else
@@ -231,7 +241,7 @@
   var month = @json($monthName);
   var details = @json($details);
   // Names used in the parent message (the rest use the full column name).
-  var msgLabels = { tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'TT Add', transport_extra: 'Transport Add' };
+  var msgLabels = { credit: 'Credit', tuition: 'Tuition', food: 'Bath & Lunch', one_to_one: '1 to 1 Tuition', tuition_extra: 'TT Add', transport_extra: 'Transport Add' };
   var header = @json($header);
   var table = document.getElementById('bill');
   var rows = Array.prototype.slice.call(table.tBodies[0].rows);
@@ -419,6 +429,8 @@
       var v = parseFloat(i.dataset.value) || 0, f = i.dataset.field, label = msgLabels[f] || cols[f];
       if (!v) return;
       total += v;
+      // Credit: "Credit -RM55 (1-to-1 no make-up -RM55)".
+      if (f === 'credit') { lines.push(label + ' -' + rm(-v) + (i.dataset.why ? ' (' + i.dataset.why + ')' : '')); return; }
       var perDay = { tuition: d.daycare, food: d.bath_lunch, bath: d.bath, lunch: d.lunch, tea_break: d.tea_break, transport: d.transport }[f] || null;
       // Single lunches / tea breaks come after the monthly part: "Lunch RM6*2=RM12 (7/12, 8/12)".
       var meals = perDay && perDay.meals && same(v, perDay.amount) ? perDay.meals : [];

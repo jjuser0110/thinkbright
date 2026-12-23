@@ -1837,5 +1837,12 @@
     "Other": "Lain-lain",
     "Cancelled, no make-up": "Dibatalkan, tiada ganti",
     "Rate = attended ÷ classes marked. A cancelled lesson counts as missed unless it is made up (then the make-up counts). Below 80% is shown in red.": "Kadar = hadir ÷ kelas yang ditanda. Kelas yang dibatalkan dikira tidak hadir kecuali ada kelas ganti (kelas ganti yang dikira). Bawah 80% ditunjuk merah.",
-    "leave": "cuti"
+    "leave": "cuti",
+    "By bill month: fees collected are the bills of these months that are paid, whenever they were paid. For money by the day it came in, see Reports > Receipts.": "Ikut bulan bil: yuran dikutip ialah bil bulan-bulan ini yang telah dibayar, tidak kira bila dibayar. Untuk wang mengikut hari diterima, lihat Reports > Receipts.",
+    "Paid: the bills of that month that are paid, whenever they were paid (bills are paid in advance). For money by the day it came in, see Reports > Receipts.": "Paid: bil bulan itu yang telah dibayar, tidak kira bila dibayar (bil dibayar lebih awal). Untuk wang mengikut hari diterima, lihat Reports > Receipts.",
+    "Fee payments received, by the day they were paid, and where the money went.": "Bayaran yuran diterima, mengikut hari dibayar, dan ke mana wang itu pergi.",
+    "Credit": "Kredit",
+    "Credit (deductions carried)": "Kredit (potongan dibawa)",
+    "From earlier bills": "Dari bil sebelum ini",
+    "Left for the next bill": "Baki untuk bil seterusnya"
 }

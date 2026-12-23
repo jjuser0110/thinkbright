@@ -310,6 +310,21 @@ class SecondaryClassTest extends TestCase
         $this->get('/student/edit/'.$cara->id)->assertOk()->assertSee(__('Add secondary class'))->assertSee('Physics');
     }
 
+    public function test_teacher_writes_monthly_comments_for_secondary_students(): void
+    {
+        Carbon::setTestNow('2027-03-10 10:00');
+        $class = $this->makeClass(['start_date' => '2027-02-01']);
+        $ali = $this->student('Ali');
+        $bob = $this->student('Bob'); // not in the class
+        SecondaryEnrolment::create(['secondary_class_id' => $class->id, 'student_id' => $ali->id, 'start_date' => '2027-02-01']);
+
+        $this->actingAs($this->amy)->get(route('student_comment.index'))->assertOk()->assertSee('Ali')->assertDontSee('Bob');
+        $this->post(route('student_comment.store'), ['comment' => [$ali->id => 'Good work', $bob->id => 'Not mine']])->assertRedirect();
+        $this->assertSame(['Good work'], \App\Models\StudentComment::pluck('comment')->all());
+        $this->post(route('student_comment.note'), ['student_id' => $ali->id, 'note' => 'Brought homework'])->assertRedirect();
+        $this->post(route('student_comment.note'), ['student_id' => $bob->id, 'note' => 'x'])->assertForbidden();
+    }
+
     public function test_teacher_takes_attendance_for_the_whole_class(): void
     {
         $class = $this->makeClass(['start_date' => '2027-02-01']);
@@ -323,7 +338,7 @@ class SecondaryClassTest extends TestCase
         $this->post('/attendance/secondary/'.$class->id.'/2027-03-03', ['status' => [$ali->id => 'present', $bob->id => 'absent']])->assertRedirect();
         $this->assertSame(2, ClassAttendance::where('attendable_type', SecondaryClass::class)->count());
 
-        // Commission: RM160 / 4 lessons x 50% = RM20 for the one student who attended.
+        // Commission: RM160 / 4 lessons x 50% = RM20 for the one student who attended (none for the absent one).
         $detail = \App\Support\Commission::forTeacher($this->amy, 2027, 3);
         $this->assertSame(1, $detail['lessons']->count());
         $this->assertEquals(20, $detail['teaching']);

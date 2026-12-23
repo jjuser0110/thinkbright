@@ -33,13 +33,20 @@ class FeeBreakdown
         // Fees are collected in advance: days off of a month come off a later bill (the next one not paid yet).
         $credits = $byAttendance ? self::leaveCredit($student->id, $start) : [];
 
-        $perDay = function (bool $taken, float $monthly, string $service) use ($weekdays, $byAttendance, $credits) {
+        // A month's days off come off a service only when that month's bill charged it (a month with no bill: always).
+        $bills = $credits ? self::billsOf($student->id) : collect();
+        $charged = fn (string $service, string $ym) => ! $bills->has($ym) || (float) $bills[$ym]->{self::BILL_COLUMN[$service]} > 0;
+
+        $perDay = function (bool $taken, float $monthly, string $service) use ($weekdays, $byAttendance, $credits, $charged) {
             if (! $taken) {
                 return null;
             }
             $daily = Setting::dailyFee($service) ?? round($monthly / $weekdays, 2);
             $lines = [];
             foreach ($credits as $c) {
+                if (! $charged($service, $c['ym'])) {
+                    continue;
+                }
                 // Round the amount only: RM350 / 23 days * 1 day = RM15.22.
                 $amount = Setting::dailyFee($service) !== null ? Setting::dailyFee($service) * $c['days'] : $monthly * $c['days'] / $c['weekdays'];
                 $lines[] = ['month' => $c['month'], 'days' => $c['days'], 'daily' => round(Setting::dailyFee($service) ?? $monthly / $c['weekdays'], 2),
@@ -55,7 +62,7 @@ class FeeBreakdown
         // (each saved with the bill it goes on: the month after the day, see LunchList).
         $single = LunchList::chargesOf($student->id, $year, $month);
 
-        return [
+        $out = [
             'daycare' => $perDay((bool) $student->daycare, (float) ($student->daycare_fee ?? Setting::daycareFee()), 'daycare'),
             'bath_lunch' => $student->bath_lunch
                 ? $perDay(true, (float) ($student->bath_lunch_fee ?? Setting::bathLunchFee()), 'bath_lunch')
@@ -72,7 +79,68 @@ class FeeBreakdown
             'secondary_off' => \App\Models\SecondaryMakeup::deductionsFor($student->id, $year, $month)
                 ->map(fn ($d) => ['subject' => $d['subject'], 'date' => $d['date']->format('j M Y'), 'amount' => $d['amount']])->values()->all(),
         ];
+        $out['unused'] = self::unused($student, $out, $credits);
+
+        return $out;
     }
+
+    /** Monthly fee of a per-day service as the student's form has it (kept when the service is switched off). */
+    private const FEE = ['daycare' => 'daycare_fee', 'bath_lunch' => 'bath_lunch_fee', 'bath' => 'bath_fee', 'lunch' => 'lunch_fee', 'tea_break' => 'tea_break_fee', 'transport' => 'transport_fee'];
+
+    /**
+     * Deductions this bill can not take off their own amount, so they are not lost: days off of a service the
+     * student has stopped (when the bill of the month of those days had it), and days off or lessons with no
+     * make-up worth more than the service's amount this month. They come off the bill's total (accounts.credit),
+     * and what the whole bill can not take goes on to the next bill not paid yet (see BillRefresh).
+     *
+     * @return list<array{label: string, amount: float}>
+     */
+    private static function unused(Student $student, array $fee, array $credits): array
+    {
+        $lines = [];
+        $bills = null;
+        foreach (self::FEE as $service => $column) {
+            $taken = $fee[$service] ?? null;
+            if ($taken) {
+                $left = round((float) ($taken['credit'] ?? 0) - (float) ($taken['monthly'] ?? 0), 2);
+                if ($left > 0.004) {
+                    $lines[] = ['label' => self::LABELS[$service].' '.__('leave').' '.collect($taken['credits'] ?? [])->pluck('month')->implode(', '), 'amount' => $left];
+                }
+
+                continue;
+            }
+            $monthly = (float) ($student->{$column} ?? ($service === 'daycare' ? Setting::daycareFee() : ($service === 'bath_lunch' ? Setting::bathLunchFee() : 0)));
+            if (! $credits || $monthly <= 0 || $student->{$service}) {
+                continue;
+            }
+            $bills ??= self::billsOf($student->id);
+            foreach ($credits as $c) {
+                // Only when that month's bill charged the service (it was taken then).
+                if ((float) ($bills->get($c['ym'])?->{self::BILL_COLUMN[$service]} ?? 0) <= 0) {
+                    continue;
+                }
+                $amount = round(min($monthly, Setting::dailyFee($service) !== null ? Setting::dailyFee($service) * $c['days'] : $monthly * $c['days'] / $c['weekdays']), 2);
+                $lines[] = ['label' => self::LABELS[$service].' '.__('leave').' '.$c['month'].' ('.$c['days'].' '.__('days').')', 'amount' => $amount];
+            }
+        }
+        foreach (['one_to_one' => '1-to-1', 'secondary' => 'Secondary'] as $key => $label) {
+            $left = round(collect($fee[$key.'_off'] ?? [])->sum('amount') - collect($fee[$key] ?? [])->sum('amount'), 2);
+            if ($left > 0.004) {
+                $lines[] = ['label' => $label.' '.__('no make-up'), 'amount' => $left];
+            }
+        }
+
+        return $lines;
+    }
+
+    /** All the student's bills, keyed YYYY-MM. */
+    private static function billsOf(int $studentId): \Illuminate\Support\Collection
+    {
+        return \App\Models\Account::allBranches()->with(['month' => fn ($q) => $q->withoutGlobalScopes()])->where('student_id', $studentId)->get()
+            ->filter(fn ($a) => $a->month)->keyBy(fn ($a) => sprintf('%04d-%02d', $a->month->year, $a->month->month));
+    }
+
+    private const LABELS = ['daycare' => 'Daycare', 'bath_lunch' => 'Bath & Lunch', 'bath' => 'Bath', 'lunch' => 'Lunch', 'tea_break' => 'Tea break', 'transport' => 'Transport'];
 
     /** The bill column each per-day service is saved in. */
     public const BILL_COLUMN = ['daycare' => 'tuition', 'bath_lunch' => 'food', 'bath' => 'food', 'lunch' => 'food', 'tea_break' => 'food', 'transport' => 'transport'];

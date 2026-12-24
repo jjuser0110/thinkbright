@@ -71,7 +71,7 @@ class BillRefreshTest extends TestCase
         $this->put(route('one_to_one.update', $class), ['student_id' => $this->ali->id, 'teacher_id' => $this->amy->id, 'subject' => 'Maths', 'day' => 1,
             'start_time' => '15:00', 'end_time' => '16:30', 'monthly_fee' => 240, 'commission_percent' => 50, 'start_date' => '2027-01-01', 'is_active' => 1, 'back' => $back])
             ->assertRedirect($back);
-        $this->assertEquals(240, $unpaid->fresh()->one_to_one);
+        $this->assertEquals(236, $unpaid->fresh()->one_to_one);  // from today (3 March): the lesson of 1 March keeps RM220, the other 4 are RM240
 
         $class->delete();
         $this->assertNull($unpaid->fresh()->one_to_one);

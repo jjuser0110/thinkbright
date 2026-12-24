@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bank;
+use App\Models\BankAccount;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class BankController extends Controller
@@ -37,9 +39,14 @@ class BankController extends Controller
      */
     public function store(Request $request)
     {
-        Bank::create($request->all());
+        Bank::create($this->validated($request));
 
         return redirect()->route('bank.index')->with('success', __('Bank saved.'));
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate(['name' => ['required', 'string', 'max:255']], [], ['name' => __('Bank Name')]);
     }
 
     /**
@@ -73,7 +80,7 @@ class BankController extends Controller
      */
     public function update(Request $request, Bank $bank)
     {
-        $bank->update($request->all());
+        $bank->update($this->validated($request));
 
         return redirect()->route('bank.index')->with('success', __('Bank saved.'));
     }
@@ -86,6 +93,9 @@ class BankController extends Controller
      */
     public function destroy(Bank $bank)
     {
+        if (BankAccount::allBranches()->where('bank_id', $bank->id)->exists() || User::allBranches()->where('bank_id', $bank->id)->exists()) {
+            return back()->with('error', __('This bank is used by a bank account or a teacher, so it cannot be deleted.'));
+        }
         $bank->delete();
 
         return redirect()->route('bank.index')->with('success', __('Bank deleted.'));

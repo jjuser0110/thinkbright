@@ -67,6 +67,13 @@ class SecondaryMakeup extends Model
         return $this->belongsTo(User::class, 'teacher_id')->withoutGlobalScope(BranchScope::class);
     }
 
+    /** The arranged make-up or cover cannot take place: arrange it again, with the reason in the note. */
+    public function backToArrange(string $note): void
+    {
+        $this->update(['status' => 'waiting', 'plan' => null, 'join_class_id' => null, 'makeup_date' => null, 'start_time' => null, 'end_time' => null,
+            'teacher_id' => null, 'note' => $note]);
+    }
+
     public function inheritedBranchId(): ?int
     {
         return SecondaryClass::allBranches()->whereKey($this->secondary_class_id)->value('branch_id');
@@ -180,6 +187,19 @@ class SecondaryMakeup extends Model
         return self::allBranches()->with('student')->where('plan', 'join')->where('join_class_id', $class->id)
             ->whereIn('status', ['scheduled', 'done'])->whereDate('makeup_date', $date)->get()->pluck('student')
             ->filter(fn ($s) => $s && ($s->is_active || $date->lte(today())))->values();
+    }
+
+    /** A student's coming make-ups (joining another class) and those and covers of the whole classes the student is in. */
+    public static function comingFor(int $studentId): Collection
+    {
+        if (! self::ready()) {
+            return collect();
+        }
+        $classes = SecondaryEnrolment::allBranches()->where('student_id', $studentId)->pluck('secondary_class_id');
+
+        return self::allBranches()->with(['teacher', 'secondaryClass'])->where('status', 'scheduled')->whereDate('makeup_date', '>=', today())
+            ->where(fn ($q) => $q->where('student_id', $studentId)->orWhere(fn ($w) => $w->whereNull('student_id')->whereIn('secondary_class_id', $classes)))->get()
+            ->filter(fn ($m) => $m->student_id || $m->secondaryClass?->studentsOn($m->missed_date)->contains('id', $studentId))->toBase()->values();
     }
 
     /** Seats still free in $class on $date (its own students and make-up guests take one each). */

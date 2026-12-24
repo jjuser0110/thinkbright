@@ -22,7 +22,7 @@ class SecondaryMakeupController extends Controller
         return view('makeup.secondary_edit', [
             'm' => $m,
             'class' => $m->secondaryClass,
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
             'options' => $m->isWholeClass() ? collect() : $this->joinOptions($m),
         ]);
     }
@@ -46,7 +46,7 @@ class SecondaryMakeupController extends Controller
         $lines = [];
         if ($data['plan'] === 'none') {
             // No make-up: that lesson comes off a later bill (default the month after), for each student it was for.
-            $row = array_merge($row, ['status' => 'skipped', 'deduct_amount' => \App\Support\Commission::lessonPrice($class),
+            $row = array_merge($row, ['status' => 'skipped', 'deduct_amount' => \App\Support\Commission::lessonPrice($class, $m->missed_date->toDateString()),
                 // One student's lesson: a month whose bill is already paid passes it on to the first unpaid one.
                 // Never the lesson's own month (fees are paid in advance).
                 'apply_month' => $m->student_id ? \App\Support\FeeBreakdown::firstUnpaidMonth($m->student_id, max((string) ($data['apply_month'] ?? ''), $m->nextMonth()))
@@ -62,6 +62,7 @@ class SecondaryMakeupController extends Controller
         } elseif ($data['plan'] === 'makeup') {
             // The whole class on another day (not one of its own lesson days), 2 hours.
             $day = Carbon::parse($data['makeup_date']);
+            MakeupLessonController::stopTooEarly($data['makeup_date'], $m);
             if (ClassSessions::meetsOn($class, $day)) {
                 throw ValidationException::withMessages(['makeup_date' => __('The class already has its own lesson that day. Pick another day.')]);
             }
@@ -83,6 +84,9 @@ class SecondaryMakeupController extends Controller
                 'start_time' => substr($join->start_time, 0, 5), 'end_time' => substr($join->end_time, 0, 5)]);
             $lines = array_map(fn ($l) => $m->student?->name.': '.$l, array_filter(ClassClash::onDate(null, $m->student_id, $row['makeup_date'], $row['start_time'], $row['end_time']),
                 fn ($l) => ! str_contains($l, $join->label()))); // this make-up itself, when changed
+        }
+        if ($row['teacher_id'] && $data['plan'] !== 'join' && \App\Models\LeaveApplication::teacherAway((int) $row['teacher_id'], Carbon::parse($row['makeup_date']), $row['start_time'], $row['end_time'])) {
+            throw ValidationException::withMessages(['teacher_id' => __(':name is on leave then. Pick another teacher or day.', ['name' => User::allBranches()->find($row['teacher_id'])?->name])]);
         }
         ClassClash::stopUnlessConfirmed($request, $lines);
         if (! SecondaryMakeup::canDeduct()) {

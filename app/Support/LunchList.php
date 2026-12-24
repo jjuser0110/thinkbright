@@ -62,7 +62,7 @@ class LunchList
         $d = $date->toDateString();
         $leave = LeaveApplication::where('status', 'approved')->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('user_id');
 
-        return User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name'])->reject(fn ($t) => $leave->contains($t->id))->values();
+        return User::teachers()->working($date)->orderBy('name')->get(['id', 'name'])->reject(fn ($t) => $leave->contains($t->id))->values();
     }
 
     /** Teachers who have tea break when the day is not saved yet: those ticked the last time it was saved by hand, less those on leave. */
@@ -71,12 +71,20 @@ class LunchList
         if (! $date->isWeekday() || ! LunchDay::recordsTea()) {
             return collect();
         }
-        $last = LunchDay::whereDate('date', '<', $date->toDateString())->where('is_auto', false)->whereNotNull('tea_break')->orderByDesc('date');
+        $last = self::byHand($date)->whereNotNull('tea_break');
         // All branches together: the last time of each branch.
         $days = BranchContext::filterId() ? $last->limit(1)->get() : $last->get(['id', 'branch_id', 'date', 'tea_break'])->unique('branch_id');
         $ids = $days->flatMap(fn ($day) => $day->tea_break['teachers'] ?? []);
 
         return $ids->isEmpty() ? collect() : self::teachersIn($date)->whereIn('id', $ids)->values();
+    }
+
+    /** Days before $date saved by hand, latest first, to copy from. A day saved with nobody eating or having tea (a holiday) is no example. */
+    private static function byHand(Carbon $date)
+    {
+        return LunchDay::whereDate('date', '<', $date->toDateString())->where('is_auto', false)->orderByDesc('date')
+            ->where(fn ($q) => $q->where('extra_sets', '>', 0)->orWhereJsonLength('student_ids', '>', 0)->orWhereJsonLength('teacher_ids', '>', 0)
+                ->when(LunchDay::recordsTea(), fn ($t) => $t->orWhereJsonLength('tea_break->students', '>', 0)->orWhereJsonLength('tea_break->teachers', '>', 0)->orWhere('tea_break_extra', '>', 0)));
     }
 
     public static function forDate(Carbon $date): ?LunchDay
@@ -158,7 +166,7 @@ class LunchList
                 continue;   // already there (auto or saved): it stays as ordered
             }
             // Copy the last day saved by hand (automatic days are copies themselves).
-            $template = LunchDay::whereDate('date', '<', $d->toDateString())->where('is_auto', false)->orderByDesc('date')->first();
+            $template = self::byHand($d)->first();
             if (! $template) {
                 continue;   // nothing to copy yet: the first day is saved by hand
             }

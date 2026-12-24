@@ -78,6 +78,34 @@ class LeaveApplication extends Model
             fn ($l) => $this->coversLesson($l['date'], $l['class']->start_time, $l['class']->end_time)));
     }
 
+    /** True when the teacher is on approved leave at that date and time. */
+    public static function teacherAway(int $teacherId, CarbonInterface $date, ?string $start, ?string $end): bool
+    {
+        return self::allBranches()->where('user_id', $teacherId)->where('status', 'approved')
+            ->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->get()
+            ->contains(fn ($l) => $l->coversLesson($date, $start, $end));
+    }
+
+    /** Make-up and cover lessons (1-to-1 and secondary) booked with this teacher during the leave, not taught yet. */
+    public function bookedMakeups(): \Illuminate\Support\Collection
+    {
+        $of = fn ($q) => $q->where('teacher_id', $this->user_id)->where('status', 'scheduled')->whereIn('plan', ['makeup', 'cover'])
+            ->whereDate('makeup_date', '>=', $this->start_date)->whereDate('makeup_date', '<=', $this->end_date);
+
+        return $of(MakeupLesson::allBranches()->with(['oneToOneClass', 'student']))->get()->toBase()
+            ->concat(SecondaryMakeup::ready() ? $of(SecondaryMakeup::allBranches()->with('secondaryClass'))->get()
+                ->reject(fn ($m) => ClassAttendance::allBranches()->where('attendable_type', SecondaryClass::class)->where('attendable_id', $m->secondary_class_id)
+                    ->whereDate('date', $m->makeup_date)->exists()) : [])
+            ->filter(fn ($m) => $this->coversLesson($m->makeup_date, $m->start_time, $m->end_time))->sortBy('makeup_date')->values();
+    }
+
+    /** The leave is approved: those lessons need another teacher or day. Returns how many went back to "To arrange". */
+    public function releaseMakeups(): int
+    {
+        return $this->bookedMakeups()->each(fn ($m) => $m->backToArrange(__(':name is on leave on :date: arrange again.',
+            ['name' => $this->user?->name, 'date' => $m->makeup_date->format('d M')])))->count();
+    }
+
     public function dateRange(): string
     {
         return $this->start_date->equalTo($this->end_date)

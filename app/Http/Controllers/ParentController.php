@@ -42,7 +42,8 @@ class ParentController extends Controller
             'week' => \App\Support\StudentTimetable::week($child, $weekStart = \App\Support\WeekTimetable::monday($request->query('week'))),
             'weekStart' => $weekStart,
             'makeups' => MakeupLesson::allBranches()->with(['teacher', 'oneToOneClass'])->where('student_id', $child->id)
-                ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->get(),
+                ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->get()->toBase()
+                ->concat(\App\Models\SecondaryMakeup::comingFor($child->id))->sortBy(fn ($m) => $m->makeup_date->toDateString().' '.$m->start_time)->values(),
             'attendance' => $attendance->sortByDesc(fn ($a) => $a['date']->format('Y-m-d'))->values(),
             // A bill shows once it is marked Sent (or paid): before that the amount may still change.
             'bills' => Account::allBranches()->with('month')->where('student_id', $child->id)
@@ -91,9 +92,16 @@ class ParentController extends Controller
         $data['covers'] = self::hasBoth($child) && in_array($data['covers'] ?? null, ['one_to_one', 'daycare'], true) ? $data['covers'] : null;
 
         $leave = new StudentLeave($data + ['student_id' => $child->id, 'applied_by' => $request->user()->id]);
+        if ($same = $leave->sameDays()) {
+            return back()->withInput()->withErrors(['start_date' => __(':name already has leave on these days (:dates).', ['name' => $child->name, 'dates' => $same->dateRange()])]);
+        }
         $leave->branch_id = $child->branch_id;
-        $leave->save();
-        $leave->markAttendance();
+        $makeups = DB::transaction(function () use ($leave) {
+            $leave->save();
+            $leave->markAttendance();
+
+            return $leave->releaseMakeups();
+        });
 
         // The child's 1-to-1 and secondary teachers with a lesson in those days, the branch admins and every Super Admin are told.
         $teacherIds = collect(\App\Models\OneToOneClass::allBranches()->where('student_id', $child->id)->where('is_active', true)->get())
@@ -103,10 +111,10 @@ class ParentController extends Controller
             $teacherIds = $teacherIds->merge($leave->secondaryClassesOn($child->id, $d)->pluck('teacher_id'));
         }
         if (! $leave->coversOneToOne()) $teacherIds = collect();
-        $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
+        $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds->concat($makeups['teachers']))->where('is_active', 1)->get();
         $admins = self::adminsFor($child);
-        foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
-        foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
+        foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard'), $makeups['back']));
+        foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard'), $makeups['back']));
 
         return redirect()->to(route('parent.home', ['child' => $child->id]).'#leave')->with('success', __('Leave applied for :name.', ['name' => $child->name]));
     }

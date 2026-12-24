@@ -9,7 +9,7 @@
 @if ($months->isNotEmpty())
   @php $latest = $months->sortByDesc('ym')->first(); @endphp
   <div class="tb-stats mb-4">
-    <x-stat-card icon="payroll" :label="__('Latest month')" :value="'RM '.number_format($latest['total'], 2)" :sub="\Carbon\Carbon::createFromFormat('Y-m-d', $latest['ym'].'-01')->format('F Y').' · '.trans_choice(':count teacher|:count teachers', $latest['count'])" />
+    <x-stat-card icon="payroll" :label="__('Latest month')" :value="'RM '.number_format($latest['total'], 2)" :sub="__(\Carbon\Carbon::createFromFormat('Y-m-d', $latest['ym'].'-01')->format('F')).' '.substr($latest['ym'], 0, 4).' · '.trans_choice(':count teacher|:count teachers', $latest['count'])" />
     <x-stat-card icon="fa-circle-check" :label="__('Paid (latest month)')" :value="'RM '.number_format($latest['paid'], 2)" />
     <x-stat-card icon="fa-hourglass-half" :label="__('Waiting to be paid')" :value="'RM '.number_format($months->sum('unpaid'), 2)" :sub="__('All months')" />
   </div>
@@ -38,7 +38,7 @@
           @foreach ($months as $m)
             <tr>
               @allbranches<td class="text-sm">{{ $m['branches']->join(', ') }}</td>@endallbranches
-              <td data-order="{{ $m['ym'] }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $m['ym'].'-01')->format('F') }}</td>
+              <td data-order="{{ $m['ym'] }}">{{ __(\Carbon\Carbon::createFromFormat('Y-m-d', $m['ym'].'-01')->format('F')) }}</td>
               <td>{{ substr($m['ym'], 0, 4) }}</td>
               <td class="text-center">{{ $m['count'] }}</td>
               <td class="text-end">{{ number_format($m['total'], 2) }}</td>

@@ -21,7 +21,7 @@
     'extra' => ['Extra', 'Extra'],
     'extra_2' => ['Extra 2', 'Extra 2'],
     // Deductions the services could not take (service stopped, or more than this month), off the total.
-    'credit' => ['Credit', 'Credit (deductions carried)'],
+    'credit' => ['Credit', __('Credit (deductions carried)')],
   ];
   // TT Add / Trans Add are typed each month: the tooltip shows the Fee Setting price as a reference.
   foreach (['tuition_extra' => 'tt_add', 'transport_extra' => 'transport_add'] as $field => $key) {

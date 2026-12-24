@@ -327,6 +327,19 @@ class User extends Authenticatable
         return $query->where('role', 'teacher');
     }
 
+    /** Active, and the last day (when set) is not over on $date: they can teach, drive and eat lunch then. */
+    public function scopeWorking($query, ?\Carbon\CarbonInterface $date = null)
+    {
+        return $query->where('is_active', 1)->when(self::hasLastDay(),
+            fn ($q) => $q->where(fn ($w) => $w->whereNull('last_day')->orWhereDate('last_day', '>=', ($date ?? today())->toDateString())));
+    }
+
+    /** The same for one person. */
+    public function worksOn(\Carbon\CarbonInterface $date): bool
+    {
+        return $this->is_active && (! $this->last_day || $this->last_day->toDateString() >= $date->toDateString());
+    }
+
     public function scopeAdmins($query)
     {
         return $query->whereIn('role', ['admin', 'superadmin']);

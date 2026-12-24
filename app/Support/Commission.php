@@ -36,12 +36,16 @@ class Commission
         return (float) Setting::get('handling_commission_percent', 10);
     }
 
-    /** @return array{lessons: Collection, missed: Collection, handled: Collection, teaching: float, handling: float, total: float} */
-    public static function forTeacher(User $teacher, int $year, int $month): array
+    /**
+     * @param  Collection|null  $all  completedLessons() of the month, when already worked out (many teachers at once)
+     * @return array{lessons: Collection, missed: Collection, handled: Collection, teaching: float, handling: float, total: float}
+     */
+    public static function forTeacher(User $teacher, int $year, int $month, ?Collection $all = null): array
     {
-        $lessons = self::completedLessons($year, $month)->where('teacher_id', $teacher->id)->values();
-        $missed = self::missedLessons($teacher, $year, $month);
-        $handled = self::handledLessons($teacher, $year, $month);
+        $all ??= self::completedLessons($year, $month);
+        $lessons = $all->where('teacher_id', $teacher->id)->values();
+        $missed = self::missedLessons($teacher, $year, $month, $all);
+        $handled = self::handledLessons($teacher, $year, $month, $all);
         $teaching = round($lessons->sum('commission'), 2);
         $handling = round($handled->sum('handling'), 2);
 
@@ -113,14 +117,14 @@ class Commission
     }
 
     /** The teacher's scheduled lessons this month (up to today) that were not completed. */
-    public static function missedLessons(User $teacher, int $year, int $month): Collection
+    public static function missedLessons(User $teacher, int $year, int $month, ?Collection $all = null): Collection
     {
         [$from, $to] = self::range($year, $month);
         $to = min($to, now()->toDateString());
         if ($from > $to) {
             return collect();
         }
-        $done = self::completedLessons($year, $month)->map(fn ($l) => $l['class']->id.':'.$l['date']);
+        $done = ($all ?? self::completedLessons($year, $month))->map(fn ($l) => $l['class']->id.':'.$l['date']);
         $covered = MakeupLesson::allBranches()->whereIn('plan', ['cover', 'makeup'])->whereBetween('missed_date', [$from, $to])->get()
             ->map(fn ($m) => $m->one_to_one_class_id.':'.$m->missed_date->toDateString());
 
@@ -151,14 +155,14 @@ class Commission
     }
 
     /** Lessons of teachers this teacher handles, with the handling commission of each. */
-    public static function handledLessons(User $teacher, int $year, int $month): Collection
+    public static function handledLessons(User $teacher, int $year, int $month, ?Collection $all = null): Collection
     {
         $pct = User::allBranches()->where('handling_teacher_id', $teacher->id)->get()->mapWithKeys(fn (User $t) => [$t->id => self::handlingPercent($t)]);
         if ($pct->isEmpty()) {
             return collect();
         }
 
-        return self::completedLessons($year, $month)->whereIn('teacher_id', $pct->keys()->all())
+        return ($all ?? self::completedLessons($year, $month))->whereIn('teacher_id', $pct->keys()->all())
             ->map(fn ($l) => $l + ['handling' => round($l['commission'] * $pct[$l['teacher_id']] / 100, 2)])->values();
     }
 

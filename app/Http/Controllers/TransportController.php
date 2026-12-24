@@ -20,13 +20,13 @@ class TransportController extends Controller
     /** Daily list: drivers / teachers working that day, their students, schools, areas and times. */
     public function daily(Request $request)
     {
-        $date = Carbon::parse($request->query('date') ?: today())->startOfDay();
+        $date = \App\Support\WeekTimetable::day($request->query('date'));
 
         return view('transport.daily', [
             'date' => $date,
             'rows' => TransportList::forDate($date),
             'drivers' => Driver::where('is_active', true)->orderBy('name')->get(),
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
             // Mon-Fri of the shown date's week, with how many students are picked up each day.
             'weekDays' => collect(range(0, 4))->map(function ($i) use ($date) {
                 $d = $date->copy()->startOfWeek()->addDays($i);
@@ -92,10 +92,14 @@ class TransportController extends Controller
 
                 return $d + ['mine' => $mine, 'count' => $mine->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->count()];
             }),
+            // Pickups of someone on leave or inactive: "Ben is on leave" => their days.
+            'away' => $days->flatMap(fn ($d) => $d['rows']->whereNotNull('person_warning')->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])
+                ->map(fn ($r) => ['why' => $r['person_warning'], 'day' => __($d['date']->format('D')).' '.$d['date']->format('d/m')]))
+                ->groupBy('why')->map(fn ($list) => $list->pluck('day')->unique()->implode(', ')),
             'only' => $only && $days->has($only) ? $only : null,
             // For the "Change" form (same as the daily list).
             'drivers' => Driver::where('is_active', true)->orderBy('name')->get(),
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -261,7 +265,7 @@ class TransportController extends Controller
             'students' => Student::active()->orderBy('name')->get(['id', 'name', 'school_id', 'transport']),
             'schools' => School::orderBy('name')->get(),
             'drivers' => Driver::where('is_active', true)->orderBy('name')->get(),
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
         ];
     }
 

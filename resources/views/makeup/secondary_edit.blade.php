@@ -22,7 +22,7 @@
           @foreach ($m->plans() as $key => $label)
             <div class="form-check">
               <input class="form-check-input" type="radio" name="plan" id="plan_{{ $key }}" value="{{ $key }}" @checked($plan === $key)>
-              <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}@if ($key === 'none') ({{ __('deduct RM:amount', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }}{{ $whole ? ' '.__('per student') : '' }})@endif</label>
+              <label class="form-check-label" for="plan_{{ $key }}">{{ __($label) }}@if ($key === 'none') ({{ __('deduct RM:amount', ['amount' => number_format(\App\Support\Commission::lessonPrice($class, $m->missed_date->toDateString()), 2)]) }}{{ $whole ? ' '.__('per student') : '' }})@endif</label>
             </div>
           @endforeach
           @error('plan')<div class="text-danger text-xs">{{ $message }}</div>@enderror
@@ -32,7 +32,7 @@
           <div class="row g-3" id="when" @if ($plan !== 'makeup') style="display:none" @endif>
             <div class="col-md-6">
               <label class="form-label" for="makeup_date">{{ __('Date') }}</label>
-              <input type="date" class="form-control @error('makeup_date') is-invalid @enderror" id="makeup_date" name="makeup_date" min="{{ today()->toDateString() }}" value="{{ old('makeup_date', $m->plan === 'makeup' ? $m->makeup_date?->toDateString() : '') }}">
+              <input type="date" class="form-control @error('makeup_date') is-invalid @enderror" id="makeup_date" name="makeup_date" min="{{ $m->missed_date->copy()->min(today())->toDateString() }}" value="{{ old('makeup_date', $m->plan === 'makeup' ? $m->makeup_date?->toDateString() : '') }}">
               @error('makeup_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-6">
@@ -48,7 +48,7 @@
             <select class="form-select @error('teacher_id') is-invalid @enderror" id="teacher_id" name="teacher_id">
               <option value="">{{ __('-- Select Teacher --') }}</option>
               @foreach ($teachers as $t)
-                <option value="{{ $t->id }}" @selected($teacherId == $t->id)>{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif</option>
+                <option value="{{ $t->id }}" @selected($teacherId == $t->id) data-name="{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif">{{ $t->name }}@if ($t->id === $class->teacher_id) ({{ __('class teacher') }})@endif</option>
               @endforeach
             </select>
             @error('teacher_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -73,7 +73,7 @@
         @endif
 
         <div class="mt-3" id="deduct" @if ($plan !== 'none') style="display:none" @endif>
-          <label class="form-label" for="apply_month">{{ __('Deduct RM:amount from the bill of', ['amount' => number_format(\App\Support\Commission::lessonPrice($class), 2)]) }}</label>
+          <label class="form-label" for="apply_month">{{ __('Deduct RM:amount from the bill of', ['amount' => number_format(\App\Support\Commission::lessonPrice($class, $m->missed_date->toDateString()), 2)]) }}</label>
           <input type="month" class="form-control" id="apply_month" name="apply_month" value="{{ old('apply_month', $m->apply_month ?? $m->nextMonth()) }}">
           @if ($whole)<div class="form-text">{{ __('Every student of this lesson (:n) gets it off their bill.', ['n' => $class->studentsOn($m->missed_date)->count()]) }}</div>@endif
         </div>
@@ -110,6 +110,7 @@
   </div>
 </div>
 </form>
+@include('makeup._teacher_leave')
 @push('scripts')
 <script>
   document.querySelectorAll('input[name=plan]').forEach(function (r) {
@@ -120,8 +121,23 @@
       show('cover-hint', this.value === 'cover');
       show('join-box', this.value === 'join');
       show('deduct', this.value === 'none');
+      leaveMode();
     });
   });
+  // Teachers on leave at the lesson's date and time are greyed out.
+  function leaveMode() {
+    var date = document.getElementById('makeup_date'), start = document.getElementById('start_time');
+    if (! date) return;
+    var cover = document.getElementById('plan_cover').checked;
+    var day = cover ? @json($m->missed_date->toDateString()) : date.value, from = cover ? @json(substr($class->start_time, 0, 5)) : start.value;
+    var to = cover ? @json(substr($class->end_time, 0, 5)) : (from ? ('0' + (+from.slice(0, 2) + {{ \App\Models\SecondaryClass::HOURS }})).slice(-2) + from.slice(2) : '');
+    document.querySelectorAll('#teacher_id option[data-name]').forEach(function (o) {
+      o.disabled = tbOnLeave(o.value, day, from, to);
+      o.textContent = o.dataset.name + (o.disabled ? ' — ' + @json(__('On leave')) : '');
+    });
+  }
+  ['makeup_date', 'start_time'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('change', leaveMode); });
+  leaveMode();
 </script>
 @endpush
 @endsection

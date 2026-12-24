@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\DaycareAttendance;
 use App\Models\Driver;
+use App\Models\LeaveApplication;
 use App\Models\StudentLeave;
 use App\Models\TransportAdjustment;
 use App\Models\TransportAssignment;
@@ -15,6 +16,7 @@ use Illuminate\Support\Collection;
  * The pickup list for one day: one pickup per student (a one-week-only assignment wins over the
  * every-week one), with that day's change. Each row: assignment, adjustment, student, school, area,
  * time, usual_time, person, usual_person, person_key, is_teacher, cancelled, on_leave, off_label, note, reason.
+ * person_warning: why the driver or teacher cannot drive that day (on leave, inactive), else null.
  * on_leave: no pickup is needed (off_label says why: on leave or marked absent). A student with an assignment
  * is always picked up, also when Transport is not ticked on the student.
  */
@@ -31,14 +33,24 @@ class TransportList
         $onLeave = StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
         // Marked today: absent or on leave (typed in by a teacher, not only leave from a parent).
         $away = DaycareAttendance::whereDate('date', $d)->whereIn('status', ['absent', 'leave'])->pluck('status', 'student_id');
-        $drivers = Driver::pluck('name', 'id');
-        $teachers = User::allBranches()->whereIn('id', $adjust->pluck('teacher_id')->filter())->pluck('name', 'id');
+        $drivers = Driver::get(['id', 'name', 'is_active'])->keyBy('id');
+        $teachers = User::allBranches()->whereIn('id', $adjust->pluck('teacher_id')->concat($assignments->pluck('teacher_id'))->filter()->unique())->get()->keyBy('id');
+        $leaves = LeaveApplication::allBranches()->whereIn('user_id', $teachers->keys())->where('status', 'approved')
+            ->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->get();
 
-        return $assignments->map(function ($a) use ($adjust, $onLeave, $away, $drivers, $teachers) {
+        return $assignments->map(function ($a) use ($adjust, $onLeave, $away, $drivers, $teachers, $leaves, $date) {
             $adj = $adjust->get($a->id);
             $driverId = $adj?->driver_id ?? ($adj?->teacher_id ? null : $a->driver_id);
             $teacherId = $adj?->teacher_id ?? ($adj?->driver_id ? null : $a->teacher_id);
-            $person = $driverId ? $drivers->get($driverId) : ($teacherId ? ($teachers->get($teacherId) ?? $a->teacher?->name) : null);
+            $who = $driverId ? $drivers->get($driverId) : $teachers->get($teacherId);
+            $person = $who?->name;
+            $time = $adj?->pickup_time ? substr($adj->pickup_time, 0, 5) : $a->time();
+            $warning = match (true) {
+                ! $who => null,
+                $who instanceof User ? ! $who->worksOn($date) : ! $who->is_active => __(':name is inactive', ['name' => $person]),
+                $who instanceof User && $leaves->contains(fn ($l) => $l->user_id === $who->id && $l->coversLesson($date, $time, $time)) => __(':name is on leave', ['name' => $person]),
+                default => null,
+            };
 
             // Still shown, greyed out: a child who is not picked up must be seen, not just missing.
             $off = match (true) {
@@ -53,11 +65,12 @@ class TransportList
                 'student' => $a->student->name,
                 'school' => $a->school?->name,
                 'area' => $a->school?->address,
-                'time' => $adj?->pickup_time ? substr($adj->pickup_time, 0, 5) : $a->time(),
+                'time' => $time,
                 'usual_time' => $a->time(),
                 'person' => $person ?? __('Not assigned'),
                 'usual_person' => $a->personName() ?? __('Not assigned'),
                 'person_key' => $driverId ? 'd'.$driverId : ($teacherId ? 't'.$teacherId : 'none'),
+                'person_warning' => $warning,
                 'is_teacher' => ! $driverId && (bool) $teacherId,
                 'cancelled' => (bool) $adj?->cancelled,
                 'on_leave' => $off !== null,

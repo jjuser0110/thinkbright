@@ -298,7 +298,8 @@ class SecondaryMakeupTest extends TestCase
 
         // A deduction on a bill already paid stays too. A day another leave also covers keeps its plan.
         $second = $leave('2027-03-17', '2027-03-18');
-        $leave('2027-03-18', '2027-03-18');
+        // (Two leaves on one day can not be asked for any more; there are some from before.)
+        \App\Models\StudentLeave::create(['student_id' => $this->ali->id, 'start_date' => '2027-03-18', 'end_date' => '2027-03-18', 'reason' => 'Trip', 'applied_by' => $parent->id]);
         $this->put(route('makeup.secondary.update', SecondaryMakeup::firstOrFail()->id), ['plan' => 'none'])->assertSessionHasNoErrors();
         $this->put(route('makeup.update', $m($later)), ['plan' => 'none'])->assertSessionHasNoErrors();
         $april = \App\Models\AccountMonth::create(['month' => '04', 'year' => '2027', 'is_active' => 1]);

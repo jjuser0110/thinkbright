@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\ClassSessions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Admin: missed 1-to-1 and secondary lessons and their make-up or cover teacher. */
 class MakeupLessonController extends Controller
@@ -63,7 +64,7 @@ class MakeupLessonController extends Controller
     {
         return view('makeup.edit', [
             'lesson' => $makeup->load(['oneToOneClass.teacher', 'student']),
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
             // Cover teacher works at the missed lesson's time: who is already taken then, and why.
             'coverBusy' => \App\Support\TeacherBusy::at($makeup->missed_date, $makeup->oneToOneClass->start_time, $makeup->oneToOneClass->end_time, $makeup->id, $makeup->one_to_one_class_id),
         ]);
@@ -82,10 +83,13 @@ class MakeupLessonController extends Controller
         ]);
 
         $class = $makeup->oneToOneClass;
+        if ($data['plan'] === 'makeup') {
+            self::stopTooEarly($data['makeup_date'], $makeup);
+        }
         if ($data['plan'] === 'none') {
             // Cancelled: the lesson's fee comes off a later bill (default: the month after the absence).
             $data = array_merge($data, ['makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null, 'status' => 'skipped',
-                'deduct_amount' => \App\Support\Commission::lessonPrice($class), // A month whose bill is already paid passes it on to the first unpaid one.
+                'deduct_amount' => \App\Support\Commission::lessonPrice($class, $makeup->missed_date->toDateString()), // A month whose bill is already paid passes it on to the first unpaid one.
                 'apply_month' => $makeup->billMonthFrom($data['apply_month'] ?? null)]);
         } elseif ($data['plan'] === 'cover') {
             // Same day and time as the missed lesson, only the teacher changes.
@@ -101,6 +105,9 @@ class MakeupLessonController extends Controller
         if ($data['plan'] !== 'none' && $data['teacher_id']) {
             // Cover: only the cover teacher's day changes. Replacement: the teacher's and the student's.
             $teacher = \App\Models\User::allBranches()->find($data['teacher_id']);
+            if (\App\Models\LeaveApplication::teacherAway($teacher->id, \Carbon\Carbon::parse($data['makeup_date']), $data['start_time'], $data['end_time'])) {
+                throw ValidationException::withMessages(['teacher_id' => __(':name is on leave then. Pick another teacher or day.', ['name' => $teacher->name])]);
+            }
             $lines = array_map(fn ($l) => $teacher->name.': '.$l, \App\Support\ClassClash::onDate($teacher->id, null,
                 $data['makeup_date'], $data['start_time'], $data['end_time'], $class->id, $makeup->id));
             if ($data['plan'] === 'makeup') {
@@ -114,6 +121,15 @@ class MakeupLessonController extends Controller
         $makeup->update(['attendance' => null] + MakeupLesson::marker(null) + $data);
 
         return redirect()->route('makeup.index', ['status' => $makeup->status])->with('success', __('Make-up saved.'));
+    }
+
+    /** A make-up may come before the missed lesson when that one is still to come, but not on a day already over before it. */
+    public static function stopTooEarly(string $date, \Illuminate\Database\Eloquent\Model $makeup): void
+    {
+        $day = \Carbon\Carbon::parse($date)->startOfDay();
+        if ($day->lt($makeup->missed_date->copy()->min(today())) && ! $makeup->makeup_date?->isSameDay($day)) {
+            throw ValidationException::withMessages(['makeup_date' => __('The make-up cannot be on a past day before the missed lesson (:date).', ['date' => $makeup->missed_date->format('d M Y')])]);
+        }
     }
 
     /**

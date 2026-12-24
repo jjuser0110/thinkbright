@@ -30,7 +30,8 @@ class OneToOneTimetableController extends Controller
         $monday = \App\Support\WeekTimetable::monday($request->query('week'));
         $rows = \App\Support\WeekTimetable::rows($monday, null)
             ->when($teacherId, fn ($r) => $r->where('teacher_id', $teacherId))
-            ->when(! $teacherId, fn ($r) => $r->whereIn('class_id', $classes->pluck('id')))->values();
+            // This branch's classes, also those ended since (an earlier week shows them).
+            ->when(! $teacherId, fn ($r) => $r->whereIn('class_id', OneToOneClass::where('is_active', true)->pluck('id')))->values();
         $clashes = \App\Support\WeekTimetable::clashes($rows);
         $rows = $rows->map(fn ($r) => $r + ['clash' => isset($clashes[\App\Support\WeekTimetable::key($r)])]);
         $week = [];

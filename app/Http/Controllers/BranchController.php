@@ -22,7 +22,7 @@ class BranchController extends Controller
     private const BRANCH_TABLES = [
         'users', 'students', 'account_months', 'accounts', 'payments', 'extra_receiveds',
         'food', 'salaries', 'daycare_timetables', 'one_to_one_classes', 'leave_applications',
-        'bank_accounts', 'transactions',
+        'bank_accounts', 'transactions', 'drivers', 'recurring_expenses', 'secondary_classes', 'lunch_days',
     ];
 
     // ------------------------------------------------------------ branches (superadmin)
@@ -73,7 +73,7 @@ class BranchController extends Controller
     public function destroy(Branch $branch)
     {
         foreach (self::BRANCH_TABLES as $table) {
-            if (DB::table($table)->where('branch_id', $branch->id)->exists()) {
+            if (\Illuminate\Support\Facades\Schema::hasTable($table) && DB::table($table)->where('branch_id', $branch->id)->exists()) {
                 return back()->with('error', __('This branch still has records. Move its people to another branch first, or set it to Inactive.'));
             }
         }

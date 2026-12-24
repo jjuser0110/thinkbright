@@ -190,6 +190,10 @@ class SecondaryClassController extends Controller
     public static function join(Student $student, SecondaryClass $class, ?Carbon $from = null, bool $clashChecked = false): ?string
     {
         $from ??= today();
+        $from = $from->max($class->start_date);
+        if (! $class->is_active || ($class->end_date && $class->end_date->lt($from->copy()->max(today())))) {
+            return __('This class has ended: no student can be added.');
+        }
         if ($class->seatsQuery()->where('student_id', $student->id)->exists()) {
             return __(':name is in this class already.', ['name' => $student->name]);
         }
@@ -199,8 +203,15 @@ class SecondaryClassController extends Controller
         if (! $clashChecked && $clash = $class->clashesForStudent($student->id)) {
             return __(':name has another class at this time: :list', ['name' => $student->name, 'list' => implode('; ', $clash)]);
         }
-        SecondaryEnrolment::create(['secondary_class_id' => $class->id, 'student_id' => $student->id,
-            'start_date' => $from->max($class->start_date)->toDateString()]);
+        // Taken out and put back on the same day: the same place goes on, not a second one.
+        $last = SecondaryEnrolment::allBranches()->where('secondary_class_id', $class->id)->where('student_id', $student->id)
+            ->whereDate('end_date', '>=', $from)->latest('end_date')->first();
+        if ($last) {
+            $last->update(['end_date' => null, 'start_date' => $last->start_date->min($from)->toDateString()]);
+
+            return null;
+        }
+        SecondaryEnrolment::create(['secondary_class_id' => $class->id, 'student_id' => $student->id, 'start_date' => $from->toDateString()]);
 
         return null;
     }
@@ -237,7 +248,7 @@ class SecondaryClassController extends Controller
 
     private function teachers()
     {
-        return User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
+        return User::teachers()->working()->orderBy('name')->get(['id', 'name']);
     }
 
     private function ready(): void

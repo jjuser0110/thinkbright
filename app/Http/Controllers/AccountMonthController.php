@@ -199,6 +199,7 @@ class AccountMonthController extends Controller
             abort_unless($value === null || $value === '' || is_numeric($value), 422, __('Please enter a number.'));
             $account->{$field} = ($value === null || $value === '') ? null : (float) $value;
             $account->total = $this->sumAmounts($account);
+            self::stopBelowZero($account);
             $account->save();
             $this->creditBank($account);
         } else {
@@ -278,11 +279,18 @@ class AccountMonthController extends Controller
 
         abort_unless(in_array($column_name, array_merge(self::AMOUNT_COLUMNS, ['remarks']), true), 422);
 
-        $account->update([$column_name => $table_value]);
-        $total = $this->sumAmounts($account);
-        $account->update(['total' => $total]);
+        $account->{$column_name} = $table_value;
+        $total = $account->total = $this->sumAmounts($account);
+        self::stopBelowZero($account);
+        $account->save();
 
         return ['total' => $total, 'column_name' => 'total~'.$table_id];
+    }
+
+    /** A discount may be typed as a negative amount, but a bill is never below 0. */
+    private static function stopBelowZero(Account $account): void
+    {
+        abort_if((float) $account->total < 0, 422, __('The total of a bill cannot be below 0.'));
     }
 
     private function createPrefilled(Student $student, AccountMonth $month): Account

@@ -732,7 +732,7 @@ class DemoDataSeeder extends Seeder
             while ($end->isWeekend()) {
                 $end->addDay();
             }
-            $days = LeaveApplication::workingDays($start, $end);
+            $days = LeaveApplication::daysFor($teacher, $start, $end);
             $appliedAt = $type === 'sick' ? $start->copy()->setTime(8, 10) : $start->copy()->subDays(mt_rand(7, 21))->setTime(mt_rand(9, 17), mt_rand(0, 59));
 
             $future = $start->gt($this->today);

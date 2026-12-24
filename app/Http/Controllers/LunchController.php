@@ -15,7 +15,7 @@ class LunchController extends Controller
     public function index(Request $request)
     {
         LunchList::autoFill();
-        $date = Carbon::parse($request->query('date') ?: today())->startOfDay();
+        $date = \App\Support\WeekTimetable::day($request->query('date'));
         $day = LunchList::forDate($date);
         $suggested = LunchList::suggested($date);
         // After an error the form shows what was ticked and typed.
@@ -27,7 +27,7 @@ class LunchController extends Controller
             'date' => $date,
             'day' => $day,
             'students' => Student::active()->orderBy('name')->get(),
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working($date)->orderBy('name')->get(['id', 'name']),
             'pickedStudents' => $picked('student_ids', $day ? collect($day->student_ids) : $suggested['students']->pluck('id')),
             'pickedTeachers' => $picked('teacher_ids', $day ? collect($day->teacher_ids) : $suggested['teachers']->pluck('id')),
             'teaPicked' => $picked('tea_student_ids', $tea['students']->pluck('id')),

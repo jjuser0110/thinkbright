@@ -75,8 +75,11 @@ class LeaveApplicationController extends Controller
         ]);
 
         $leave->user->notify(new LeaveDecided($leave));
+        // Lessons this teacher was going to cover or make up on those days need somebody else.
+        $again = $status === 'approved' ? $leave->releaseMakeups() : 0;
 
-        return back()->with('success', $status === 'approved'
+        return back()->with('warning', $again ? __(':n make-up or cover lesson(s) of this teacher are back in To arrange. Pick another teacher or day in Make-up classes.', ['n' => $again]) : null)
+            ->with('success', $status === 'approved'
             ? __('Leave approved for :name.', ['name' => $leave->user->name])
             : __('Leave rejected for :name.', ['name' => $leave->user->name]));
     }

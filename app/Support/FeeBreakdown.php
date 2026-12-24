@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\DaycareAttendance;
 use App\Models\OneToOneClass;
 use App\Models\Setting;
@@ -20,6 +20,7 @@ use Carbon\Carbon;
  *   - 1-to-1: one line per class. Price per lesson = monthly fee / Setting "1-to-1 lessons"
  *     (4: RM220 -> RM55). Lessons = the class's lessons that month (5 Fridays: 5 x RM55 = RM275).
  *     Lessons with no make-up come off a later bill (MakeupLesson::deductionLines), not their own month's.
+ * A 1-to-1 or secondary fee changed from a date: lessons before it keep the old fee (see classFee).
  */
 class FeeBreakdown
 {
@@ -27,17 +28,36 @@ class FeeBreakdown
     {
         $start = Carbon::create($year, $month, 1)->startOfDay();
         $end = $start->copy()->endOfMonth();
-        $weekdays = Setting::weekdaysIn($year, $month);
         $byAttendance = Setting::billByAttendance();
 
         // Fees are collected in advance: days off of a month come off a later bill (the next one not paid yet).
         $credits = $byAttendance ? self::leaveCredit($student->id, $start) : [];
 
+        $out = self::perDay($student, $start, $credits) + [
+            'one_to_one' => self::oneToOne($student, $start, $end, $byAttendance),
+            // 1-to-1 lessons of earlier months with no make-up, taken off this bill.
+            'one_to_one_off' => \App\Models\MakeupLesson::deductionLines($student->id, $year, $month),
+            'secondary' => self::secondary($student, $start->year, $start->month, $byAttendance),
+            // Secondary lessons of earlier months with no make-up, taken off this bill.
+            'secondary_off' => \App\Models\SecondaryMakeup::deductionsFor($student->id, $year, $month)
+                ->map(fn ($d) => ['subject' => $d['subject'], 'date' => $d['date']->format('j M Y'), 'amount' => $d['amount']])->values()->all(),
+        ];
+        $out['unused'] = self::unused($student, $out, $credits);
+
+        return $out;
+    }
+
+    /** Daycare, food and transport of self::for(): the monthly fee less the days off in $credits (see leaveCredit). */
+    private static function perDay(Student $student, Carbon $start, array $credits): array
+    {
+        [$year, $month] = [$start->year, $start->month];
+        $weekdays = Setting::weekdaysIn($year, $month);
+
         // A month's days off come off a service only when that month's bill charged it (a month with no bill: always).
         $bills = $credits ? self::billsOf($student->id) : collect();
         $charged = fn (string $service, string $ym) => ! $bills->has($ym) || (float) $bills[$ym]->{self::BILL_COLUMN[$service]} > 0;
 
-        $perDay = function (bool $taken, float $monthly, string $service) use ($weekdays, $byAttendance, $credits, $charged) {
+        $perDay = function (bool $taken, float $monthly, string $service) use ($weekdays, $credits, $charged) {
             if (! $taken) {
                 return null;
             }
@@ -62,7 +82,7 @@ class FeeBreakdown
         // (each saved with the bill it goes on: the month after the day, see LunchList).
         $single = LunchList::chargesOf($student->id, $year, $month);
 
-        $out = [
+        return [
             'daycare' => $perDay((bool) $student->daycare, (float) ($student->daycare_fee ?? Setting::daycareFee()), 'daycare'),
             'bath_lunch' => $student->bath_lunch
                 ? $perDay(true, (float) ($student->bath_lunch_fee ?? Setting::bathLunchFee()), 'bath_lunch')
@@ -71,17 +91,7 @@ class FeeBreakdown
             'lunch' => self::withMeals($perDay((bool) $student->lunch, (float) $student->lunch_fee, 'lunch'), $single['lunch']),
             'tea_break' => self::withMeals($perDay((bool) $student->tea_break, (float) $student->tea_break_fee, 'tea_break'), $single['tea_break']),
             'transport' => $perDay((bool) $student->transport, (float) $student->transport_fee, 'transport'),
-            'one_to_one' => self::oneToOne($student, $start, $end, $byAttendance),
-            // 1-to-1 lessons of earlier months with no make-up, taken off this bill.
-            'one_to_one_off' => \App\Models\MakeupLesson::deductionLines($student->id, $year, $month),
-            'secondary' => self::secondary($student, $start->year, $start->month, $byAttendance),
-            // Secondary lessons of earlier months with no make-up, taken off this bill.
-            'secondary_off' => \App\Models\SecondaryMakeup::deductionsFor($student->id, $year, $month)
-                ->map(fn ($d) => ['subject' => $d['subject'], 'date' => $d['date']->format('j M Y'), 'amount' => $d['amount']])->values()->all(),
         ];
-        $out['unused'] = self::unused($student, $out, $credits);
-
-        return $out;
     }
 
     /** Monthly fee of a per-day service as the student's form has it (kept when the service is switched off). */
@@ -317,7 +327,11 @@ class FeeBreakdown
             return [];
         }
         if ($account->student && $account->month) {
-            $parts ??= self::for($account->student, (int) $account->month->year, (int) $account->month->month);
+            if ($parts === null) {
+                // Only the food is needed here: not the classes of the month.
+                $start = Carbon::create((int) $account->month->year, (int) $account->month->month, 1)->startOfDay();
+                $parts = self::perDay($account->student, $start, Setting::billByAttendance() ? self::leaveCredit($account->student_id, $start) : []);
+            }
             $split = array_filter(array_map(fn ($k) => (float) ($parts[$k]['amount'] ?? 0), array_combine(array_keys(self::FOOD), array_keys(self::FOOD))), fn ($v) => $v > 0);
             if (abs(array_sum($split) - $food) < 0.005) {
                 return $split;
@@ -387,7 +401,7 @@ class FeeBreakdown
             ->filter(fn ($e) => $e->secondaryClass && $e->secondaryClass->is_active)->groupBy('secondary_class_id')
             ->map(function ($enrolments) use ($byLessons, $start, $end, $cap) {
                 $c = $enrolments->first()->secondaryClass;
-                $line = ['subject' => $c->subject, 'level' => $c->levelName(), 'amount' => (float) $c->monthly_fee];
+                $line = ['subject' => $c->subject, 'level' => $c->levelName(), 'amount' => round(self::classFee($c, ClassSessions::between([$c], $start, $end)->pluck('date'), $end), 2)];
                 if (! $byLessons) {
                     return $line;
                 }
@@ -399,11 +413,27 @@ class FeeBreakdown
                         $dates = $dates->merge(ClassSessions::between([$c], $from, $to)->map(fn ($s) => $s['date']->toDateString()));
                     }
                 }
-                $lessons = $dates->unique()->count();
+                $dates = $dates->unique();
+                $lessons = $dates->count();
+                $fee = self::classFee($c, $dates, $end);
 
-                return array_merge($line, ['price' => round((float) $c->monthly_fee / $cap, 2), 'lessons' => $lessons,
-                    'amount' => round((float) $c->monthly_fee * $lessons / $cap, 2)]);
+                return array_merge($line, ['price' => round($fee / $cap, 2), 'lessons' => $lessons,
+                    'amount' => round($fee * $lessons / $cap, 2)]);
             })->values()->all();
+    }
+
+    /**
+     * The monthly fee of a class for these lessons: each lesson at the fee the class had that day, so a month
+     * with 3 lessons before a change from RM200 to RM400 and 1 after it is RM250. No lessons: its fee on $end.
+     */
+    private static function classFee(\Illuminate\Database\Eloquent\Model $class, iterable $dates, Carbon $end): float
+    {
+        $dates = collect($dates);
+        if ($dates->isEmpty()) {
+            return (float) ClassTermChange::valueOn($class, 'monthly_fee', $end);
+        }
+
+        return $dates->avg(fn ($d) => (float) ClassTermChange::valueOn($class, 'monthly_fee', $d));
     }
 
     /** One line per 1-to-1 class running in the month. */
@@ -411,24 +441,27 @@ class FeeBreakdown
     {
         $cap = Setting::oneToOneLessons();
         $classes = OneToOneClass::allBranches()->where('student_id', $student->id)->activeInMonth($start->year, $start->month)->get();
+        ClassTermChange::preload($classes);
         $lines = [];
 
         foreach ($classes as $class) {
+            $dates = ClassSessions::between([$class], $start, $end)->pluck('date');
+            $fee = self::classFee($class, $dates, $end);
             if (! $byLessons) {
-                $lines[] = ['subject' => $class->subject, 'price' => (float) $class->monthly_fee, 'lessons' => null, 'amount' => (float) $class->monthly_fee, 'cancelled' => []];
+                $lines[] = ['subject' => $class->subject, 'price' => round($fee, 2), 'lessons' => null, 'amount' => round($fee, 2), 'cancelled' => []];
 
                 continue;
             }
             // Every lesson of the month is charged (a month with 5 Fridays: 5 lessons). Fees are paid in
             // advance: a cancelled lesson comes off a later bill through the Make-up list, never this one.
-            $lessons = ClassSessions::between([$class], $start, $end)->count();
-            $price = round((float) $class->monthly_fee / $cap, 2);
+            $lessons = $dates->count();
+            $price = round($fee / $cap, 2);
 
             $lines[] = [
                 'subject' => $class->subject,
                 'price' => $price,
                 'lessons' => $lessons,
-                'amount' => round((float) $class->monthly_fee * $lessons / $cap, 2),
+                'amount' => round($fee * $lessons / $cap, 2),
                 'cancelled' => [],
             ];
         }

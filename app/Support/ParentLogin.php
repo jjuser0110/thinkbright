@@ -66,6 +66,24 @@ class ParentLogin
     }
 
     /**
+     * A parent phone was changed or removed: the login of the old number no longer sees this student
+     * (brothers and sisters who still have the number stay linked). Returns the phones taken off.
+     *
+     * @param  array  $before  the student's parent phones before saving
+     */
+    public static function unlinkOld(Student $student, array $before): array
+    {
+        $digits = fn (array $phones) => array_filter(array_map(fn ($p) => User::phoneUsername($p), $phones));
+        $gone = array_diff($digits($before), $digits([$student->parent_contact, $student->parent_contact_2]));
+        $old = $gone ? $student->parents()->get()->filter(fn ($p) => in_array($p->parentPhone(), $gone, true)) : collect();
+        if ($old->isNotEmpty()) {
+            $student->parents()->detach($old->pluck('id')->all());
+        }
+
+        return $old->map(fn ($p) => $p->parentPhone())->values()->all();
+    }
+
+    /**
      * After a student is saved: a login for each parent phone that has none linked yet, and the
      * username / new password typed for one that is linked already.
      *

@@ -39,7 +39,7 @@ class BranchTransfer extends Model
      * Move a student or a staff member to another branch and keep a history row.
      * - Student: their running and future 1-to-1 classes and pickups move too (the pickups need a driver of the
      *   new branch). Old bills stay with the old branch; with $moveBills the unpaid ones of this month and later
-     *   go to the new branch.
+     *   go to the new branch. Leave and daycare marks from today on, and make-ups still to arrange or to come, move too.
      * - Staff: their pending leave moves too, so the new branch admin can approve it.
      *   Salaries and approved leave stay with the old branch.
      * Returns null when nothing changed (same branch, or not a teacher: an admin's branches are set on the Admins page).
@@ -56,9 +56,14 @@ class BranchTransfer extends Model
             $person->save();
 
             if ($person instanceof Student) {
-                OneToOneClass::allBranches()->where('student_id', $person->id)
-                    ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))
-                    ->update(['branch_id' => $to->id]);
+                $classes = OneToOneClass::allBranches()->where('student_id', $person->id)
+                    ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', now()))->pluck('id');
+                OneToOneClass::allBranches()->whereIn('id', $classes)->update(['branch_id' => $to->id]);
+                // The attendance of a class is found in the branch of the class.
+                ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)->whereIn('attendable_id', $classes)->update(['branch_id' => $to->id]);
+                MakeupLesson::allBranches()->whereIn('one_to_one_class_id', $classes)->whereIn('status', ['waiting', 'scheduled'])->update(['branch_id' => $to->id]);
+                StudentLeave::allBranches()->where('student_id', $person->id)->whereDate('end_date', '>=', today())->update(['branch_id' => $to->id]);
+                DaycareAttendance::allBranches()->where('student_id', $person->id)->whereDate('date', '>=', today())->update(['branch_id' => $to->id]);
                 self::movePickups($person, $to);
                 if ($moveBills) {
                     self::moveUnpaidBills($person, $to);

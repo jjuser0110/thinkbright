@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DaycareAttendance;
 use App\Models\Student;
+use App\Support\ClassSessions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class DaycareAttendanceController extends Controller
 
         return view('daycare_attendance.index', [
             'date' => $date,
+            'closed' => ClassSessions::closedFor($request->user(), $date),
             'students' => $students,
             'marks' => $marks,
             'counts' => $marks->countBy('status'),
@@ -36,6 +38,12 @@ class DaycareAttendanceController extends Controller
     {
         $day = Carbon::parse($date)->startOfDay();
         abort_if($day->isFuture(), 422, __('You cannot take attendance for a future date.'));
+
+        // These marks set the bill: like class attendance, a teacher changes the last days only.
+        if (ClassSessions::closedFor($request->user(), $day)) {
+            return redirect()->route('daycare_attendance.index', ['date' => $day->toDateString()])
+                ->with('error', __('Attendance older than :n days can only be changed by the admin.', ['n' => ClassSessions::TEACHER_DAYS]));
+        }
 
         $data = $request->validate([
             'status' => ['required', 'array'],

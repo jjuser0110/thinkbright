@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Salary;
 use App\Models\Setting;
+use Illuminate\Support\Collection;
 
 /**
  * 1-to-1 commission on a salary. While it is unpaid the two amounts follow the attendance
@@ -16,13 +17,16 @@ class SalaryCommission
 
     private const KEY = 'salary_typed_commission';
 
-    /** @return array<string, float> what the attendance of that month gives now */
-    public static function auto(Salary $salary): array
+    /**
+     * @param  Collection|null  $all  Commission::completedLessons() of the month, when already worked out
+     * @return array<string, float> what the attendance of that month gives now
+     */
+    public static function auto(Salary $salary, ?Collection $all = null): array
     {
         if (! $salary->user) {
             return [];
         }
-        $detail = Commission::forTeacher($salary->user, (int) $salary->year, (int) $salary->month);
+        $detail = Commission::forTeacher($salary->user, (int) $salary->year, (int) $salary->month, $all);
 
         return ['commission' => (float) $detail['teaching'], 'handling_commission' => (float) $detail['handling']];
     }
@@ -47,13 +51,13 @@ class SalaryCommission
     }
 
     /** Sheet or form opened: bring an unpaid salary up to date (EPF, SOCSO and EIS follow, unless typed). */
-    public static function refresh(Salary $salary): Salary
+    public static function refresh(Salary $salary, ?Collection $all = null): Salary
     {
         if ($salary->isPaid()) {
             return $salary;
         }
         $typed = self::typed($salary->id);
-        $new = array_filter(self::auto($salary), fn ($v, $k) => ! in_array($k, $typed, true) && Statutory::differs($salary->{$k}, $v), ARRAY_FILTER_USE_BOTH);
+        $new = array_filter(self::auto($salary, $all), fn ($v, $k) => ! in_array($k, $typed, true) && Statutory::differs($salary->{$k}, $v), ARRAY_FILTER_USE_BOTH);
         if ($new) {
             $before = Statutory::for($salary);
             foreach ($new as $k => $v) {

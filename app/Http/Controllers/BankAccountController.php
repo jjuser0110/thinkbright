@@ -108,6 +108,10 @@ class BankAccountController extends Controller
      */
     public function destroy(BankAccount $bankAccount)
     {
+        // Only its opening capital: made by mistake. With other money in or out, the records need it.
+        if ($bankAccount->transactions()->where('type', '!=', 'capital')->exists()) {
+            return back()->with('error', __('This bank account has money in or out recorded, so it cannot be deleted.'));
+        }
         $bankAccount->delete();
 
         return redirect()->route('bank_account.index')->with('success', __('Bank account deleted.'));

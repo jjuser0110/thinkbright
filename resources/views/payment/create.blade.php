@@ -11,20 +11,20 @@
               <div class="row g-3">
                 @include('branch._field', ['record' => $payment ?? null, 'class' => 'col-sm-6'])
                 <div class="col-sm-6 ">
-                <label for="name">Month</label>
+                <label for="month_year">{{ __('Month') }}</label>
                 <input type="month" class="form-control" id="month_year" name="month_year" value="{{ old('month_year', $payment->month_year ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
-                <label for="name">Title</label>
+                <label for="title">{{ __('Title') }}</label>
                 <input type="text" class="form-control" id="title" name="title" value="{{ old('title', $payment->title ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
-                <label for="name">Description</label>
+                <label for="description">{{ __('Description') }}</label>
                 <textarea class="form-control" id="description" name="description"  autocomplete="off" rows="5">{{ old('description', $payment->description ?? '') }}</textarea>
                 </div>
                 <div class="col-sm-6 ">
-                <label for="name">Amount</label>
-                <input type="number" class="form-control" id="amount" name="amount"  step="0.01" value="{{ old('amount', $payment->amount ?? '') }}" autocomplete="off" required>
+                <label for="amount">{{ __('Amount') }}</label>
+                <input type="number" class="form-control" id="amount" name="amount" min="0" step="0.01" value="{{ old('amount', $payment->amount ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
                 <label for="category">{{ __('Category') }}</label>

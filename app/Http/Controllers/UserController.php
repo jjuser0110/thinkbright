@@ -130,8 +130,14 @@ class UserController extends Controller
         $this->saveContributions($request, $user);
         $back = redirect()->route('user.index')->with('success', __('Teacher saved.'));
         // Made Inactive with classes still running: nothing is moved by itself, the admin picks the new teacher.
-        if ($madeInactive && $user->role === 'teacher' && ($left = \App\Support\TeacherStatus::classesToHandOver($user))->isNotEmpty()) {
-            $back->with('warning', __(':name still teaches :n class(es): give them a new teacher: :list.', ['name' => $user->name, 'n' => $left->count(), 'list' => $left->pluck('label')->implode('; ')]));
+        if ($madeInactive && $user->role === 'teacher') {
+            $left = \App\Support\TeacherStatus::classesToHandOver($user);
+            $pickups = \App\Support\TeacherStatus::pickups($user);
+            $todo = array_filter([$left->isNotEmpty() ? __(':name still teaches :n class(es): give them a new teacher: :list.', ['name' => $user->name, 'n' => $left->count(), 'list' => $left->pluck('label')->implode('; ')]) : null,
+                $pickups ? __(':name still picks up :n student(s) in Transport: choose someone else.', ['name' => $user->name, 'n' => $pickups]) : null]);
+            if ($todo) {
+                $back->with('warning', implode(' ', $todo));
+            }
         }
 
         return $back;

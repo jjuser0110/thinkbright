@@ -114,6 +114,41 @@ class StudentLeave extends Model
     }
 
     /**
+     * Make-ups booked on days of this leave (it covers classes): the student's own go back to "To arrange".
+     * A whole-class make-up stays, its teacher only has to know.
+     *
+     * @return array{back: int, teachers: \Illuminate\Support\Collection} teachers: ids to tell
+     */
+    public function releaseMakeups(): array
+    {
+        if (! $this->coversOneToOne()) {
+            return ['back' => 0, 'teachers' => collect()];
+        }
+        $on = fn ($q) => $q->where('status', 'scheduled')->whereDate('makeup_date', '>=', $this->start_date)->whereDate('makeup_date', '<=', $this->end_date);
+        $own = $on(MakeupLesson::allBranches())->where('student_id', $this->student_id)->get()->toBase()
+            ->concat(SecondaryMakeup::ready() ? $on(SecondaryMakeup::allBranches())->where('student_id', $this->student_id)->get() : [])
+            ->reject(fn ($m) => \App\Support\ClassSessions::begun($m->makeup_date, $m->start_time));
+        $teachers = $own->pluck('teacher_id');
+        if (SecondaryMakeup::ready()) {
+            $classes = SecondaryEnrolment::allBranches()->where('student_id', $this->student_id)->pluck('secondary_class_id');
+            $teachers = $teachers->concat($on(SecondaryMakeup::allBranches()->with('secondaryClass'))->whereNull('student_id')->where('plan', 'makeup')
+                ->whereIn('secondary_class_id', $classes)->get()
+                ->filter(fn ($m) => $m->secondaryClass?->studentsOn($m->missed_date)->contains('id', $this->student_id))->pluck('teacher_id'));
+        }
+        $own->each(fn ($m) => $m->backToArrange(__('On leave on the make-up day :date: arrange again.', ['date' => $m->makeup_date->format('d M')])));
+
+        return ['back' => $own->count(), 'teachers' => $teachers->filter()->unique()->values()];
+    }
+
+    /** Another leave of this student for (some of) the same days and services, if any. */
+    public function sameDays(): ?self
+    {
+        return self::allBranches()->where('student_id', $this->student_id)->when($this->exists, fn ($q) => $q->whereKeyNot($this->id))
+            ->whereDate('start_date', '<=', $this->end_date)->whereDate('end_date', '>=', $this->start_date)->get()
+            ->first(fn ($l) => ($l->coversOneToOne() && $this->coversOneToOne()) || ($l->coversDaycare() && $this->coversDaycare()));
+    }
+
+    /**
      * Give each leave makeupCounts: its lessons on the Make-up list (1-to-1 and secondary) counted by status.
      * Run MakeupLesson::sync() / SecondaryMakeup::sync() first.
      */

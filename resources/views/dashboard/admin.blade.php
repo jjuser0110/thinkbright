@@ -28,6 +28,7 @@
     $daycareToday['left']->isNotEmpty() ? [route('daycare_attendance.index'), 'fa-clipboard-check', __(':n daycare student(s) not marked today', ['n' => $daycareToday['left']->count()])] : null,
     (! $lunch['saved'] && now()->isWeekday()) ? [route('lunch.index'), 'fa-utensils', __('Lunch list not saved')] : null,
     $handOver->isNotEmpty() ? [$handOver->first()['url'], 'fa-user-slash', __(':n class(es) need a new teacher (teacher is inactive)', ['n' => $handOver->count()])] : null,
+    $pickupsAway ? [route('transport.daily'), 'fa-bus', __(':n pickup(s) today need another driver (on leave or inactive)', ['n' => $pickupsAway])] : null,
     $notMarked ? [route('attendance.index'), 'fa-user-check', __(':n lesson(s) not marked by teachers (last 7 days)', ['n' => $notMarked])] : null,
   ]);
 @endphp

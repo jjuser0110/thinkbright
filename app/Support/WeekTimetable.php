@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\MakeupLesson;
 use App\Models\OneToOneClass;
 use App\Models\StudentLeave;
+use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -17,9 +19,19 @@ use Illuminate\Support\Collection;
  */
 class WeekTimetable
 {
-    public static function monday(?string $date = null): Carbon
+    public static function monday(mixed $date = null): Carbon
     {
-        return ($date ? Carbon::parse($date) : now())->startOfWeek(Carbon::MONDAY)->startOfDay();
+        return self::day($date)->startOfWeek(Carbon::MONDAY)->startOfDay();
+    }
+
+    /** The day in a page's address (?date= or ?week=); empty or not a date: today. */
+    public static function day(mixed $date = null): Carbon
+    {
+        try {
+            return ($date && is_string($date) ? Carbon::parse($date) : today())->startOfDay();
+        } catch (\Carbon\Exceptions\InvalidFormatException) {
+            return today();
+        }
     }
 
     public static function rows(CarbonInterface $monday, ?int $branchId): Collection
@@ -40,6 +52,9 @@ class WeekTimetable
         $leaves = StudentLeave::allBranches()->forOneToOne()->whereIn('student_id', $classes->pluck('student_id')->unique())
             ->whereDate('start_date', '<=', $sunday)->whereDate('end_date', '>=', $monday)->get();
 
+        // The teacher of that day: a class given to another teacher since keeps the old one before the change.
+        ClassTermChange::preload($classes);
+        $names = User::allBranches()->get(['id', 'name'])->keyBy('id');
         $rows = collect();
         foreach (ClassSessions::between($classes, $monday, $sunday) as $s) {
             $class = $s['class'];
@@ -49,7 +64,7 @@ class WeekTimetable
             $cover = $covers->get($key);
             $onLeave = $leaves->contains(fn ($l) => $l->student_id === $class->student_id && $l->start_date->toDateString() <= $date && $l->end_date->toDateString() >= $date);
             $rows->push(self::row($class, $date, substr($class->start_time, 0, 5), substr($class->end_time, 0, 5),
-                $cover?->teacher ?? $class->teacher, $cover ? 'cover' : ($cancelled->contains($key) ? 'cancelled' : ($onLeave ? 'leave' : 'lesson'))));
+                $cover?->teacher ?? $names->get(ClassTermChange::teacherOn($class, $s['date'])), $cover ? 'cover' : ($cancelled->contains($key) ? 'cancelled' : ($onLeave ? 'leave' : 'lesson'))));
         }
         foreach ($makeups->where('plan', 'makeup')->whereIn('status', ['scheduled', 'done']) as $m) {
             if ($m->makeup_date && $m->makeup_date->between($monday, $sunday) && $m->oneToOneClass) {

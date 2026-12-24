@@ -96,7 +96,7 @@ class SalaryController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(['user_id' => ['required', 'integer'], 'year_month' => $this->monthRule()]);
+        $request->validate(['user_id' => ['required', 'integer'], 'year_month' => $this->monthRule()] + self::amountRules());
         $this->person((int) $request->user_id);
         $array = explode("-",$request->year_month);
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
@@ -111,30 +111,39 @@ class SalaryController extends Controller
         return redirect()->route('salary.run', ['month' => $request->year_month]);
     }
 
-    private function existing(int $userId, int $year, int $month): ?Salary
+    /** The amounts typed on the form: numbers, never below 0. */
+    private static function amountRules(): array
     {
-        return Salary::where('user_id', $userId)->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)])->first();
+        $amounts = ['basic', 'overtime', 'commission', 'handling_commission', 'allowances', 'extra', 'reimbursement', 'advance', 'income_tax',
+            'epf', 'socso', 'employee_s_p', 'employer_epf', 'employer_socso', 'employer_s_p'];
+
+        return ['payment_date' => ['nullable', 'date']] + array_fill_keys($amounts, ['nullable', 'numeric', 'min:0', 'max:9999999']);
+    }
+
+    private function existing(int $userId, int $year, int $month, ?int $except = null): ?Salary
+    {
+        return Salary::where('user_id', $userId)->when($except, fn ($q) => $q->whereKeyNot($except))->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)])->first();
     }
 
     /** Staff to pay for the month: employed for part of it (also those who left since), or with lessons taught in it. */
-    private function staff(int $year, int $month)
+    private function staff(int $year, int $month, ?\Illuminate\Support\Collection $all = null)
     {
         $taught = null;
 
-        return User::teachers()->whereNotNull('branch_id')->orderBy('name')->get()->filter(function (User $t) use ($year, $month, &$taught) {
+        return User::teachers()->whereNotNull('branch_id')->orderBy('name')->get()->filter(function (User $t) use ($year, $month, $all, &$taught) {
             if (($t->is_active || $t->last_day) && $t->daysEmployed($year, $month)[0] > 0) {
                 return true;
             }
-            $taught ??= \App\Support\Commission::completedLessons($year, $month)->pluck('teacher_id')->map(fn ($id) => (int) $id)->unique();
+            $taught ??= ($all ?? \App\Support\Commission::completedLessons($year, $month))->pluck('teacher_id')->map(fn ($id) => (int) $id)->unique();
 
             return $taught->contains($t->id);
         })->values();
     }
 
     /** What a teacher's salary for the month would be: basic, 1-to-1 commission, usual allowance and tax (EPF, SOCSO and EIS: App\Support\Statutory). */
-    private function suggest(User $teacher, int $year, int $month): array
+    private function suggest(User $teacher, int $year, int $month, ?\Illuminate\Support\Collection $all = null): array
     {
-        $detail = \App\Support\Commission::forTeacher($teacher, $year, $month);
+        $detail = \App\Support\Commission::forTeacher($teacher, $year, $month, $all);
 
         return array_map(fn ($v) => $v === null ? null : round((float) $v, 2), [
             'basic' => $teacher->basicFor($year, $month), 'commission' => $detail['teaching'], 'handling_commission' => $detail['handling'],
@@ -155,27 +164,29 @@ class SalaryController extends Controller
         [$year, $month] = array_map('intval', explode('-', $ym));
         $inMonth = fn () => $this->salaries()->with('user')->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)]);
 
+        $lessons = \App\Support\Commission::completedLessons($year, $month);   // once for the whole sheet
+
         // First time a month is opened: everyone gets a draft salary, worked out for them (no "Create" step).
         // After that a removed row is not brought back; staff without one get an "Add" button.
         if (! $inMonth()->exists()) {
             if ($ym > now()->format('Y-m')) {
                 return redirect()->route('salary.run', ['month' => now()->format('Y-m')])->with('error', __('Payroll cannot be made for a month that has not started.'));
             }
-            foreach ($this->staff($year, $month) as $t) {
-                $this->draft($t, $year, $month);
+            foreach ($this->staff($year, $month, $lessons) as $t) {
+                $this->draft($t, $year, $month, $lessons);
             }
         }
         $salaries = $inMonth()->with('branch')->get()->sortBy(fn ($s) => [$s->branch?->name, $s->user?->name])->values();
-        $salaries->each(fn ($s) => SalaryCommission::refresh($s));   // unpaid ones follow the attendance
-        $missing = $ym > now()->format('Y-m') ? collect() : $this->staff($year, $month)->reject(fn ($t) => $salaries->contains('user_id', $t->id))->values();
+        $salaries->each(fn ($s) => SalaryCommission::refresh($s, $lessons));   // unpaid ones follow the attendance
+        $missing = $ym > now()->format('Y-m') ? collect() : $this->staff($year, $month, $lessons)->reject(fn ($t) => $salaries->contains('user_id', $t->id))->values();
 
         return view('salary.run', ['ym' => $ym, 'salaries' => $salaries, 'missing' => $missing,
             'accounts' => \App\Models\BankAccount::with('bank')->orderBy('account_name')->get()]);
     }
 
-    private function draft(User $t, int $year, int $month): Salary
+    private function draft(User $t, int $year, int $month, ?\Illuminate\Support\Collection $all = null): Salary
     {
-        $salary = new Salary($this->suggest($t, $year, $month));
+        $salary = new Salary($this->suggest($t, $year, $month, $all));
         $salary->fill(['user_id' => $t->id, 'year_month' => sprintf('%04d-%02d', $year, $month), 'month' => sprintf('%02d', $month), 'year' => (string) $year,
             'payment_date' => today()->toDateString()]);
         $salary->branch_id = $t->branch_id ?? $salary->branch_id;   // a salary belongs to the teacher's own branch
@@ -277,8 +288,12 @@ class SalaryController extends Controller
         if ($request->filled('user_id') && (int) $request->user_id !== (int) $salary->user_id) {
             $this->person((int) $request->user_id);
         }
-        $request->validate(['year_month' => $this->monthRule(sprintf('%04d-%02d', (int) $salary->year, (int) $salary->month))]);
+        $request->validate(['year_month' => $this->monthRule(sprintf('%04d-%02d', (int) $salary->year, (int) $salary->month))] + self::amountRules());
         $array = explode("-",$request->year_month);
+        $other = $this->existing((int) ($request->user_id ?: $salary->user_id), (int) $array[0], (int) $array[1], $salary->id);
+        if ($other) {
+            return back()->withInput()->withErrors(['year_month' => __('This teacher already has a salary for this month.')]);
+        }
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
         //dd($request->all());
         $was = $salary->only(SalaryCommission::FIELDS);

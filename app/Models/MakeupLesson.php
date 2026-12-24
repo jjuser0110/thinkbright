@@ -104,6 +104,13 @@ class MakeupLesson extends Model
         return $this->belongsTo(User::class, 'teacher_id')->withoutGlobalScope(BranchScope::class);
     }
 
+    /** The arranged make-up or cover cannot take place: arrange it again, with the reason in the note. */
+    public function backToArrange(string $note): void
+    {
+        $this->update(['status' => 'waiting', 'plan' => null, 'makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null,
+            'attendance' => null, 'deduct_amount' => null, 'apply_month' => null, 'note' => $note] + self::marker(null));
+    }
+
     /** Same branch as the class (the student's branch). */
     public function inheritedBranchId(): ?int
     {
@@ -217,8 +224,9 @@ class MakeupLesson extends Model
         $from = now()->subDays(self::LOOK_BACK_DAYS)->startOfDay();
         $found = [];
 
+        // Every branch at once (like SecondaryMakeup): a student who moved branch may still have a teacher of the old one.
         // 1. Teacher on approved leave: every lesson of theirs on those days (a half day: in that half).
-        $leaves = LeaveApplication::where('status', 'approved')->whereDate('end_date', '>=', $from)->get();
+        $leaves = LeaveApplication::allBranches()->where('status', 'approved')->whereDate('end_date', '>=', $from)->get();
         foreach ($leaves as $leave) {
             foreach ($leave->oneToOneLessons($from) as $lesson) {
                 $found[] = self::listMissed($lesson['class'], $lesson['date']->toDateString(), 'teacher_leave', $leave->id);
@@ -226,7 +234,7 @@ class MakeupLesson extends Model
         }
 
         // 2. Student marked Absent or On leave, or the lesson marked Cancelled.
-        $marks = ClassAttendance::with('attendable')->where('attendable_type', OneToOneClass::class)
+        $marks = ClassAttendance::allBranches()->with('attendable')->where('attendable_type', OneToOneClass::class)
             ->whereIn('status', ['absent', 'leave', 'cancelled'])->whereDate('date', '>=', $from)->get();
         foreach ($marks as $mark) {
             if ($mark->attendable) {
@@ -235,7 +243,7 @@ class MakeupLesson extends Model
             }
         }
 
-        self::where('status', 'waiting')->whereDate('missed_date', '>=', $from)
+        self::allBranches()->where('status', 'waiting')->whereDate('missed_date', '>=', $from)
             ->whereNotIn('id', array_filter($found))->delete();
     }
 
@@ -246,7 +254,7 @@ class MakeupLesson extends Model
      */
     public static function lessonsDuring(int $teacherId, $start, $end): array
     {
-        $classes = ClassTermChange::whereTaughtBy(OneToOneClass::with('student'), $teacherId)->where('is_active', true)->orderBy('start_time')->get();
+        $classes = ClassTermChange::whereTaughtBy(OneToOneClass::allBranches()->with('student'), $teacherId)->where('is_active', true)->orderBy('start_time')->get();
         ClassTermChange::preload($classes);
         $lessons = [];
         foreach (CarbonPeriod::create($start, $end) as $day) {
@@ -264,7 +272,7 @@ class MakeupLesson extends Model
 
     private static function listMissed(OneToOneClass $class, string $date, string $reason, ?int $leaveId): ?int
     {
-        $row = self::firstOrNew(['one_to_one_class_id' => $class->id, 'missed_date' => $date]);
+        $row = self::allBranches()->firstOrNew(['one_to_one_class_id' => $class->id, 'missed_date' => $date]);
         if (! $row->exists) {
             $row->fill(['student_id' => $class->student_id, 'reason' => $reason, 'leave_application_id' => $leaveId, 'status' => 'waiting'])->save();
         } elseif ($row->status === 'waiting' && $row->reason !== $reason && $reason !== 'teacher_leave' && $row->reason !== 'teacher_leave') {

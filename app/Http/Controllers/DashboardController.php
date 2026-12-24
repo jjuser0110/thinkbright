@@ -31,8 +31,9 @@ class DashboardController extends Controller
         // Secondary (group) classes running now: today's numbers, upcoming list, leave and attendance checks.
         $secClasses = \App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::with('teacher')->running()->get() : collect();
         $pendingLeave = LeaveApplication::with('user')->where('status', 'pending')->oldest()->take(5)->get()
-            ->each(fn ($l) => $l->lessonCount = count($l->oneToOneLessons()))
-            ->each(fn ($l) => $l->secondaryCount = \App\Support\ClassSessions::between($secClasses->where('teacher_id', $l->user_id), $l->start_date, $l->end_date)
+            ->each(fn ($l) => $l->booked = $l->bookedMakeups())   // make-ups and covers they were going to teach
+            ->each(fn ($l) => $l->lessonCount = count($l->oneToOneLessons()) + $l->booked->whereInstanceOf(\App\Models\MakeupLesson::class)->count())
+            ->each(fn ($l) => $l->secondaryCount = $l->booked->whereInstanceOf(\App\Models\SecondaryMakeup::class)->count() + \App\Support\ClassSessions::between($secClasses->where('teacher_id', $l->user_id), $l->start_date, $l->end_date)
                 ->filter(fn ($s) => $l->coversLesson($s['date'], $s['class']->start_time, $s['class']->end_time))->count());
         \App\Models\MakeupLesson::sync();
         \App\Models\SecondaryMakeup::sync();
@@ -88,6 +89,7 @@ class DashboardController extends Controller
             'today' => \App\Support\TodaySummary::make(),
             'pendingLeave' => $pendingLeave,
             'notMarked' => $notMarked,
+            'pickupsAway' => \App\Support\TransportList::active($today)->whereNotNull('person_warning')->count(),
             'handOver' => \App\Support\TeacherStatus::classesToHandOver(),
             'waitingMakeups' => $waitingMakeups,
             'waitingSecondary' => $waitingSecondary,

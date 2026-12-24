@@ -116,7 +116,7 @@
               <td>
                 <ul class="tb-changes">
                   @foreach ($log->changes ?? [] as $field => [$old, $new])
-                    <li><b>{{ $field }}</b>:
+                    <li><b title="{{ $field }}">{{ \App\Models\ActivityLog::fieldName((string) $field) }}</b>:
                       @if ($log->action !== 'created')<span class="tb-old">{{ $show($old) }}</span>@endif
                       @if ($log->action === 'updated') → @endif
                       @if ($log->action !== 'deleted')<span class="tb-new">{{ $show($new) }}</span>@endif

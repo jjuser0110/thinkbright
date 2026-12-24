@@ -41,7 +41,7 @@ class OneToOneTimetableTest extends TestCase
         $ben = $this->user('teacher', 'Ben Teacher');
         $this->lesson($amy, 'Ali', 'Maths', 1);
         $this->lesson($ben, 'Bala', 'Science', 6);
-        $this->lesson($ben, 'Old Kid', 'History', 2, ['end_date' => now()->subDay()->toDateString()]);
+        $this->lesson($ben, 'Old Kid', 'History', 2, ['end_date' => now()->subWeek()->toDateString()]);
 
         $this->actingAs($this->user('admin', 'Boss'))->get(route('one_to_one_timetable'))->assertOk()
             ->assertSee('Maths')->assertSee('Science')->assertSee('Saturday')->assertDontSee('History')

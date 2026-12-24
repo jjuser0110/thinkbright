@@ -24,7 +24,8 @@
         <tbody>
           @foreach ($assignments as $a)
             <tr>
-              <td><span class="tb-cell-title d-inline">{{ $a->personName() ?? '—' }}</span>@if ($a->teacher_id) <span class="tb-status tb-status-info ms-1">{{ __('Teacher') }}</span>@endif</td>
+              <td><span class="tb-cell-title d-inline">{{ $a->personName() ?? '—' }}</span>@if ($a->teacher_id) <span class="tb-status tb-status-info ms-1">{{ __('Teacher') }}</span>@endif
+                @if (($a->driver && ! $a->driver->is_active) || (! $a->driver && $a->teacher && ! $a->teacher->worksOn(today()))) <x-status tone="warning" :label="__('Inactive')" />@endif</td>
               <td class="text-sm text-nowrap">{{ $a->time() ?? '—' }}@unless ($a->pickup_time) <span class="text-xs text-secondary">({{ __('school time') }})</span>@endunless</td>
               <td class="text-sm">{{ $a->school?->name ?? '—' }}</td>
               <td class="text-sm">{{ $a->student?->name }}</td>

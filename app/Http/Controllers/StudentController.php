@@ -147,11 +147,15 @@ class StudentController extends Controller
         $wasActive = (bool) $student->is_active;
         $cancelBills = ($request->validate(['later_bills' => ['nullable', 'in:cancel,keep']])['later_bills'] ?? null) === 'cancel';
         $note = null;
-        DB::transaction(function () use ($student, $data, $classes, $request, $wasActive, $cancelBills, &$note) {
+        $phones = [$student->parent_contact, $student->parent_contact_2];
+        DB::transaction(function () use ($student, $data, $classes, $request, $wasActive, $cancelBills, &$note, $phones) {
             $student->update($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
             $this->saveSecondary($student, $request);
             $note = $this->statusNote($student, $wasActive, $cancelBills);
+            if ($old = ParentLogin::unlinkOld($student, $phones)) {
+                $note = trim($note.' '.__('The parent login of the old phone :phone can no longer see this student.', ['phone' => implode(', ', $old)]));
+            }
         });
 
         return $note ? $this->saved($student, count($classes), $typed)->with('warning', $note) : $this->saved($student, count($classes), $typed);
@@ -379,7 +383,7 @@ class StudentController extends Controller
     private function formData(): array
     {
         return [
-            'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'teachers' => User::teachers()->working()->orderBy('name')->get(['id', 'name']),
             'defaultOneToOneFee' => Setting::oneToOneFee(),
             'oneToOneLessons' => Setting::oneToOneLessons(),
             'school' => School::orderBy('name')->get(),

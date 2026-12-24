@@ -54,6 +54,7 @@ class BillByDaysTest extends TestCase
 
     public function test_teacher_marks_daycare_attendance(): void
     {
+        \Carbon\Carbon::setTestNow('2026-12-02 09:00'); // a teacher can change the last 7 days
         $ali = $this->student('Ali');
         $bala = $this->student('Bala');
         $teacher = $this->user('teacher');

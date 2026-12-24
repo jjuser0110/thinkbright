@@ -243,7 +243,7 @@ class OneToOneClassController extends Controller
 
     private function teachers()
     {
-        return User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']);
+        return User::teachers()->working()->orderBy('name')->get(['id', 'name']);
     }
 
     private function formData(OneToOneClass $class): array

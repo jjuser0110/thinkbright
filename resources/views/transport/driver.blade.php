@@ -37,6 +37,14 @@
 </form>
 </x-page-header>
 
+@if ($away->isNotEmpty())
+  <div class="alert tb-alert tb-alert-warning d-block mb-3" role="alert">
+    <strong><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Choose someone else for these pickups') }}</strong>
+    <ul class="mb-0 ps-3 text-sm">
+      @foreach ($away as $why => $on)<li>{{ $why }}: {{ $on }}</li>@endforeach
+    </ul>
+  </div>
+@endif
 @if ($people->isEmpty())
   <div class="card"><div class="card-body"><x-empty :message="__('No drivers yet.')" icon="transport" /></div></div>
 @else

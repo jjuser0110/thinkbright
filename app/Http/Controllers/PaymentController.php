@@ -158,7 +158,7 @@ class PaymentController extends Controller
         $request->validate([
             'month_year' => ['required', 'date_format:Y-m'],
             'title' => ['required', 'string', 'max:255'],
-            'amount' => ['required', 'numeric'],
+            'amount' => ['required', 'numeric', 'min:0'],
             'paid_date' => ['nullable', 'date'],
         ], [], ['month_year' => __('Month'), 'title' => __('Title'), 'amount' => __('Amount'), 'paid_date' => __('Paid on')]);
     }

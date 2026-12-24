@@ -39,7 +39,7 @@
   <div class="card">
     <div class="tb-card-head">
       <h2 class="tb-card-title">{{ __('Students') }} <span class="text-secondary fw-normal">· {{ __(':count students', ['count' => $students->count()]) }}</span></h2>
-      @if ($students->isNotEmpty())
+      @if ($students->isNotEmpty() && ! $closed)
         <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone else attended') }}</button>
       @endif
     </div>
@@ -60,8 +60,8 @@
             <tr data-name="{{ mb_strtolower($s->name.' '.$s->c_name) }}">
               <td><span class="tb-att-name">{{ $s->name }}</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif @unless ($s->paysLunchMonthly())<span class="tb-att-sub">{{ __('no lunch') }}</span>@endunless</td>
               @allbranches<td class="text-sm">{{ $s->branch?->name }}</td>@endallbranches
-              <td>@include('attendance._seg', ['statuses' => \App\Models\DaycareAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'd'])</td>
-              <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
+              <td>@include('attendance._seg', ['statuses' => \App\Models\DaycareAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'd', 'off' => $closed ? array_keys(\App\Models\DaycareAttendance::STATUSES) : []])</td>
+              <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}" @readonly($closed)></td>
               <td class="text-xs text-secondary text-nowrap">@if ($mark){{ $mark->updated_at?->format('d M H:i') }}<span class="d-block">{{ $mark->markedBy?->name }}</span>@else — @endif</td>
             </tr>
           @empty
@@ -78,7 +78,9 @@
           {{ __('Last saved by :name on :time.', ['name' => $last->markedBy?->name ?? '-', 'time' => $last->updated_at->format('d M Y H:i')]) }}
         @endif
       </span>
-      @if ($students->isNotEmpty())
+      @if ($closed)
+        <span class="tb-help mb-0">{{ __('Attendance older than :n days can only be changed by the admin.', ['n' => \App\Support\ClassSessions::TEACHER_DAYS]) }}</span>
+      @elseif ($students->isNotEmpty())
         <button type="submit" class="btn btn-primary mb-0">{{ __('Save attendance') }}</button>
       @endif
     </div>

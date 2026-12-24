@@ -32,7 +32,7 @@ class ReceiptController extends Controller
     /** Receipts now live on the monthly account page: open that month (old links keep working). */
     public function index(Request $request)
     {
-        $when = Carbon::parse($request->input('month_filter') ?: now()->format('Y-m').'-01');
+        $when = \App\Support\WeekTimetable::day($request->input('month_filter') ?: now()->format('Y-m').'-01');
         $month = \App\Models\AccountMonth::where('month', $when->month)->where('year', $when->year)->orderByDesc('id')->first();
 
         return $month ? redirect()->route('account_month.edit', $month) : redirect()->route('account_month.index');

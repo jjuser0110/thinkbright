@@ -35,6 +35,12 @@ class ActivityLog extends Model
         return self::typeName($this->subject_type);
     }
 
+    /** A column as people read it: "monthly_fee" => "Monthly fee", "teacher_id" => "Teacher". */
+    public static function fieldName(string $column): string
+    {
+        return __(ucfirst(str_replace('_', ' ', preg_replace('/(?<=.)_id$/', '', $column))));
+    }
+
     public static function typeName(string $class): string
     {
         return trim(preg_replace('/(?<!^)[A-Z]/', ' $0', class_basename($class)));

@@ -15,7 +15,7 @@
                 <input type="month" class="form-control" id="month" name="month" value="{{ old('month') }}" required>
                 </div>
                 <div class="col-md-6">
-                <label class="form-label" for="duplicate_from">Duplicate From</label>
+                <label class="form-label" for="duplicate_from">{{ __('Duplicate From') }}</label>
                   <select name="duplicate_from" id="duplicate_from" class="form-control">
                     <option value=""></option>
                     @foreach($account_month as $a)

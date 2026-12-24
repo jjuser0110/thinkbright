@@ -53,7 +53,7 @@
     @if ($makeups->isNotEmpty())
       <p class="text-xs text-uppercase text-secondary font-weight-bold mt-3 mb-1">{{ __('Make-up / cover lessons') }}</p>
       @foreach ($makeups as $m)
-        <div class="text-sm mb-1">{{ $m->makeup_date->format('D d M') }} · {{ $m->timeRange() }} · {{ $m->oneToOneClass?->subject }} · {{ $m->teacher?->name }}</div>
+        <div class="text-sm mb-1">{{ $m->makeup_date->format('D d M') }} · {{ $m->timeRange() }} · {{ ($m instanceof \App\Models\SecondaryMakeup ? $m->secondaryClass : $m->oneToOneClass)?->subject }} · {{ $m->teacher?->name }}</div>
       @endforeach
     @endif
   </div>

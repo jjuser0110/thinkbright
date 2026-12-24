@@ -68,6 +68,8 @@
                   @else
                     <br><span class="text-xs text-secondary">{{ __('No 1-to-1 lessons on these days.') }}</span>
                   @endif
+                  @php $booked = $a->status === 'pending' ? $a->bookedMakeups()->count() : 0; @endphp
+                  @if ($booked)<br><span class="text-xs text-warning">{{ __(':n make-up or cover lesson(s) booked with this teacher', ['n' => $booked]) }}</span>@endif
                 @endif
               </td>
               <td class="text-sm text-center">{{ rtrim(rtrim((string) $a->days, '0'), '.') }}</td>

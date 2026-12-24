@@ -33,6 +33,15 @@
 </div>
 <p class="tb-help no-print mb-3">{{ __('Each student is picked up once a day. "Change" affects this date only; the usual plan stays the same.') }}</p>
 
+@php $away = $rows->reject(fn ($r) => $r['cancelled'] || $r['on_leave'])->pluck('person_warning')->filter()->unique(); @endphp
+@if ($away->isNotEmpty())
+  <div class="alert tb-alert tb-alert-warning d-block mb-3 no-print" role="alert">
+    <strong><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ __('Choose someone else for these pickups') }}</strong>
+    <ul class="mb-0 ps-3 text-sm">
+      @foreach ($away as $why)<li>{{ $why }}</li>@endforeach
+    </ul>
+  </div>
+@endif
 @forelse (\App\Support\TransportList::trips($rows) as $person => $trips)
   @php $all = $trips->flatten(1); @endphp
   <div class="card mb-3">

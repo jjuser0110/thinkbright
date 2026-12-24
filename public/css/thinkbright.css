@@ -597,18 +597,30 @@ a.tb-stat-link:hover { transform: none; border-color: #d4d4d8; }
 .tb-badge { background: #ef4444 !important; }
 
 /* ---------- Forms ---------- */
-.form-control, .form-select { border: 1px solid var(--tb-control-border); border-radius: 8px; color: var(--tb-text); }
+.form-control, .form-select { border: 1px solid var(--tb-control-border); border-radius: 8px; color: #495057; }
 .form-control:not(textarea):not([type="file"]):not(.form-control-sm), .form-select:not([multiple]):not([size]):not(.form-select-sm) { min-height: 38px; }
 .form-control-sm, .form-select-sm { min-height: 32px; border-radius: 7px; }
 /* Drop-downs look like the search drop-downs (select2): room for the arrow (text never runs under it), the same small
    grey triangle, same text. */
 .form-select:not([multiple]):not([size]) {
   padding-right: 2.25rem !important; background-position: right .85rem center; background-size: 8px 5px;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3e%3cpath fill='%23888' d='M0 0h8L4 5z'/%3e%3c/svg%3e");
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3e%3cpath fill='%23495057' d='M0 0h8L4 5z'/%3e%3c/svg%3e");
   background-color: var(--tb-surface); color: #495057; cursor: pointer; text-overflow: ellipsis;
 }
 .form-select-sm:not([multiple]):not([size]) { height: 34px; min-height: 34px; padding-left: .75rem; font-size: .8rem; font-weight: 400; border-radius: 8px; }
 .form-select-sm.w-auto { min-width: 10rem; }
+/* Date, month and time boxes: the same text colour as the drop-downs beside them. */
+.form-control[type="date"], .form-control[type="month"], .form-control[type="time"], .form-control[type="week"], .form-control[type="datetime-local"] { color: #495057; }
+.form-control-sm[type="date"], .form-control-sm[type="month"], .form-control-sm[type="time"], .form-control-sm[type="week"] { font-size: .8rem; }
+/* Calendar / clock icon and drop-down arrows: the same grey as the text (#495057). Still opens the picker. */
+.select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: #495057; }
+.select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b { border-bottom-color: #495057; }
+.form-control::-webkit-calendar-picker-indicator { opacity: .7; cursor: pointer; width: 14px; height: 14px; padding: 0; margin-left: 4px; }
+.form-control::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+[data-theme="dark"] .form-control::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .8; }
+[data-theme="dark"] .form-select:not([multiple]):not([size]) { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3e%3cpath fill='%23e5e7eb' d='M0 0h8L4 5z'/%3e%3c/svg%3e"); }
+[data-theme="dark"] .select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: #e5e7eb; }
+[data-theme="dark"] .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b { border-bottom-color: #e5e7eb; }
 .form-select:not([multiple]):not([size]):hover { border-color: #d4d4d8; background-color: var(--tb-surface-2); }
 .form-control:focus, .form-select:focus { border-color: var(--tb-primary) !important; box-shadow: var(--tb-ring) !important; }
 .form-control::placeholder { color: var(--tb-text-faint); }

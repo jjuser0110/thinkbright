@@ -229,6 +229,153 @@ class SecondaryMakeupTest extends TestCase
         $this->assertEquals(160.0, $this->ali->monthlyCharges(2027, 5)['secondary']); // once only
     }
 
+    public function test_a_paid_bill_keeps_the_whole_class_deductions_it_took(): void
+    {
+        $bob = $this->student('Bob');
+        $this->post("/secondary/{$this->class->id}/students", ['student_id' => $bob->id, 'start_date' => '2027-03-01'])->assertSessionHasNoErrors();
+        $april = \App\Models\AccountMonth::create(['month' => '04', 'year' => '2027', 'is_active' => 1]);
+        $bobs = \App\Models\Account::create(['student_id' => $bob->id, 'account_month_id' => $april->id, 'secondary' => 160, 'total' => 160, 'paid' => now()]);
+        $alis = \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $april->id, 'secondary' => 160, 'total' => 160]);
+
+        Carbon::setTestNow('2027-03-03 19:00');
+        ClassAttendance::create(['attendable_type' => SecondaryClass::class, 'attendable_id' => $this->class->id, 'date' => '2027-03-03',
+            'student_id' => $this->ali->id, 'status' => 'cancelled']);
+        $this->get(route('makeup.index'));
+        $whole = SecondaryMakeup::whereNull('student_id')->firstOrFail();
+        $this->put(route('makeup.secondary.update', $whole->id), ['plan' => 'none'])->assertSessionHasNoErrors();
+        $charge = fn (Student $s, int $month) => (float) $s->monthlyCharges(2027, $month)['secondary'];
+
+        // Bob had paid April before: his RM40 goes on May, also after the paid April bill is changed.
+        Carbon::setTestNow('2027-03-05 10:00');
+        $bobs->fresh()->update(['remarks' => 'Paid by father']);
+        $this->assertSame([160.0, 120.0], [$charge($bob, 4), $charge($bob, 5)]);
+
+        // Ali pays April with the RM40 off; changing the decision's note later does not take it off May too.
+        $alis->fresh()->update(['secondary' => 120, 'total' => 120, 'paid' => now()]);
+        Carbon::setTestNow('2027-03-06 10:00');
+        $this->put(route('makeup.secondary.update', $whole->id), ['plan' => 'none', 'note' => 'Public holiday'])->assertSessionHasNoErrors();
+        $this->assertSame([120.0, 160.0], [$charge($this->ali, 4), $charge($this->ali, 5)]);
+        $this->assertSame([160.0, 120.0], [$charge($bob, 4), $charge($bob, 5)]);
+
+        // Marked not paid again: April takes it again when it is worked out.
+        $bobs->fresh()->update(['paid' => null]);
+        $this->assertSame([120.0, 160.0], [$charge($bob, 4), $charge($bob, 5)]);
+    }
+
+    public function test_parent_cancelling_leave_cancels_what_was_arranged_for_it(): void
+    {
+        $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1']);
+        $parent = User::where('role', 'parent')->firstOrFail();
+        $parent->forceFill(['must_change_password' => false])->save();
+        $lesson = fn (int $day, string $time) => \App\Models\OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->amy->id, 'subject' => 'BM'.$day, 'day' => $day,
+            'start_time' => $time, 'end_time' => '15:00', 'monthly_fee' => 200, 'commission_percent' => 50, 'start_date' => '2027-01-01', 'is_active' => true]);
+        $taught = $lesson(3, '14:00');
+        $later = $lesson(4, '14:00');
+        $leave = function (string $from, string $to) use ($parent) {
+            $this->actingAs($parent)->post(route('parent.leave.store', $this->ali->id), ['start_date' => $from, 'end_date' => $to, 'reason' => 'Trip'])->assertSessionHasNoErrors();
+            $this->actingAs($this->admin)->get(route('makeup.index'));
+
+            return \App\Models\StudentLeave::latest('id')->first();
+        };
+        $first = $leave('2027-03-10', '2027-03-11');   // Wed: BM3 and secondary Maths, Thu: BM4
+        $m = fn ($class) => \App\Models\MakeupLesson::where('one_to_one_class_id', $class->id)->first();
+        $this->put(route('makeup.update', $m($taught)), ['plan' => 'makeup', 'makeup_date' => '2027-03-05', 'start_time' => '10:00', 'end_time' => '11:00', 'teacher_id' => $this->ben->id])->assertSessionHasNoErrors();
+        $this->put(route('makeup.update', $m($later)), ['plan' => 'makeup', 'makeup_date' => '2027-03-13', 'start_time' => '10:00', 'end_time' => '11:00', 'teacher_id' => $this->ben->id])->assertSessionHasNoErrors();
+        $this->put(route('makeup.secondary.update', SecondaryMakeup::firstOrFail()->id), ['plan' => 'none'])->assertSessionHasNoErrors();
+        $this->assertEquals(120.0, $this->ali->monthlyCharges(2027, 4)['secondary']);
+
+        // Cancelled on 6 March: the make-up of 5 March was taught and stays; the coming one and the deduction go.
+        Carbon::setTestNow('2027-03-06 09:00');
+        $m($taught)->update(['status' => 'done', 'attendance' => 'present']);
+        $this->actingAs($parent)->delete(route('parent.leave.destroy', $first->id))->assertRedirect();
+        $this->assertSame('done', $m($taught)?->status);
+        $this->assertNull($m($later));
+        $this->assertSame(0, SecondaryMakeup::count());
+        $this->assertEquals(160.0, $this->ali->monthlyCharges(2027, 4)['secondary']);
+        $told = fn (User $u) => \App\Support\NotificationText::render($u->notifications()->where('type', \App\Notifications\StudentLeaveCancelled::class)->get()->last()?->data ?? ['message' => '']);
+        $this->assertStringContainsString('2 make-up(s) or deduction(s) cancelled, 1 already taught or deducted', $told($this->admin));
+        $this->assertStringContainsString('Ali', $told($this->ben));
+
+        // A deduction on a bill already paid stays too. A day another leave also covers keeps its plan.
+        $second = $leave('2027-03-17', '2027-03-18');
+        $leave('2027-03-18', '2027-03-18');
+        $this->put(route('makeup.secondary.update', SecondaryMakeup::firstOrFail()->id), ['plan' => 'none'])->assertSessionHasNoErrors();
+        $this->put(route('makeup.update', $m($later)), ['plan' => 'none'])->assertSessionHasNoErrors();
+        $april = \App\Models\AccountMonth::create(['month' => '04', 'year' => '2027', 'is_active' => 1]);
+        \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $april->id, 'secondary' => 120, 'total' => 120, 'paid' => now()]);
+        $this->actingAs($parent)->delete(route('parent.leave.destroy', $second->id))->assertRedirect();
+        $this->assertSame('none', SecondaryMakeup::firstOrFail()->plan);
+        $this->assertSame('none', $m($later)?->plan);
+        $this->assertStringContainsString('1 already taught or deducted', $told($this->admin));
+    }
+
+    public function test_a_students_timetable_shows_covers_moved_cancelled_and_joined_lessons(): void
+    {
+        $sat = $this->makeClass(['day' => 6, 'start_time' => '10:00', 'teacher_id' => $this->ben->id]);   // the other Maths Form 1
+        $week = fn (string $monday) => \App\Support\StudentTimetable::week($this->ali, Carbon::parse($monday))->flatten(1)
+            ->map(fn ($s) => $s['day'].' '.$s['time'].' '.$s['title'].' / '.$s['teacher'])->all();
+        $row = function (string $missed, array $plan, ?int $student = null) {
+            $m = new SecondaryMakeup($plan + ['secondary_class_id' => $this->class->id, 'student_id' => $student, 'missed_date' => $missed,
+                'reason' => $student ? 'student_absent' : 'teacher_leave', 'status' => 'scheduled']);
+            $m->branch_id = $this->branch;
+            $m->save();
+        };
+        $this->assertSame(['3 16:00–18:00 Maths (Secondary) / Amy'], $week('2027-03-01'));
+
+        $row('2027-03-10', ['plan' => 'cover', 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-03-10', 'start_time' => '16:00', 'end_time' => '18:00']);
+        $this->assertSame(['3 16:00–18:00 Cover: Maths (Secondary) / Ben'], $week('2027-03-08'));
+
+        // Moved to Friday next week: said on the old day, shown on the new one.
+        $row('2027-03-17', ['plan' => 'makeup', 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-03-26', 'start_time' => '19:00', 'end_time' => '21:00']);
+        $this->assertSame(['3 16:00–18:00 Moved to 26 Mar 19:00: Maths (Secondary) / '], $week('2027-03-15'));
+        $row('2027-03-24', ['plan' => 'none', 'status' => 'skipped']);
+        $this->assertSame(['3 16:00–18:00 Cancelled: Maths (Secondary) / ', '5 19:00–21:00 Make-up: Maths (Secondary) / Ben'], $week('2027-03-22'));
+
+        // Marked Cancelled and nothing arranged yet; Ali alone joins the Saturday class for a lesson missed.
+        ClassAttendance::create(['attendable_type' => SecondaryClass::class, 'attendable_id' => $this->class->id, 'date' => '2027-03-31', 'student_id' => $this->ali->id, 'status' => 'cancelled']);
+        $row('2027-03-03', ['plan' => 'join', 'join_class_id' => $sat->id, 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-04-03', 'start_time' => '10:00', 'end_time' => '12:00'], $this->ali->id);
+        $this->assertSame(['3 16:00–18:00 Cancelled: Maths (Secondary) / ', '6 10:00–12:00 Make-up: Maths (Secondary) / Ben'], $week('2027-03-29'));
+
+        // On leave, and a 1-to-1 lesson with no make-up.
+        \App\Models\StudentLeave::create(['student_id' => $this->ali->id, 'start_date' => '2027-04-07', 'end_date' => '2027-04-07', 'reason' => 'Trip', 'applied_by' => $this->admin->id]);
+        $one = \App\Models\OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->amy->id, 'subject' => 'BM', 'day' => 4,
+            'start_time' => '14:00', 'end_time' => '15:00', 'monthly_fee' => 200, 'commission_percent' => 50, 'start_date' => '2027-04-01', 'is_active' => true]);
+        \App\Models\MakeupLesson::create(['one_to_one_class_id' => $one->id, 'student_id' => $this->ali->id, 'missed_date' => '2027-04-08', 'reason' => 'teacher_leave', 'plan' => 'none', 'status' => 'skipped']);
+        $this->assertSame(['3 16:00–18:00 On leave: Maths (Secondary) / Amy', '4 14:00–15:00 Cancelled: BM (1-to-1) / '], $week('2027-04-05'));
+    }
+
+    public function test_staff_timetable_shows_covers_moved_and_cancelled_lessons(): void
+    {
+        $row = function (string $missed, array $plan) {
+            $m = new SecondaryMakeup($plan + ['secondary_class_id' => $this->class->id, 'missed_date' => $missed, 'reason' => 'teacher_leave', 'status' => 'scheduled']);
+            $m->branch_id = $this->branch;
+            $m->save();
+        };
+        $row('2027-03-10', ['plan' => 'cover', 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-03-10', 'start_time' => '16:00', 'end_time' => '18:00']);
+        $row('2027-03-17', ['plan' => 'makeup', 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-03-26', 'start_time' => '19:00', 'end_time' => '21:00']);
+        $row('2027-03-24', ['plan' => 'none', 'status' => 'skipped']);
+        $slots = fn (User $u, string $week, array $more = []) => collect($this->actingAs($u)->get(route('secondary.timetable', ['week' => $week] + $more))->assertOk()->viewData('week'))
+            ->flatMap(fn ($slots, $day) => collect($slots)->map(fn ($s) => $day.' '.$s['time'].' '.$s['teacher'].' '.$s['label'].($s['off'] ? ' (off)' : '')))->values()->all();
+
+        // The teacher away sees who covers it; the cover teacher sees the lesson; the admin sees both facts on one line.
+        $this->assertSame(['3 16:00 – 18:00 Amy '], $slots($this->amy, '2027-03-01'));
+        $this->assertSame([], $slots($this->ben, '2027-03-01'));
+        $this->assertSame(['3 16:00 – 18:00 Amy Covered by Ben (off)'], $slots($this->amy, '2027-03-08'));
+        $this->assertSame(['3 16:00 – 18:00 Ben Cover teacher'], $slots($this->ben, '2027-03-08'));
+        $this->assertSame(['3 16:00 – 18:00 Ben Cover teacher'], $slots($this->admin, '2027-03-08'));
+        $this->assertSame(['3 16:00 – 18:00 Ben Cover teacher'], $slots($this->admin, '2027-03-08', ['teacher_id' => $this->ben->id]));
+
+        // Moved: off on the old day, on the new day for its teacher. Cancelled: off.
+        $this->assertSame(['3 16:00 – 18:00 Amy Moved to 26 Mar 19:00 (off)'], $slots($this->amy, '2027-03-15'));
+        $this->assertSame(['3 16:00 – 18:00 Amy Cancelled (off)'], $slots($this->amy, '2027-03-22'));
+        $this->assertSame(['5 19:00 – 21:00 Ben Make-up'], $slots($this->ben, '2027-03-22'));
+        $this->assertSame(['3 16:00 – 18:00 Amy Cancelled (off)', '5 19:00 – 21:00 Ben Make-up'], $slots($this->admin, '2027-03-22'));
+        // Lessons taught: the week's cards leave the ones that are off out; March has 5 Wednesdays, one is cancelled.
+        $this->get(route('secondary.timetable', ['week' => '2027-03-22']))->assertViewHas('weekLessons', 1)->assertViewHas('thisMonth', 4);
+        ClassAttendance::create(['attendable_type' => SecondaryClass::class, 'attendable_id' => $this->class->id, 'date' => '2027-03-31', 'student_id' => $this->ali->id, 'status' => 'cancelled']);
+        $this->assertSame(['3 16:00 – 18:00 Amy Cancelled (off)'], $slots($this->amy, '2027-03-29'));
+    }
+
     public function test_no_make_up_comes_off_next_months_bill_once_and_goes_back_when_changed(): void
     {
         $bob = $this->student('Bob');

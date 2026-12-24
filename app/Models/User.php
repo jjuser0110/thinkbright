@@ -34,7 +34,7 @@ class User extends Authenticatable
         'no_of_sick_leave',
         'basic_salary',
         'allowances', 'epf', 'socso', 'eis', 'income_tax', 'employer_epf', 'employer_socso', 'employer_eis',
-        'handling_teacher_id', 'handling_commission_percent', 'join_date', 'probation_months', 'company_al_per_month',
+        'handling_teacher_id', 'handling_commission_percent', 'join_date', 'last_day', 'probation_months', 'company_al_per_month',
         'al_carry_forward_limit', 'al_carry_forward_expiry_month',
     ];
 
@@ -61,6 +61,7 @@ class User extends Authenticatable
         'handling_commission_percent' => 'decimal:2',
         'must_change_password' => 'boolean',
         'join_date' => 'date',
+        'last_day' => 'date',
         'last_login_at' => 'datetime',
     ];
 
@@ -86,6 +87,37 @@ class User extends Authenticatable
     public function monthlyBasic(): float
     {
         return (float) $this->basic_salary;
+    }
+
+    /** False until the "last day" migration has run. */
+    public static function hasLastDay(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('users', 'last_day');
+    }
+
+    /**
+     * Days of the month this person was employed (join date to last day, both included) and the days of the month.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function daysEmployed(int $year, int $month): array
+    {
+        $start = \Carbon\Carbon::create($year, $month, 1);
+        $end = $start->copy()->endOfMonth()->startOfDay();
+        $from = $this->join_date ? $start->max($this->join_date) : $start;
+        $to = $this->last_day ? $end->min($this->last_day) : $end;
+
+        return [$from->gt($to) ? 0 : (int) $from->diffInDays($to) + 1, $start->daysInMonth];
+    }
+
+    /** Basic salary for that month: joining or leaving during it is paid by days (basic / days of the month x days employed). */
+    public function basicFor(int $year, int $month): float
+    {
+        [$days, $of] = $this->daysEmployed($year, $month);
+
+        return round($this->monthlyBasic() * $days / $of, 2);
     }
 
     /** Last day of probation, or null when there is no join date / probation. */

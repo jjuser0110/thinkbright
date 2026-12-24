@@ -59,6 +59,38 @@ class LunchExpenseTest extends TestCase
             ->assertSee('value="Economy rice"', false)->assertSee('value="6.5"', false)->assertSee('<th>Item</th>', false)->assertSee('Add Item')->assertDontSee('What was bought')->assertDontSee('other foods are taken');
     }
 
+    public function test_days_missed_at_the_end_of_last_month_fill_in_too(): void
+    {
+        \Carbon\Carbon::setTestNow('2026-12-28 12:00');   // Monday
+        $teacher = function (string $name, ?string $joined) {
+            $t = new User(['name' => $name, 'username' => $name.uniqid(), 'role' => 'teacher', 'is_active' => 1, 'password' => 'x', 'join_date' => $joined]);
+            $t->branch_id = $this->admin->branch_id;
+            $t->save();
+
+            return $t;
+        };
+        $tina = $teacher('Tina', '2026-01-01');
+        $this->post(route('lunch.store'), ['date' => '2026-12-28', 'teacher_ids' => [$tina->id], 'price_per_set' => 5]);
+
+        // Nobody opens the system on 29, 30 and 31 December; a teacher and a student start in January.
+        \Carbon\Carbon::setTestNow('2027-01-04 09:00');   // Monday
+        $new = $teacher('New', '2027-01-04');
+        $student = \App\Models\Student::create(['name' => 'Newkid', 'is_active' => 1, 'lunch' => 1, 'lunch_fee' => 100, 'tea_break' => 1, 'tea_break_fee' => 50]);
+        $this->get(route('dashboard'))->assertOk();
+        $days = \App\Models\LunchDay::orderBy('date')->get()->keyBy(fn ($d) => $d->date->toDateString());
+        $this->assertSame(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04'], $days->keys()->all());
+        $this->assertSame([[$tina->id], []], [$days['2026-12-31']->teacher_ids, $days['2026-12-31']->student_ids]);
+        $this->assertSame([$student->id], $days['2027-01-04']->student_ids);
+        $this->assertSame([[], [$student->id]], [$days['2026-12-31']->tea_break['students'], $days['2027-01-04']->tea_break['students']]);
+        $this->assertSame(20.0, (float) Payment::where('category', 'lunch')->where('month', '12')->where('year', '2026')->sum('amount'));   // 4 days x RM5, in December
+
+        // Only what follows the last day recorded: an older gap, or a month never used, stays as it is.
+        \App\Models\LunchDay::whereDate('date', '2026-12-29')->delete();
+        $this->get(route('dashboard'));
+        $this->assertNull(\App\Models\LunchDay::whereDate('date', '2026-12-29')->first());
+        \Carbon\Carbon::setTestNow();
+    }
+
     public function test_school_days_fill_in_by_themselves_from_last_lunch(): void
     {
         \Carbon\Carbon::setTestNow('2026-12-09 12:00');   // Wednesday

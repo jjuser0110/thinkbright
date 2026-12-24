@@ -51,7 +51,7 @@
             @foreach ($week as $day => $slots)
               <td class="{{ $weekStart->copy()->addDays($day - 1)->isToday() ? 'tb-today' : '' }}">
                 @forelse ($slots as $r)
-                  <div class="tb-slot {{ $r['kind'] === 'leave' ? 'opacity-6' : '' }}" @if ($admin && $r['clash']) style="box-shadow:0 0 0 2px #f53939" @endif>
+                  <div class="tb-slot {{ in_array($r['kind'], ['leave', 'cancelled'], true) ? 'opacity-6' : '' }}" @if ($admin && $r['clash']) style="box-shadow:0 0 0 2px #f53939" @endif>
                     <span class="tb-slot-time">{{ $r['start'] }}–{{ $r['end'] }}</span>
                     <span>{{ $r['subject'] }}</span>
                     <span class="d-block text-xs"><i class="fa-solid fa-child me-1"></i>{{ $r['student'] }}</span>
@@ -60,12 +60,13 @@
                     @endif
                     @if ($r['kind'] === 'cover')<span class="badge bg-gradient-info">{{ __('Cover teacher') }}</span>
                     @elseif ($r['kind'] === 'makeup')<span class="badge bg-gradient-primary">{{ __('Make-up') }}</span>
-                    @elseif ($r['kind'] === 'leave')<span class="badge bg-gradient-secondary">{{ __('On leave') }}</span>@endif
+                    @elseif ($r['kind'] === 'leave')<span class="badge bg-gradient-secondary">{{ __('On leave') }}</span>
+                    @elseif ($r['kind'] === 'cancelled')<span class="badge bg-gradient-secondary">{{ __('Cancelled') }}</span>@endif
                     @if ($admin && $r['clash'])<span class="badge bg-gradient-danger">{{ __('Time clash') }}</span>@endif
                     @if ($admin)
                       <span class="d-block no-print mt-1">
                         <a href="{{ route('one_to_one.edit', ['one_to_one' => $r['class_id'], 'back' => request()->fullUrl()]) }}" class="text-xs"><i class="fa-solid fa-pen me-1"></i>{{ $r['clash'] ? __('Change time / teacher') : __('Edit') }}</a>
-                        @if (in_array($r['kind'], ['makeup', 'cover', 'leave'], true))<a href="{{ route('makeup.index') }}" class="text-xs ms-2">{{ __('Make-ups') }}</a>@endif
+                        @if (in_array($r['kind'], ['makeup', 'cover', 'leave', 'cancelled'], true))<a href="{{ route('makeup.index') }}" class="text-xs ms-2">{{ __('Make-ups') }}</a>@endif
                       </span>
                     @endif
                   </div>

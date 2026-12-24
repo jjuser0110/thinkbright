@@ -49,7 +49,7 @@ class SalaryRunTest extends TestCase
         $this->assertEquals([231, 10.25, 4.1, 273, 35.85, 4.1], [$s->epf, $s->socso, $s->employee_s_p, $s->employer_epf, $s->employer_socso, $s->employer_s_p]);
         $this->assertEquals(275.35, $s->total_deduction);   // + 30 advance
         $this->assertEquals(1874.65, $s->net_pay);          // 2050 - 275.35 + 100
-        $this->assertEquals(2362.95, $s->employer_total_paid);
+        $this->assertEquals(2462.95, $s->employer_total_paid);   // 2050 + 100 bonus + 312.95 employer EPF, SOCSO, EIS
 
         // A removed row is not brought back; it gets an Add button instead.
         $benPay = Salary::where('user_id', $ben->id)->sole();
@@ -74,7 +74,7 @@ class SalaryRunTest extends TestCase
         $this->post(route('salary.mark_paid', $s), ['bank_account_id' => $bank->id, 'paid_date' => '2026-12-05', 'to' => 'month'])
             ->assertRedirect(route('salary.run', ['month' => '2026-11']));
         $this->assertTrue($s->fresh()->isPaid());
-        $this->assertSame(-2362.95, (float) $bank->fresh()->amount);
+        $this->assertSame(-2462.95, (float) $bank->fresh()->amount);
         $this->get(route('salary.run', ['month' => '2026-11']))->assertSee('05 Dec')->assertSee('Centre')->assertSee('Payslip')->assertDontSee('>Receipt<', false);
         $this->postJson(route('salary.cell', $s), ['field' => 'overtime', 'value' => 1])->assertStatus(422);   // paid: locked
         $this->post(route('salary.pdfDetails'), ['salary_id' => $s->id])->assertOk();   // payslip once paid
@@ -91,5 +91,54 @@ class SalaryRunTest extends TestCase
 
         // Salary is not a manual expense category any more.
         $this->get(route('payment.create'))->assertDontSee('value="salary"', false);
+    }
+
+    public function test_joining_or_leaving_mid_month_is_paid_by_days_and_a_teacher_who_left_stays_on_that_months_sheet(): void
+    {
+        \Carbon\Carbon::setTestNow('2027-01-20 09:00');
+        $branch = Branch::orderBy('id')->value('id');
+        $user = function (string $name, array $more = [], string $role = 'teacher') use ($branch) {
+            $u = new User($more + ['name' => $name, 'username' => $name.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x', 'basic_salary' => 3100]);
+            $u->branch_id = $branch;
+            $u->save();
+
+            return $u;
+        };
+        $admin = $user('Boss', [], 'admin');
+        $old = $user('Old', ['join_date' => '2026-01-01']);
+        $new = $user('New', ['join_date' => '2026-12-22']);                 // 10 of 31 days
+        $later = $user('Later', ['join_date' => '2027-01-04']);             // not here yet in December
+        $gone = $user('Gone', ['is_active' => 0]);                          // left long ago, nothing known
+        $this->actingAs($admin);
+        $save = fn (User $u, array $more) => $this->post(route('user.update', $u), $more + ['name' => $u->name, 'is_active' => 1, 'basic_salary' => 3100,
+            'join_date' => $u->join_date?->toDateString()])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Made Inactive: the last day is filled in (today) and can be changed.
+        $left = $user('Left', ['join_date' => '2026-01-01']);
+        $save($left, ['is_active' => 0]);
+        $this->assertSame('2027-01-20', $left->fresh()->last_day->toDateString());
+        $save($left, ['is_active' => 0, 'last_day' => '2026-12-15']);       // 15 of 31 days
+
+        $this->get(route('salary.run', ['month' => '2026-12']))->assertOk()->assertSee('Left 15 Dec 2026')->assertSee('10/31 days')->assertSee('15/31 days');
+        $basic = fn (User $u) => ($s = Salary::where('user_id', $u->id)->where('month', '12')->first()) ? (float) $s->basic : null;
+        $this->assertSame([3100.0, 1000.0, null, null, 1500.0], array_map($basic, [$old, $new, $later, $gone, $left]));
+        $this->getJson(route('salary.prefill', ['user_id' => $new->id, 'year_month' => '2026-12']))->assertJson(['basic' => '1000.00']);
+        $this->getJson(route('salary.prefill', ['user_id' => $new->id, 'year_month' => '2027-01']))->assertJson(['basic' => '3100.00']);
+
+        // Another last day: the unpaid salary follows (EPF too), but not one the admin typed.
+        $save($left, ['is_active' => 0, 'last_day' => '2026-12-20']);
+        $s = Salary::where('user_id', $left->id)->sole();
+        $this->assertEquals([2000, 220], [$s->basic, $s->epf]);
+        $s->update(['basic' => 1800]);
+        $save($left, ['is_active' => 0, 'last_day' => '2026-12-21']);
+        $this->assertEquals(1800, $s->fresh()->basic);
+
+        // January: Left is gone from the list. Active again: no last day any more.
+        $this->get(route('salary.run', ['month' => '2027-01']))->assertOk();
+        $this->assertSame(0, Salary::where('user_id', $left->id)->where('month', '01')->count());
+        $save($left, ['is_active' => 1, 'last_day' => '2026-12-21']);
+        $this->assertNull($left->fresh()->last_day);
+        $this->post(route('user.update', $old), ['name' => 'Old', 'is_active' => 1, 'join_date' => '2026-01-01', 'last_day' => '2025-01-01'])->assertSessionHasErrors('last_day');
+        \Carbon\Carbon::setTestNow();
     }
 }

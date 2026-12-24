@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *   lunch / transport / other_costs - expenses + food, split the way the Expenses page does
  *   salary              - Salaries marked paid (employer total paid)
  *   salary_unpaid       - Salaries of the month not paid yet (not in costs, shown apart)
- *   net                 - collected + extra - expenses - food - salary (same as "Outstanding" on Monthly Account)
+ *   net                 - collected + extra - expenses - food - salary
  *
  * Months are written as YYYYMM numbers, e.g. 202612.
  */

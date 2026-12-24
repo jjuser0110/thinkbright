@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Support\ClassClash;
+use App\Support\ClassSessions;
+use App\Models\ClassTermChange;
 use App\Models\SecondaryClass;
 use App\Models\SecondaryEnrolment;
 use App\Models\Student;
@@ -103,6 +105,8 @@ class SecondaryClassController extends Controller
     {
         $this->ready();
         $secondary->fill($this->validated($request, $secondary));
+        $secondary->changeFrom = $request->validate(['change_from' => ['nullable', 'date', 'before_or_equal:tomorrow']])['change_from'] ?? null;
+        ClassSessions::stopSwitchOffMidMonth($secondary);
         // Only when the time, day, teacher or dates change: the students in the class are checked too.
         if ($secondary->isDirty(['day', 'start_time', 'teacher_id', 'is_active', 'end_date'])) {
             ClassClash::stopUnlessConfirmed($request, $secondary->clashLines($secondary->seatsQuery()->pluck('student_id')));
@@ -147,6 +151,9 @@ class SecondaryClassController extends Controller
     public function destroy(SecondaryClass $secondary)
     {
         $this->ready();
+        if (ClassTermChange::hasTaughtLessons($secondary)) {
+            return back()->with('error', __('This class has lessons already taught, so it cannot be deleted: the teacher would lose the commission. Set an end date instead.'));
+        }
         $secondary->delete();
 
         return redirect()->route('secondary.index')->with('success', __('Class deleted.'));

@@ -29,7 +29,7 @@ class MakeupLesson extends Model
 
     protected $fillable = [
         'one_to_one_class_id', 'student_id', 'missed_date', 'reason', 'leave_application_id',
-        'plan', 'makeup_date', 'start_time', 'end_time', 'teacher_id', 'status', 'attendance', 'note',
+        'plan', 'makeup_date', 'start_time', 'end_time', 'teacher_id', 'status', 'attendance', 'marked_by', 'note',
         'deduct_amount', 'apply_month',
     ];
 
@@ -112,6 +112,25 @@ class MakeupLesson extends Model
             : null;
     }
 
+    public function markedBy()
+    {
+        return $this->belongsTo(User::class, 'marked_by')->withoutGlobalScope(BranchScope::class);
+    }
+
+    /** False until the "marked by" migration has run. */
+    public static function hasMarker(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('makeup_lessons', 'marked_by');
+    }
+
+    /** Who marked the attendance, to save with it (nothing before the migration). */
+    public static function marker(?int $userId): array
+    {
+        return self::hasMarker() ? ['marked_by' => $userId] : [];
+    }
+
     public function reasonLabel(): string
     {
         return __(self::REASONS[$this->reason] ?? $this->reason);
@@ -143,6 +162,53 @@ class MakeupLesson extends Model
     }
 
     /**
+     * The 1-to-1 Attendance list with the make-up and cover lessons in it, marked on the make-up itself.
+     * An arranged teacher-leave lesson leaves its old row (nobody taught it then), unless that one was marked.
+     * Expects rows with 'marked' and 'counts'; $teacherId: only what this teacher teaches.
+     */
+    public static function addToAttendance(\Illuminate\Support\Collection $rows, ?int $teacherId, $from, $to, bool $allBranches = false): \Illuminate\Support\Collection
+    {
+        $range = [$from->toDateString(), $to->toDateString()];
+        $key = fn ($classId, $date) => $classId.':'.$date->toDateString();
+        $lessons = ($allBranches ? self::allBranches() : self::query())->with(['oneToOneClass.student', 'teacher', 'markedBy'])
+            ->where(fn ($q) => $q->whereIn('status', ['scheduled', 'done', 'skipped'])->orWhere('attendance', 'absent'))
+            ->where(fn ($q) => $q->whereBetween('missed_date', $range)->orWhereBetween('makeup_date', $range))->get()
+            ->filter(fn (self $m) => $m->oneToOneClass);
+
+        $replaced = $lessons->where('reason', 'teacher_leave')->map(fn (self $m) => $key($m->one_to_one_class_id, $m->missed_date));
+        $rows = $rows->reject(fn ($r) => $r['marked']->isEmpty() && $replaced->contains($key($r['class']->id, $r['date'])));
+        $have = $rows->map(fn ($r) => $key($r['class']->id, $r['date']));
+
+        $added = $lessons->filter(fn (self $m) => $m->makeup_date && $m->status !== 'skipped' && $m->makeup_date->betweenIncluded($from, $to)
+                && (! $teacherId || (int) $m->teacher_id === $teacherId)
+                // A covered lesson already marked in the class's own attendance: once only.
+                && ! ($m->isCover() && $have->contains($key($m->one_to_one_class_id, $m->makeup_date))))
+            ->map(function (self $m) {
+                // Shown at the make-up time, with its teacher.
+                $class = (clone $m->oneToOneClass)->forceFill(['start_time' => $m->start_time, 'end_time' => $m->end_time])->setRelation('teacher', $m->teacher);
+                $marked = collect($m->attendance ? [(new ClassAttendance)->forceFill(['status' => $m->attendance, 'updated_at' => $m->updated_at])->setRelation('markedBy', $m->markedBy)] : []);
+
+                return ['date' => $m->makeup_date->copy(), 'class' => $class, 'makeup' => $m, 'marked' => $marked, 'counts' => $marked->countBy('status')];
+            });
+
+        return $rows->concat($added)->values();
+    }
+
+    /** It has started, and it is arranged, marked, or marked Absent and not arranged again yet. */
+    public function canBeMarked(): bool
+    {
+        return $this->makeup_date && \App\Support\ClassSessions::begun($this->makeup_date, $this->start_time)
+            && (in_array($this->status, ['scheduled', 'done'], true) || ($this->status === 'waiting' && $this->attendance === 'absent'));
+    }
+
+    /** Taught at the missed lesson's own time (still known after an Absent, which clears the plan). */
+    public function isCover(): bool
+    {
+        return $this->plan ? $this->plan === 'cover'
+            : (bool) $this->makeup_date?->isSameDay($this->missed_date) && $this->timeRange() === $this->oneToOneClass?->timeRange();
+    }
+
+    /**
      * Add the missed lessons that are not listed yet, and drop waiting ones whose cause is
      * gone (leave cancelled, attendance changed). Lessons already planned are never touched.
      */
@@ -151,10 +217,10 @@ class MakeupLesson extends Model
         $from = now()->subDays(self::LOOK_BACK_DAYS)->startOfDay();
         $found = [];
 
-        // 1. Teacher on approved leave: every lesson of theirs on those days.
+        // 1. Teacher on approved leave: every lesson of theirs on those days (a half day: in that half).
         $leaves = LeaveApplication::where('status', 'approved')->whereDate('end_date', '>=', $from)->get();
         foreach ($leaves as $leave) {
-            foreach (self::lessonsDuring($leave->user_id, $leave->start_date->max($from), $leave->end_date) as $lesson) {
+            foreach ($leave->oneToOneLessons($from) as $lesson) {
                 $found[] = self::listMissed($lesson['class'], $lesson['date']->toDateString(), 'teacher_leave', $leave->id);
             }
         }
@@ -180,10 +246,12 @@ class MakeupLesson extends Model
      */
     public static function lessonsDuring(int $teacherId, $start, $end): array
     {
-        $classes = OneToOneClass::with('student')->where('teacher_id', $teacherId)->where('is_active', true)->orderBy('start_time')->get();
+        $classes = ClassTermChange::whereTaughtBy(OneToOneClass::with('student'), $teacherId)->where('is_active', true)->orderBy('start_time')->get();
+        ClassTermChange::preload($classes);
         $lessons = [];
         foreach (CarbonPeriod::create($start, $end) as $day) {
             foreach ($classes as $class) {
+                if (ClassTermChange::teacherOn($class, $day) !== $teacherId) continue;   // another teacher's then
                 if (\App\Support\ClassSessions::dayOn($class, $day) !== $day->dayOfWeekIso) continue;
                 if ($class->start_date && $class->start_date->gt($day)) continue;
                 if ($class->end_date && $class->end_date->lt($day)) continue;

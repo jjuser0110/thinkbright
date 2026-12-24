@@ -101,6 +101,7 @@
               <label class="form-label tb-required" for="commission_percent">{{ __('Teacher commission (%)') }}</label>
               <input type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" autocomplete="off" class="form-control tb-num" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent) }}" required>
             </div>
+            @include('one_to_one._change_from')
           </div>
         </div>
       </div>

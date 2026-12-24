@@ -23,6 +23,7 @@ class MyLeaveController extends Controller
 
         return view('my_leave.index', [
             'balances' => self::balances($user),
+            'weekendDays' => LeaveApplication::weekendDays($user),
             'applications' => $user->leaveApplications()->with('approver')->latest()->get(),
         ]);
     }
@@ -52,16 +53,17 @@ class MyLeaveController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'half_day' => ['nullable', 'boolean'],
+            'half' => [Rule::requiredIf(LeaveApplication::knowsHalves() && $request->boolean('half_day')), 'nullable', Rule::in(array_keys(LeaveApplication::HALVES))],
             'reason' => ['nullable', 'string', 'max:1000'],
             'mc' => self::MC_RULE,
-        ]);
+        ], [], ['half' => __('Morning or afternoon')]);
 
         $start = Carbon::parse($data['start_date']);
         $end = Carbon::parse($data['end_date']);
-        $days = LeaveApplication::workingDays($start, $end);
+        $days = LeaveApplication::daysFor($user, $start, $end);
 
         if ($days === 0) {
-            throw ValidationException::withMessages(['end_date' => __('The selected dates fall on a weekend.')]);
+            throw ValidationException::withMessages(['end_date' => __('The selected dates fall on a weekend, and you have no class on them.')]);
         }
         if ($request->boolean('half_day')) {
             if (! $start->equalTo($end)) {
@@ -97,7 +99,7 @@ class MyLeaveController extends Controller
             'reason' => $data['reason'] ?? null,
             'mc_path' => $request->hasFile('mc') ? $request->file('mc')->store('leave-mc', 'local') : null,
             'status' => 'pending',
-        ]);
+        ] + (LeaveApplication::knowsHalves() && $request->boolean('half_day') ? ['half' => $data['half']] : []));
 
         // The admins of this branch, and the superadmin, are told.
         $approvers = User::adminsOfBranch($leave->branch_id)->where('is_active', 1)->get()

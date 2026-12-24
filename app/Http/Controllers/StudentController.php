@@ -136,7 +136,7 @@ class StudentController extends Controller
 
     public function edit(Student $student)
     {
-        return view('student.create', $this->formData() + ['student' => $student]);
+        return view('student.create', $this->formData() + ['student' => $student, 'laterBills' => \App\Support\StudentStatus::laterBills($student)]);
     }
 
     public function update(Request $request, Student $student)
@@ -145,19 +145,23 @@ class StudentController extends Controller
         $typed = $this->parentLogins($request, $student);
         $classes = $this->newClasses($request, $student);
         $wasActive = (bool) $student->is_active;
+        $cancelBills = ($request->validate(['later_bills' => ['nullable', 'in:cancel,keep']])['later_bills'] ?? null) === 'cancel';
         $note = null;
-        DB::transaction(function () use ($student, $data, $classes, $request, $wasActive, &$note) {
+        DB::transaction(function () use ($student, $data, $classes, $request, $wasActive, $cancelBills, &$note) {
             $student->update($this->withSchool($data));
             $this->saveClasses($student, $classes, $request);
             $this->saveSecondary($student, $request);
-            $note = $this->statusNote($student, $wasActive);
+            $note = $this->statusNote($student, $wasActive, $cancelBills);
         });
 
         return $note ? $this->saved($student, count($classes), $typed)->with('warning', $note) : $this->saved($student, count($classes), $typed);
     }
 
-    /** Made Inactive: stop their classes. Made Active again: say what was stopped (nothing is added back). */
-    private function statusNote(Student $student, bool $wasActive): ?string
+    /**
+     * Made Inactive: stop their classes, and cancel the unpaid bills after this month if asked to.
+     * Made Active again: those bills come back; say which classes were stopped (none is added back).
+     */
+    private function statusNote(Student $student, bool $wasActive, bool $cancelBills = false): ?string
     {
         $now = (bool) $student->is_active;
         if ($wasActive && ! $now) {
@@ -171,13 +175,25 @@ class StudentController extends Controller
                 $parts[] = __('Make-ups still booked (cancel them in Make-up classes if not needed): :list.', ['list' => implode(', ', $booked)]);
             }
 
+            if ($cancelBills && ($bills = \App\Support\StudentStatus::cancelLaterBills($student))) {
+                $parts[] = __('Unpaid bills cancelled: :list.', ['list' => implode(', ', $bills)]);
+            } elseif ($bills = \App\Support\StudentStatus::billNames(\App\Support\StudentStatus::laterBills($student))) {
+                $parts[] = __('Unpaid bills after this month are still there: :list.', ['list' => implode(', ', $bills)]);
+            }
+
             return $parts ? implode(' ', $parts) : null;
         }
-        if (! $wasActive && $now && ($was = \App\Support\StudentStatus::stoppedSinceInactive($student))) {
-            return __('Stopped when the student was made inactive: :list. Add them again on this page if needed.', ['list' => implode(', ', $was)]);
+        $parts = [];
+        if (! $wasActive && $now) {
+            if ($was = \App\Support\StudentStatus::stoppedSinceInactive($student)) {
+                $parts[] = __('Stopped when the student was made inactive: :list. Add them again on this page if needed.', ['list' => implode(', ', $was)]);
+            }
+            if ($bills = \App\Support\StudentStatus::restoreLaterBills($student)) {
+                $parts[] = __('Bills cancelled earlier are back: :list.', ['list' => implode(', ', $bills)]);
+            }
         }
 
-        return null;
+        return $parts ? implode(' ', $parts) : null;
     }
 
     /**

@@ -116,9 +116,19 @@ class SalaryController extends Controller
         return Salary::where('user_id', $userId)->where('year', (string) $year)->whereIn('month', [(string) $month, sprintf('%02d', $month)])->first();
     }
 
-    private function staff()
+    /** Staff to pay for the month: employed for part of it (also those who left since), or with lessons taught in it. */
+    private function staff(int $year, int $month)
     {
-        return User::teachers()->where('is_active', 1)->whereNotNull('branch_id')->orderBy('name')->get();
+        $taught = null;
+
+        return User::teachers()->whereNotNull('branch_id')->orderBy('name')->get()->filter(function (User $t) use ($year, $month, &$taught) {
+            if (($t->is_active || $t->last_day) && $t->daysEmployed($year, $month)[0] > 0) {
+                return true;
+            }
+            $taught ??= \App\Support\Commission::completedLessons($year, $month)->pluck('teacher_id')->map(fn ($id) => (int) $id)->unique();
+
+            return $taught->contains($t->id);
+        })->values();
     }
 
     /** What a teacher's salary for the month would be: basic, 1-to-1 commission, usual allowance and tax (EPF, SOCSO and EIS: App\Support\Statutory). */
@@ -127,7 +137,7 @@ class SalaryController extends Controller
         $detail = \App\Support\Commission::forTeacher($teacher, $year, $month);
 
         return array_map(fn ($v) => $v === null ? null : round((float) $v, 2), [
-            'basic' => $teacher->monthlyBasic(), 'commission' => $detail['teaching'], 'handling_commission' => $detail['handling'],
+            'basic' => $teacher->basicFor($year, $month), 'commission' => $detail['teaching'], 'handling_commission' => $detail['handling'],
             'allowances' => $teacher->allowances, 'income_tax' => $teacher->income_tax,
         ]);
     }
@@ -151,13 +161,13 @@ class SalaryController extends Controller
             if ($ym > now()->format('Y-m')) {
                 return redirect()->route('salary.run', ['month' => now()->format('Y-m')])->with('error', __('Payroll cannot be made for a month that has not started.'));
             }
-            foreach ($this->staff() as $t) {
+            foreach ($this->staff($year, $month) as $t) {
                 $this->draft($t, $year, $month);
             }
         }
         $salaries = $inMonth()->with('branch')->get()->sortBy(fn ($s) => [$s->branch?->name, $s->user?->name])->values();
         $salaries->each(fn ($s) => SalaryCommission::refresh($s));   // unpaid ones follow the attendance
-        $missing = $ym > now()->format('Y-m') ? collect() : $this->staff()->reject(fn ($t) => $salaries->contains('user_id', $t->id))->values();
+        $missing = $ym > now()->format('Y-m') ? collect() : $this->staff($year, $month)->reject(fn ($t) => $salaries->contains('user_id', $t->id))->values();
 
         return view('salary.run', ['ym' => $ym, 'salaries' => $salaries, 'missing' => $missing,
             'accounts' => \App\Models\BankAccount::with('bank')->orderBy('account_name')->get()]);
@@ -235,7 +245,7 @@ class SalaryController extends Controller
         ]);
         [$year, $month] = array_map('intval', explode('-', $data['year_month']));
         $made = 0;
-        foreach ($this->staff() as $t) {
+        foreach ($this->staff($year, $month) as $t) {
             $row = $data['rows'][$t->id] ?? null;
             if (! $row || empty($row['include']) || $this->existing($t->id, $year, $month)) {
                 continue;
@@ -294,9 +304,10 @@ class SalaryController extends Controller
         $classes = $teacher->oneToOneClasses()->activeInMonth($year, $month)->count();
         $detail = \App\Support\Commission::forTeacher($teacher, $year, $month);
         $commission = $detail['total'];
+        [$days, $of] = $teacher->daysEmployed($year, $month);
 
         return response()->json([
-            'basic' => number_format($teacher->monthlyBasic(), 2, '.', ''),
+            'basic' => number_format($teacher->basicFor($year, $month), 2, '.', ''),
             'commission' => number_format($detail['teaching'], 2, '.', ''),
             'handling_commission' => number_format($detail['handling'], 2, '.', ''),
             // The teacher's usual monthly amounts (empty = leave the box as it is).
@@ -314,7 +325,7 @@ class SalaryController extends Controller
                 'handling' => number_format($detail['handling'], 2),
                 'missed' => $detail['missed']->count(),
                 'lost' => number_format($detail['missed']->sum('commission'), 2),
-            ]),
+            ]).($days < $of ? ' '.__('Basic for :days of :of days (joined or left this month).', ['days' => $days, 'of' => $of]) : ''),
             'commission_detail' => [
                 'teaching' => $detail['teaching'],
                 'handling' => $detail['handling'],

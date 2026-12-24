@@ -1,6 +1,6 @@
 {{--
-  Teacher's recent lessons with attendance. One tap marks (or changes) a 1-to-1 lesson; "Note"
-  opens the full page. Make-up / cover lessons the teacher taught are listed too.
+  Teacher's recent lessons with attendance. One tap marks (or changes) a 1-to-1 lesson.
+  Make-up / cover lessons the teacher taught are listed too.
   Expects $recent from ClassSessions::recentFor() and, optionally, $recentMakeups.
 --}}
 @php
@@ -51,19 +51,11 @@
             <span class="tb-pill tb-pill-mu-scheduled ms-1">{{ $m->plan === 'cover' ? __('Cover') : __('Make-up') }}</span><br>
             {{ $m->oneToOneClass?->subject }} ({{ $m->student?->name }})
           </div>
-          @if ($m->status === 'scheduled')
-            <form method="POST" action="{{ route('makeup.attend', $m->id) }}" class="d-flex gap-1">
-              @csrf
-              <button type="submit" name="attendance" value="present" class="btn btn-sm bg-gradient-success mb-0 py-1 px-2">{{ __('Attended') }}</button>
-              <button type="submit" name="attendance" value="absent" class="btn btn-sm bg-gradient-danger mb-0 py-1 px-2">{{ __('Absent') }}</button>
-            </form>
-          @else
-            <span class="badge bg-gradient-{{ $m->attendance === 'present' ? 'success' : 'danger' }}">{{ $m->attendance === 'present' ? __('Attended') : __('Absent') }}</span>
-          @endif
+          @include('attendance._makeup_quick', ['makeup' => $m])
         @endif
       </div>
     @empty
-      <p class="text-sm text-secondary mb-0 py-2">{{ __('All done') }} 🎉 · <a href="{{ route('attendance.index') }}">{{ __('See older lessons in Attendance') }}</a></p>
+      <p class="text-sm text-secondary mb-0 py-2">{{ __('All done') }} 🎉 · <a href="{{ route('attendance.index', ['show' => 'all']) }}">{{ __('See older lessons in Attendance') }}</a></p>
     @endforelse
   </div>
 </div>

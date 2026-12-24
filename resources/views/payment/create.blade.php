@@ -12,19 +12,19 @@
                 @include('branch._field', ['record' => $payment ?? null, 'class' => 'col-sm-6'])
                 <div class="col-sm-6 ">
                 <label for="name">Month</label>
-                <input type="month" class="form-control" id="month_year" name="month_year"  @if(isset($payment)) value="{{$payment->month_year}}" @endif autocomplete="off">
+                <input type="month" class="form-control" id="month_year" name="month_year" value="{{ old('month_year', $payment->month_year ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
                 <label for="name">Title</label>
-                <input type="text" class="form-control" id="title" name="title"  @if(isset($payment)) value="{{$payment->title}}" @endif autocomplete="off">
+                <input type="text" class="form-control" id="title" name="title" value="{{ old('title', $payment->title ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
                 <label for="name">Description</label>
-                <textarea class="form-control" id="description" name="description"  autocomplete="off" rows="5">{{$payment->description??''}}</textarea>
+                <textarea class="form-control" id="description" name="description"  autocomplete="off" rows="5">{{ old('description', $payment->description ?? '') }}</textarea>
                 </div>
                 <div class="col-sm-6 ">
                 <label for="name">Amount</label>
-                <input type="number" class="form-control" id="amount" name="amount"  step="0.01"  @if(isset($payment)) value="{{$payment->amount}}" @endif autocomplete="off">
+                <input type="number" class="form-control" id="amount" name="amount"  step="0.01" value="{{ old('amount', $payment->amount ?? '') }}" autocomplete="off" required>
                 </div>
                 <div class="col-sm-6 ">
                 <label for="category">{{ __('Category') }}</label>

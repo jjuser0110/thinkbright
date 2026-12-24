@@ -54,7 +54,8 @@ class Salary extends Model
         $this->total_additions = round($n('reimbursement') + $n('extra'), 2);
         $this->net_pay = round($this->gross_pay - $this->total_deduction + $this->total_additions, 2);
         $this->total_contribution = round($n('employer_epf') + $n('employer_socso') + $n('employer_s_p'), 2);
-        $this->employer_total_paid = round($this->gross_pay + $this->total_contribution, 2);
+        // Everything the company pays out: bonus and claims too (they are in the net pay).
+        $this->employer_total_paid = round($this->gross_pay + $this->total_additions + $this->total_contribution, 2);
 
         return $this;
     }

@@ -140,7 +140,7 @@
                 <div class="tb-line text-sm {{ $off ? 'text-secondary' : '' }}">
                   <span>
                     {{ $loop->iteration }}. {{ $r['student'] }}
-                    @if ($r['on_leave']) <span class="text-xs">{{ __('On leave') }}</span>@endif
+                    @if ($r['on_leave']) <span class="text-xs">{{ __($r['off_label']) }}</span>@endif
                     @if ($adj)
                       <x-status tone="warning" :label="__('Changed for this date')" />
                       <span class="text-xs">

@@ -31,8 +31,9 @@ class DashboardController extends Controller
         // Secondary (group) classes running now: today's numbers, upcoming list, leave and attendance checks.
         $secClasses = \App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::with('teacher')->running()->get() : collect();
         $pendingLeave = LeaveApplication::with('user')->where('status', 'pending')->oldest()->take(5)->get()
-            ->each(fn ($l) => $l->lessonCount = count(\App\Models\MakeupLesson::lessonsDuring($l->user_id, $l->start_date, $l->end_date)))
-            ->each(fn ($l) => $l->secondaryCount = \App\Support\ClassSessions::between($secClasses->where('teacher_id', $l->user_id), $l->start_date, $l->end_date)->count());
+            ->each(fn ($l) => $l->lessonCount = count($l->oneToOneLessons()))
+            ->each(fn ($l) => $l->secondaryCount = \App\Support\ClassSessions::between($secClasses->where('teacher_id', $l->user_id), $l->start_date, $l->end_date)
+                ->filter(fn ($s) => $l->coversLesson($s['date'], $s['class']->start_time, $s['class']->end_time))->count());
         \App\Models\MakeupLesson::sync();
         \App\Models\SecondaryMakeup::sync();
         $waitingMakeups = \App\Models\MakeupLesson::where('status', 'waiting')->count();
@@ -56,7 +57,9 @@ class DashboardController extends Controller
         $teacherOf = fn ($s) => isset($s['makeup']) && $s['makeup']->teacher_id ? (int) $s['makeup']->teacher_id
             : ($s['class'] instanceof OneToOneClass && ($c = $covers1->get($s['class']->id.':'.$s['date']->toDateString())) ? (int) $c->teacher_id : $s['class']->teacher_id);
         $leaves = LeaveApplication::where('status', 'approved')->whereDate('end_date', '>=', now()->subDays(7))->whereDate('start_date', '<', now()->toDateString())->get();
-        $past = $past->reject(fn ($s) => $leaves->contains(fn ($l) => $l->user_id === $teacherOf($s) && $s['date']->between($l->start_date, $l->end_date)))->values();
+        $past = $past->reject(fn ($s) => $leaves->contains(fn ($l) => $l->user_id === $teacherOf($s) && $l->coversLesson($s['date'], $s['class']->start_time, $s['class']->end_time)))->values();
+        // A cover lesson the cover teacher marked is done.
+        $past = $past->reject(fn ($s) => $s['class'] instanceof OneToOneClass && $covers1->get($s['class']->id.':'.$s['date']->toDateString())?->attendance)->values();
         $marks = \App\Support\ClassSessions::marks($past);
         $notMarked = $past->filter(fn ($s) => $marks->get(\App\Support\ClassSessions::key(get_class($s['class']), $s['class']->id, $s['date']), collect())->isEmpty())->count()
             // 1-to-1 make-ups on another day: marked on the make-up itself.

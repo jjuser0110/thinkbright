@@ -36,6 +36,21 @@ class LiveWeekTimetableTest extends TestCase
         $this->get(route('one_to_one_timetable', ['week' => '2027-03-10']))->assertOk()->assertSeeInOrder(['09 Mar', 'Maths', 'Ali']);
         $this->actingAs($u['parent'])->get(route('parent.timetable', ['student' => $ali->id, 'week' => '2027-03-08']))->assertOk()->assertSee('09 Mar')->assertSee('15:00–16:30');
 
+        // No make-up: Cancelled, for the teacher, the admin and the parent; not counted, and no clash.
+        $missed = new \App\Models\MakeupLesson(['one_to_one_class_id' => $class->id, 'student_id' => $ali->id, 'missed_date' => '2027-03-16', 'reason' => 'teacher_leave', 'plan' => 'none', 'status' => 'skipped']);
+        $missed->branch_id = $branch;
+        $missed->save();
+        \App\Models\ClassAttendance::create(['attendable_type' => OneToOneClass::class, 'attendable_id' => $class->id, 'date' => '2027-03-23', 'student_id' => $ali->id, 'status' => 'cancelled']);
+        foreach (['2027-03-15' => ['cancelled', 0], '2027-03-22' => ['cancelled', 0], '2027-03-29' => ['lesson', 1]] as $week => [$kind, $n]) {
+            foreach (['teacher', 'admin'] as $who) {
+                $page = $this->actingAs($u[$who])->get(route('one_to_one_timetable', ['week' => $week]))->assertOk()->assertViewHas('weekLessons', $n);
+                $this->assertSame($kind, $page->viewData('week')[2]->sole()['kind']);
+                $n ? $page->assertDontSee('Cancelled') : $page->assertSee('Cancelled');
+            }
+            $page = $this->actingAs($u['parent'])->get(route('parent.timetable', ['student' => $ali->id, 'week' => $week]));
+            $n ? $page->assertDontSee('Cancelled: Maths') : $page->assertSee('Cancelled: Maths');
+        }
+
         // A change shows straight away.
         $class->update(['start_time' => '17:00', 'end_time' => '18:30']);
         $this->get(route('parent.timetable', ['student' => $ali->id, 'week' => '2027-03-08']))->assertSee('17:00–18:30')->assertDontSee('15:00–16:30');

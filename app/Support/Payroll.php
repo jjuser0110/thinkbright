@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Payment;
 use App\Models\Salary;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,5 +68,18 @@ class Payroll
     public static function cost(Salary $salary): float
     {
         return (float) ($salary->employer_total_paid ?: $salary->net_pay);
+    }
+
+    /** Join date or last day changed ($before = the person as they were): unpaid salaries with the automatic basic follow, typed ones stay. */
+    public static function followDays(User $user, User $before): void
+    {
+        foreach (Salary::allBranches()->where('user_id', $user->id)->whereNull('paid_at')->get() as $salary) {
+            [$old, $new] = [$before->basicFor((int) $salary->year, (int) $salary->month), $user->basicFor((int) $salary->year, (int) $salary->month)];
+            if (Statutory::differs($old, $new) && ! Statutory::differs($salary->basic, $old)) {
+                $was = Statutory::for($salary);
+                $salary->basic = $new;
+                Statutory::follow($salary, $was)->fillTotals()->save();
+            }
+        }
     }
 }

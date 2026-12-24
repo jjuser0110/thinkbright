@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\LeaveApplication;
+use App\Models\MakeupLesson;
+use App\Models\SecondaryMakeup;
 use App\Notifications\LeaveDecided;
 use Illuminate\Http\Request;
 
@@ -34,6 +36,27 @@ class LeaveApplicationController extends Controller
     public function reject(Request $request, LeaveApplication $leave)
     {
         return $this->decide($request, $leave, 'rejected');
+    }
+
+    /** Approved but not taken after all: the days go back. Make-ups already arranged stay, and the admin is told. */
+    public function cancel(Request $request, LeaveApplication $leave)
+    {
+        $data = $request->validate(['admin_remarks' => ['nullable', 'string', 'max:255']]);
+        if ($leave->status !== 'approved') {
+            return back()->with('error', __('Only an approved leave can be cancelled here.'));
+        }
+        $leave->update(['status' => 'cancelled', 'approved_by' => $request->user()->id, 'approved_at' => now(),
+            'admin_remarks' => $data['admin_remarks'] ?? $leave->admin_remarks]);
+        $leave->user->notify(new LeaveDecided($leave));
+
+        // Lessons still waiting leave the make-up list; those already arranged are for the admin to undo.
+        MakeupLesson::sync();
+        SecondaryMakeup::sync();
+        $arranged = MakeupLesson::where('leave_application_id', $leave->id)->where('status', '!=', 'waiting')->count()
+            + (SecondaryMakeup::ready() ? SecondaryMakeup::where('leave_application_id', $leave->id)->where('status', '!=', 'waiting')->count() : 0);
+
+        return back()->with('success', __('Leave cancelled for :name.', ['name' => $leave->user->name]))
+            ->with('warning', $arranged ? __(':n lesson(s) of this leave were already arranged. Check them in Make-up classes.', ['n' => $arranged]) : null);
     }
 
     private function decide(Request $request, LeaveApplication $leave, string $status)

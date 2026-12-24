@@ -227,10 +227,19 @@ class ParentLoginTest extends TestCase
         $bill = \App\Models\Account::create(['student_id' => $this->ali->id, 'account_month_id' => $month->id, 'tuition' => 350, 'total' => 350]);
         $other = \App\Models\Account::create(['student_id' => $this->other->id, 'account_month_id' => $month->id, 'tuition' => 300, 'total' => 300, 'paid' => now()]);
 
+        // Not marked Sent yet: the parent does not see the bill.
+        $home = route('parent.home', ['child' => $this->ali->id]);
+        $this->actingAs($parent)->get($home)->assertOk()->assertDontSee('RM 350.00');
+
         // Not paid yet: no receipt.
         $this->actingAs($parent)->post(route('parent.receipt', $bill->id))->assertNotFound();
 
         $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'sent', 'value' => 'yes'])->assertOk();
+        $this->actingAs($parent)->get($home)->assertSee('RM 350.00')->assertSee('Unpaid');
+        // Paid without Sent ever ticked shows too.
+        $bill->fresh()->update(['sent' => null, 'paid' => now()]);
+        $this->actingAs($parent)->get($home)->assertSee('RM 350.00');
+        $bill->fresh()->update(['sent' => now(), 'paid' => null]);
         $this->actingAs($this->admin)->post(route('account_month.cell', $month), ['account_id' => $bill->id, 'field' => 'paid', 'value' => 'yes'])->assertOk();
         $messages = $parent->fresh()->notifications->pluck('data.message');
         $this->assertTrue($messages->contains('Ali: bill for Dec 2026 is RM 350.00'));

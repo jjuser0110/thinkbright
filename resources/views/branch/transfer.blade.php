@@ -47,6 +47,7 @@
               <label class="form-label" for="note">{{ __('Note') }}</label>
               <input type="text" class="form-control" id="note" name="note" value="{{ old('note') }}" placeholder="{{ __('e.g. Family moved house') }}" autocomplete="off">
             </div>
+            @include('branch._unpaid_bills')
           </div>
           <div class="d-flex gap-2 mt-4">
             <button type="submit" class="btn bg-gradient-primary mb-0"><i class="fa-solid fa-right-left me-1"></i>{{ __('Move') }}</button>
@@ -62,7 +63,8 @@
       <div class="card-body text-sm">
         <h6 class="tb-card-title mb-2">{{ __('What moves?') }}</h6>
         <ul class="mb-0 ps-3">
-          <li>{{ __('Student: the student and their running 1-to-1 classes. From next billing month, the new branch bills them.') }}</li>
+          <li>{{ __('Student: the student, their running 1-to-1 classes and their pickups (choose a new driver). A month is billed by one branch only.') }}</li>
+          <li>{{ __('Secondary class: a group stays in its branch, so the student is moved by hand.') }}</li>
           <li>{{ __('Teacher or admin: the person and their pending leave. They now see only the new branch.') }}</li>
           <li>{{ __('Old bills, receipts, salaries and approved leave stay with the old branch, so old reports do not change.') }}</li>
         </ul>

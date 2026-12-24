@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MakeupLesson;
 use App\Models\User;
+use App\Support\ClassSessions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -42,7 +43,7 @@ class MakeupLessonController extends Controller
         }
 
         return view('makeup.index', [
-            'lessons' => MakeupLesson::with(['oneToOneClass.teacher', 'student', 'teacher'])
+            'lessons' => MakeupLesson::with(['oneToOneClass.teacher', 'student', 'teacher', 'markedBy'])
                 ->when($status !== 'all', fn ($q) => $q->where('status', $status))
                 ->when($type === 'secondary', fn ($q) => $q->whereRaw('1 = 0'))->tap($ofLeave)
                 ->orderBy($status === 'waiting' ? 'missed_date' : 'updated_at', $status === 'waiting' ? 'asc' : 'desc')
@@ -109,14 +110,15 @@ class MakeupLessonController extends Controller
             \App\Support\ClassClash::stopUnlessConfirmed($request, $lines);
         }
 
-        $makeup->update($data);
+        // Arranged again: an old Attended / Absent mark belongs to the earlier plan.
+        $makeup->update(['attendance' => null] + MakeupLesson::marker(null) + $data);
 
         return redirect()->route('makeup.index', ['status' => $makeup->status])->with('success', __('Make-up saved.'));
     }
 
     /**
      * The teacher marks the make-up: Attended makes it Done; Absent puts it back in Waiting
-     * so the admin can arrange it again (or cancel it).
+     * so the admin can arrange it again (or cancel it). A wrong tap can be changed until it is arranged again.
      */
     public function attend(Request $request, int $makeup)
     {
@@ -124,25 +126,43 @@ class MakeupLessonController extends Controller
         $user = $request->user();
         abort_unless($makeup->teacher_id === $user->id || $user->isAdmin(), 403);
         $data = $request->validate(['attendance' => ['required', Rule::in(['present', 'absent'])]]);
-        if ($makeup->status !== 'scheduled' || $makeup->makeup_date->gt(today())) {
-            return back()->with('error', __('This lesson cannot be marked now.'));
+        $wasAbsent = $makeup->status === 'waiting' && $makeup->attendance === 'absent';
+        if (! $makeup->canBeMarked()) {
+            return back()->with('error', $this->notNow($makeup));
+        }
+        if (ClassSessions::closedFor($user, $makeup->makeup_date)) {
+            return back()->with('error', __('Lessons older than :n days can only be changed by the admin.', ['n' => ClassSessions::TEACHER_DAYS]));
         }
 
+        $marker = MakeupLesson::marker($user->id);
         if ($data['attendance'] === 'present') {
-            $makeup->update(['attendance' => 'present', 'status' => 'done']);
+            $plan = $makeup->isCover() ? 'cover' : 'makeup';
+            $makeup->update(['attendance' => 'present', 'status' => 'done'] + ($wasAbsent ? ['plan' => $plan, 'note' => null,
+                'apply_month' => $plan === 'makeup' ? $makeup->makeup_date->format('Y-m') : null] : []) + $marker);
         } else {
             $note = __('Absent at make-up on :date', ['date' => $makeup->makeup_date->format('d M')]);
-            $makeup->update(['attendance' => 'absent', 'status' => 'waiting', 'plan' => null, 'note' => $note, 'deduct_amount' => null, 'apply_month' => null]);
+            $makeup->update(['attendance' => 'absent', 'status' => 'waiting', 'plan' => null, 'note' => $note, 'deduct_amount' => null, 'apply_month' => null] + $marker);
         }
 
-        return back()->with('success', __('Attendance saved.'));
+        return back()->withFragment('att-mu-'.$makeup->id)->with('success', __('Attendance saved.'));
     }
 
-    /** Mark a scheduled make-up as taught, or back to scheduled. */
-    public function done(MakeupLesson $makeup)
+    private function notNow(MakeupLesson $makeup): string
+    {
+        return $makeup->makeup_date?->isToday() && ! ClassSessions::begun($makeup->makeup_date, $makeup->start_time)
+            ? __('This lesson starts at :time. Mark Attended or Absent after that.', ['time' => substr($makeup->start_time, 0, 5)])
+            : __('This lesson cannot be marked now.');
+    }
+
+    /** Mark a scheduled make-up as taught (the student came: the teacher gets the commission), or back to scheduled. */
+    public function done(Request $request, MakeupLesson $makeup)
     {
         abort_unless(in_array($makeup->status, ['scheduled', 'done'], true), 422);
-        $makeup->update(['status' => $makeup->status === 'done' ? 'scheduled' : 'done']);
+        if ($makeup->status === 'scheduled' && ! $makeup->canBeMarked()) {
+            return back()->with('error', $this->notNow($makeup));
+        }
+        $makeup->update($makeup->status === 'done' ? ['status' => 'scheduled', 'attendance' => null] + MakeupLesson::marker(null)
+            : ['status' => 'done', 'attendance' => 'present'] + MakeupLesson::marker($request->user()->id));
 
         return back()->with('success', __('Make-up saved.'));
     }

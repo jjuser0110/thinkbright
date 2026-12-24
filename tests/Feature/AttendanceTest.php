@@ -35,7 +35,7 @@ class AttendanceTest extends TestCase
         $this->class = OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'Maths', 'day' => 1,
             'start_time' => '15:00', 'end_time' => '16:00', 'monthly_fee' => 100, 'commission_percent' => 30,
             'start_date' => now()->subMonths(2)->toDateString(), 'is_active' => true]);
-        $this->lastMonday = now()->startOfWeek()->subWeek()->toDateString();
+        $this->lastMonday = now()->subDay()->startOfWeek()->toDateString();   // 1 to 7 days ago: a teacher may still mark it
     }
 
     private function user(string $role, ?Branch $branch): User
@@ -155,7 +155,51 @@ class AttendanceTest extends TestCase
         $this->actingAs($admin)->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'leave'], 'back' => $list.$anchor])
             ->assertRedirect($list.$anchor);
         $this->assertSame('leave', ClassAttendance::value('status'));
+        // Another tap keeps the note.
+        ClassAttendance::query()->update(['note' => 'Fever']);
+        $this->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'absent'], 'back' => $list]);
+        $this->assertSame('Fever', ClassAttendance::value('note'));
+        $this->post($this->url(null, 'attendance.save'), ['status' => [$this->ali->id => 'leave'], 'note' => [$this->ali->id => ''], 'back' => $list]);
+        $this->assertNull(ClassAttendance::value('note'));
+        // Marked: off the to-do list the page opens on, still counted on top and listed under All classes.
+        $this->actingAs($admin)->get($list)->assertDontSee('aria-pressed="true"', false)->assertDontSee(substr($anchor, 1).'"', false)
+            ->assertViewHas('all', fn ($all) => $all->contains(fn ($r) => $r['marked']->isNotEmpty()));
         // The chosen status is filled in; others stay outlined.
-        $this->actingAs($admin)->get($list)->assertSee('aria-pressed="true"', false)->assertSee('bg-gradient-secondary', false);
+        $this->actingAs($admin)->get($list.'&show=all')->assertSee('aria-pressed="true"', false)->assertSee('bg-gradient-secondary', false);
+    }
+
+    public function test_attended_only_once_the_lesson_starts_and_teachers_only_the_last_seven_days(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse($this->lastMonday)->setTime(9, 0));
+        $class = OneToOneClass::create(['student_id' => $this->ali->id, 'teacher_id' => $this->teacher->id, 'subject' => 'BM', 'day' => 1,
+            'start_time' => '17:00', 'end_time' => '18:00', 'monthly_fee' => 100, 'commission_percent' => 30, 'start_date' => now()->subMonths(3)->toDateString(), 'is_active' => true]);
+        $url = route('attendance.save', ['one-to-one', $class->id, $this->lastMonday]);
+        $mark = fn ($status) => $this->post($url, ['status' => [$this->ali->id => $status]]);
+        $saved = fn () => ClassAttendance::where('attendable_id', $class->id)->where('attendable_type', OneToOneClass::class)->value('status');
+
+        // 9:00, the lesson is at 17:00: not Attended or Absent, for the admin too; On leave and Cancelled are fine.
+        $admin = $this->user('admin', $this->kepong);
+        $this->actingAs($admin)->get(route('attendance.index'))->assertSee('title="Attended / Absent from 17:00"', false)
+            ->assertDontSee('fa-clock me-1', false);   // only when the mouse is on the buttons
+        $mark('present')->assertSessionHas('error');
+        $this->actingAs($this->teacher);
+        $mark('absent')->assertSessionHas('error');
+        $this->assertNull($saved());
+        $mark('leave')->assertSessionHas('success');
+        $this->travelTo(now()->setTime(17, 0));
+        $mark('present')->assertSessionHas('success');
+        $this->assertSame('present', $saved());
+
+        // Seven days later the teacher can still change it; the day after only the admin can.
+        $this->travel(7)->days();
+        $mark('absent')->assertSessionHas('success');
+        $this->travel(1)->days();
+        $mark('present')->assertSessionHas('error');
+        $this->assertSame('absent', $saved());
+        $this->get(route('attendance.take', ['one-to-one', $class->id, $this->lastMonday]))->assertOk()
+            ->assertSee('Only the admin can change this')->assertDontSee('Save attendance');
+        $this->actingAs($admin);
+        $mark('present')->assertSessionHas('success');
+        $this->assertSame('present', $saved());
     }
 }

@@ -112,6 +112,7 @@ class PaymentController extends Controller
 
     public function store(Request $request)
     {
+        $this->check($request);
         $array = explode("-",$request->month_year);
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
         $payment = Payment::create($request->only('month', 'year', 'title', 'description', 'amount') + ['category' => $this->category($request)]);
@@ -133,6 +134,7 @@ class PaymentController extends Controller
     public function update(Request $request, Payment $payment)
     {
         abort_if($payment->isAuto(), 403);
+        $this->check($request);
         $array = explode("-",$request->month_year);
         $request->merge(['month'=>$array[1],'year'=>$array[0]]);
         $payment->update($request->only('month', 'year', 'title', 'description', 'amount') + ['category' => $this->category($request, $payment->category)]);
@@ -148,6 +150,17 @@ class PaymentController extends Controller
         $payment->delete();
 
         return redirect()->route('payment.index')->with('success', __('Expense deleted.'));
+    }
+
+    /** Month, title and amount are needed to save an expense. */
+    private function check(Request $request): void
+    {
+        $request->validate([
+            'month_year' => ['required', 'date_format:Y-m'],
+            'title' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric'],
+            'paid_date' => ['nullable', 'date'],
+        ], [], ['month_year' => __('Month'), 'title' => __('Title'), 'amount' => __('Amount'), 'paid_date' => __('Paid on')]);
     }
 
     /** Expense category from the form; unknown or missing keeps the current one (default Other). */

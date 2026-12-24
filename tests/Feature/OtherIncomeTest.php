@@ -45,4 +45,40 @@ class OtherIncomeTest extends TestCase
         $this->post(route('extra_received.destroy', $rent))->assertRedirect();
         $this->assertSame(0.0, (float) $bank->fresh()->amount);
     }
+
+    public function test_income_goes_only_into_a_bank_account_of_its_own_branch(): void
+    {
+        $here = Branch::orderBy('id')->first();
+        $there = Branch::create(['name' => 'Puchong', 'is_active' => true]);
+        $user = function (string $role) use ($here) {
+            $u = new User(['name' => $role, 'username' => $role.uniqid(), 'role' => $role, 'is_active' => 1, 'password' => 'x']);
+            $u->branch_id = $role === 'admin' ? $here->id : null;
+            $u->save();
+
+            return $u;
+        };
+        [$mine, $theirs] = collect([[$here, 'Centre'], [$there, 'Puchong bank']])->map(function ($b) {
+            $a = new BankAccount(['bank_id' => 1, 'account_name' => $b[1], 'capital' => 0, 'amount' => 0]);
+            $a->branch_id = $b[0]->id;
+            $a->save();
+
+            return $a;
+        })->all();
+        $row = fn ($bank, $more = []) => $more + ['received_date' => '2026-12-03', 'title' => 'Rent', 'amount' => 100, 'bank_account_id' => $bank->id];
+
+        // Admin: another branch's account is neither offered nor accepted, on a new or a saved income.
+        $this->actingAs($user('admin'))->get(route('extra_received.create'))->assertSee('Centre')->assertDontSee('Puchong bank');
+        $this->post(route('extra_received.store'), $row($theirs))->assertSessionHasErrors(['bank_account_id' => 'Choose a bank account of the same branch.']);
+        $this->assertSame(0, ExtraReceived::count());
+        $this->post(route('extra_received.store'), $row($mine))->assertSessionHasNoErrors();
+        $income = ExtraReceived::sole();
+        $this->post(route('extra_received.update', $income), $row($theirs))->assertSessionHasErrors('bank_account_id');
+
+        // The boss: the account must be of the branch picked on the form, or of the saved income's branch.
+        $this->actingAs($user('superadmin'))->get(route('extra_received.create'))->assertSee('Centre')->assertSee('Puchong bank');
+        $this->get(route('extra_received.edit', $income))->assertSee('Centre')->assertDontSee('Puchong bank');
+        $this->post(route('extra_received.store'), $row($mine, ['branch_id' => $there->id]))->assertSessionHasErrors('bank_account_id');
+        $this->post(route('extra_received.store'), $row($theirs, ['branch_id' => $there->id]))->assertSessionHasNoErrors();
+        $this->assertSame([100.0, 100.0], [(float) $mine->fresh()->amount, (float) $theirs->fresh()->amount]);
+    }
 }

@@ -134,7 +134,7 @@ class LunchList
 
     /**
      * Lunch is the same every school day unless something changes: fill in Mon-Fri of this month up
-     * to today that have no lunch yet, from the suggested people and the foods and prices of
+     * to today that have no lunch yet, and the end of last month if nobody opened the system then, from the suggested people and the foods and prices of
      * the last day saved by hand. Once made, a day stays as ordered (absences later do not change it).
      * Runs when the Dashboard, Lunch or Expenses page opens (no server job needed).
      */
@@ -146,7 +146,11 @@ class LunchList
         }
         $today = ($today ?? today())->copy()->startOfDay();
         $made = 0;
-        for ($d = $today->copy()->startOfMonth(); $d->lte($today); $d->addDay()) {
+        $joined = User::teachers()->whereNotNull('join_date')->get(['id', 'join_date'])->pluck('join_date', 'id');
+        $month = $today->copy()->startOfMonth();
+        // Last month: only the days after the last one recorded in it.
+        $last = LunchDay::whereDate('date', '>=', $month->copy()->subMonth())->whereDate('date', '<', $month)->max('date');
+        for ($d = $last ? Carbon::parse($last)->addDay() : $month->copy(); $d->lte($today); $d->addDay()) {
             if ($d->isWeekend()) {
                 continue;
             }
@@ -159,6 +163,12 @@ class LunchList
                 continue;   // nothing to copy yet: the first day is saved by hand
             }
             $s = self::suggested($d);
+            $tea = self::careFor($d->copy())['tea_break'];
+            if ($d->lt($month)) {   // not those who came since
+                $since = fn ($p) => $p->created_at?->gt($d->copy()->endOfDay());
+                $s = ['students' => $s['students']->reject($since), 'teachers' => $s['teachers']->reject(fn ($p) => $joined->get($p->id)?->gt($d))];
+                $tea = $tea->reject($since);
+            }
             $people = $s['students']->count() + $s['teachers']->count();
             $items = $template->items ?: [];
             if ($items) {
@@ -167,7 +177,7 @@ class LunchList
                 $items = array_values(array_filter($items, fn ($l) => $l['sets'] > 0));
             }
             self::save($d->copy(), $s['students']->pluck('id')->all(), $s['teachers']->pluck('id')->all(), 0, (float) $template->price_per_set, null, $items, true,
-                ['students' => self::careFor($d->copy())['tea_break']->pluck('id')->all(), 'teachers' => self::teaTeachers($d->copy())->pluck('id')->all(), 'extra' => 0]);
+                ['students' => $tea->pluck('id')->all(), 'teachers' => self::teaTeachers($d->copy())->pluck('id')->all(), 'extra' => 0]);
             $made++;
         }
 

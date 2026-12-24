@@ -7,7 +7,11 @@
 <form method="POST" action="{{ route('attendance.save', [$type, $class->id, $date->format('Y-m-d')]) }}">
   @csrf
   <input type="hidden" name="back" value="{{ $back }}">
-  @php $takeCounts = $marks->countBy('status'); @endphp
+  @php
+    $takeCounts = $marks->countBy('status');
+    $begun = \App\Support\ClassSessions::begun($date, $start);
+    $off = $closed ? array_keys(\App\Models\ClassAttendance::STATUSES) : ($begun ? [] : ['present', 'absent']);
+  @endphp
   {{-- Summary pills (same as daycare attendance). --}}
   <div class="tb-att-pills">
     <span class="tb-att-pill is-present"><i class="fa-solid fa-check"></i>{{ __('Attended') }} <strong>{{ $takeCounts['present'] ?? 0 }}/{{ $students->count() }}</strong></span>
@@ -19,7 +23,8 @@
   <div class="card">
     <div class="tb-card-head">
       <h2 class="tb-card-title">{{ __('Students') }}</h2>
-      @if ($students->count() > 1)
+      @include('attendance._lock_note')
+      @if ($students->count() > 1 && ! $off)
         <button type="button" class="btn btn-sm btn-outline-success mb-0" id="all-present"><i class="fa-solid fa-check-double me-1"></i>{{ __('Everyone attended') }}</button>
       @endif
     </div>
@@ -38,8 +43,8 @@
             @php $mark = $marks->get($s->id); $current = old('status.'.$s->id, $mark?->status); @endphp
             <tr>
               <td><span class="tb-att-name">{{ $s->name }}@if ($s->makeup_guest)<span class="badge bg-gradient-primary ms-1">{{ __('Make-up') }}</span>@endif</span>@if ($s->c_name)<span class="tb-att-sub">{{ $s->c_name }}</span>@endif</td>
-              <td>@include('attendance._seg', ['statuses' => \App\Models\ClassAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'st'])</td>
-              <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}"></td>
+              <td>@include('attendance._seg', ['statuses' => \App\Models\ClassAttendance::STATUSES, 'sid' => $s->id, 'current' => $current, 'prefix' => 'st', 'off' => $off])</td>
+              <td><input type="text" class="form-control form-control-sm" name="note[{{ $s->id }}]" value="{{ old('note.'.$s->id, $mark?->note) }}" maxlength="255" placeholder="{{ __('optional') }}" @readonly($closed)></td>
               <td class="text-xs text-secondary text-nowrap">@if ($mark){{ $mark->updated_at?->format('d M H:i') }}<span class="d-block">{{ $mark->markedBy?->name }}</span>@else — @endif</td>
             </tr>
           @empty
@@ -57,7 +62,7 @@
       </span>
       <div class="d-flex gap-2">
         <a href="{{ $back }}" class="btn btn-outline-secondary mb-0">{{ __('Back') }}</a>
-        @if ($students->isNotEmpty())<button type="submit" class="btn btn-primary mb-0">{{ __('Save attendance') }}</button>@endif
+        @if ($students->isNotEmpty() && ! $closed)<button type="submit" class="btn btn-primary mb-0">{{ __('Save attendance') }}</button>@endif
       </div>
     </div>
   </div>

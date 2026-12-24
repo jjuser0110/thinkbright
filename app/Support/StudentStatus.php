@@ -3,11 +3,15 @@
 namespace App\Support;
 
 use App\Http\Controllers\SecondaryClassController;
+use App\Models\Account;
 use App\Models\ActivityLog;
 use App\Models\MakeupLesson;
+use App\Models\Scopes\BranchScope;
 use App\Models\SecondaryClass;
 use App\Models\SecondaryMakeup;
 use App\Models\Student;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * A student made Inactive stops their classes (history kept); made Active again, the admin is told what was
@@ -53,13 +57,64 @@ class StudentStatus
         return $lines->all();
     }
 
+    /** Unpaid bills of the months after this one, earliest first (this month's bill always stays). */
+    public static function laterBills(Student $student): Collection
+    {
+        return self::afterThisMonth(Account::allBranches()->where('student_id', $student->id)->whereNull('paid'));
+    }
+
+    /** Take the later unpaid bills away. They come back when the student is made Active again. */
+    public static function cancelLaterBills(Student $student): array
+    {
+        $bills = self::laterBills($student);
+        $bills->each->delete();
+
+        return self::billNames($bills);
+    }
+
+    /** Active again: the later bills taken away since the student was made Inactive. */
+    public static function restoreLaterBills(Student $student): array
+    {
+        if (! $log = self::inactiveLog($student)) {
+            return [];
+        }
+        $have = self::afterThisMonth(Account::allBranches()->where('student_id', $student->id))->map(fn ($a) => self::monthOf($a));
+        $bills = self::afterThisMonth(Account::allBranches()->onlyTrashed()->where('student_id', $student->id)->whereNull('paid')
+            ->where('deleted_at', '>=', $log->created_at))->reject(fn ($a) => $have->contains(self::monthOf($a)))->unique(fn ($a) => self::monthOf($a));
+        $bills->each->restore();
+
+        return self::billNames($bills);
+    }
+
+    /** "Jan 2027 (RM 350.00)" */
+    public static function billNames(Collection $bills): array
+    {
+        return $bills->map(fn ($a) => Carbon::parse(self::monthOf($a).'-01')->format('M Y').' (RM '.number_format((float) $a->total, 2).')')->values()->all();
+    }
+
+    private static function afterThisMonth($query): Collection
+    {
+        return $query->with(['month' => fn ($q) => $q->withoutGlobalScope(BranchScope::class)])->get()
+            ->filter(fn ($a) => $a->month && self::monthOf($a) > now()->format('Y-m'))->sortBy(fn ($a) => self::monthOf($a))->values();
+    }
+
+    private static function monthOf(Account $a): string
+    {
+        return sprintf('%04d-%02d', (int) $a->month->year, (int) $a->month->month);
+    }
+
+    /** The log line of the last time the student was made Inactive. */
+    private static function inactiveLog(Student $student): ?ActivityLog
+    {
+        return ActivityLog::query()->where('subject_type', Student::class)->where('subject_id', $student->id)
+            ->where('action', 'updated')->where('changes', 'like', '%"is_active"%')->latest('id')->get()
+            ->first(fn ($l) => ! ($l->changes['is_active'][1] ?? true));
+    }
+
     /** Classes stopped since the student was last made Inactive. */
     public static function stoppedSinceInactive(Student $student): array
     {
-        $log = ActivityLog::query()->where('subject_type', Student::class)->where('subject_id', $student->id)
-            ->where('action', 'updated')->where('changes', 'like', '%"is_active"%')->latest('id')->get()
-            ->first(fn ($l) => ! ($l->changes['is_active'][1] ?? true));
-        if (! $log) {
+        if (! $log = self::inactiveLog($student)) {
             return [];
         }
         $from = $log->created_at->toDateString();

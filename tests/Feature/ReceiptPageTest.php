@@ -32,6 +32,10 @@ class ReceiptPageTest extends TestCase
             Account::create(['student_id' => $s->id, 'account_month_id' => $month->id, 'tuition' => $tuition, 'food' => $food, 'total' => $tuition + $food, 'paid' => $paid]);
         }
 
+        // The leftover school links under /receipt are gone.
+        $this->actingAs($admin)->get('/receipt/create')->assertNotFound();
+        $this->actingAs($admin)->post('/receipt/destroy/1')->assertNotFound();
+
         // The old Receipt page opens that month's account, where paid rows have a receipt to download.
         $this->actingAs($admin)->get(route('receipt.index', ['month_filter' => '2026-11']))->assertRedirect(route('account_month.edit', $month));
         $chong = Account::whereHas('student', fn ($q) => $q->where('name', 'Chong'))->firstOrFail();

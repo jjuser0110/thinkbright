@@ -71,10 +71,14 @@
             @php
               $auto = $s->isPaid() ? [] : \App\Support\Statutory::for($s);
               if (! $s->isPaid() && ($typed = \App\Support\SalaryCommission::typed($s->id))) $auto += array_intersect_key(\App\Support\SalaryCommission::auto($s), array_flip($typed));
+              // Joined or left this month: basic by days.
+              [$days, $of] = $s->user?->daysEmployed((int) $s->year, (int) $s->month) ?? [1, 1];
+              if ($days < $of && ! $s->isPaid()) $auto['basic'] = $s->user->basicFor((int) $s->year, (int) $s->month);
+              $left = $s->user && (! $s->user->is_active || $s->user->last_day?->lt(today()));
             @endphp
             <tr class="{{ $s->isPaid() ? 'tb-paid' : '' }}" data-name="{{ \Illuminate\Support\Str::lower($s->user?->name) }}" data-paid="{{ $s->isPaid() ? 1 : 0 }}">
               <td class="tb-stick tb-num text-center text-secondary">{{ $i + 1 }}</td>
-              <td class="tb-stick tb-stick-2">@if ($s->user)<a href="{{ route('user.show', $s->user) }}" class="text-body font-weight-bold">{{ $s->user->name }}</a>@else - @endif</td>
+              <td class="tb-stick tb-stick-2">@if ($s->user)<a href="{{ route('user.show', $s->user) }}" class="text-body font-weight-bold">{{ $s->user->name }}</a>@if ($left) <span class="tb-status tb-status-neutral ms-1">{{ trim(__('Left').' '.$s->user->last_day?->format('d M Y')) }}</span>@endif @else - @endif</td>
               @allbranches<td class="text-secondary">{{ $s->branch?->name }}</td>@endallbranches
               @foreach ($cols as $k => $label)
                 @php $v = (float) $s->{$k}; @endphp
@@ -86,6 +90,7 @@
                   @else
                     <span class="{{ $v ? '' : 'text-secondary' }}">{{ $v ? number_format($v, 2) : '·' }}</span>
                   @endif
+                  @if ($k === 'basic' && $days < $of)<div class="text-xs text-secondary text-nowrap" title="{{ __('Joined or left during a month: the basic salary of that month is paid by days.') }}">{{ __(':days/:of days', ['days' => $days, 'of' => $of]) }}</div>@endif
                 </td>
               @endforeach
               <td class="tb-total">{{ number_format((float) $s->net_pay, 2) }}</td>

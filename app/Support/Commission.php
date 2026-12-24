@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\MakeupLesson;
 use App\Models\OneToOneClass;
 use App\Models\Setting;
@@ -20,6 +21,7 @@ use Illuminate\Support\Collection;
  * Secondary (group) classes: the same per attended student (RM160 / 4 = RM40 x 50% = RM20 for each student there),
  *   to the teacher who taught that day (cover / make-up teacher if any). A student joining for a make-up counts for that class.
  * A cover teacher earns the lesson they covered; a make-up lesson earns its teacher when attended.
+ * After a change of teacher, fee or commission %, lessons before it keep the old one (ClassTermChange).
  * Scheduled lessons in the month that were not completed are listed as "missed" (no commission).
  */
 class Commission
@@ -47,10 +49,10 @@ class Commission
             'teaching' => $teaching, 'handling' => $handling, 'total' => round($teaching + $handling, 2)];
     }
 
-    /** Price of one lesson of the class. */
-    public static function lessonPrice(\Illuminate\Database\Eloquent\Model $class): float
+    /** Price of one lesson of the class (its fee now, or the one it had on $date). */
+    public static function lessonPrice(\Illuminate\Database\Eloquent\Model $class, ?string $date = null): float
     {
-        return round((float) $class->monthly_fee / Setting::oneToOneLessons(), 2);
+        return round((float) ($date ? ClassTermChange::valueOn($class, 'monthly_fee', $date) : $class->monthly_fee) / Setting::oneToOneLessons(), 2);
     }
 
     /** Every completed lesson in the month: date, class, teacher_id, price, commission. */
@@ -66,17 +68,21 @@ class Commission
         $marks = ClassAttendance::allBranches()->where('attendable_type', OneToOneClass::class)
             ->whereIn('status', ClassAttendance::ATTENDED)->whereBetween('date', [$from, $to])->get();
         $classes = OneToOneClass::allBranches()->whereIn('id', $marks->pluck('attendable_id')->unique())->with('student')->get()->keyBy('id');
+        ClassTermChange::preload($classes);
+        $taught = [];
         foreach ($marks as $mark) {
             if (! $class = $classes->get($mark->attendable_id)) continue;
             $date = Carbon::parse($mark->date)->toDateString();
             $cover = $covers->get($class->id.':'.$date);
-            $lessons->push(self::line($class, $date, $cover?->teacher_id ?? $class->teacher_id, $cover ? 'cover' : 'lesson'));
+            $taught[$class->id.':'.$date] = true;
+            $lessons->push(self::line($class, $date, $cover?->teacher_id ?? ClassTermChange::teacherOn($class, $date), $cover ? 'cover' : 'lesson'));
         }
 
         if (\App\Models\SecondaryClass::ready()) {
             $marks = ClassAttendance::allBranches()->with('student')->where('attendable_type', \App\Models\SecondaryClass::class)
                 ->whereIn('status', ClassAttendance::ATTENDED)->whereBetween('date', [$from, $to])->get();
             $groups = \App\Models\SecondaryClass::allBranches()->whereIn('id', $marks->pluck('attendable_id')->unique())->get()->keyBy('id');
+            ClassTermChange::preload($groups);
             $who = [];
             foreach ($marks as $mark) {
                 if ($class = $groups->get($mark->attendable_id)) {
@@ -85,18 +91,22 @@ class Commission
                     $who[$key] ??= (\App\Models\SecondaryMakeup::coverOn($class, $date) ?? \App\Models\SecondaryMakeup::classMakeupOn($class, $date));
                     $m = $who[$key];
                     $kind = $m ? ($m->plan === 'cover' ? 'cover' : 'makeup') : 'secondary';
-                    $lessons->push(self::line($class, $date->toDateString(), (int) ($m?->teacher_id ?? $class->teacher_id), $kind) + ['student' => $mark->student?->name]);
+                    $lessons->push(self::line($class, $date->toDateString(), (int) ($m?->teacher_id ?? ClassTermChange::teacherOn($class, $date)), $kind) + ['student' => $mark->student?->name]);
                 }
             }
         }
 
-        $makeups = MakeupLesson::allBranches()->with('oneToOneClass.student')->where('plan', 'makeup')
+        // Make-up lessons, and covered lessons the cover teacher marked (once only: not if the class's own attendance has it).
+        $makeups = MakeupLesson::allBranches()->with('oneToOneClass.student')->whereIn('plan', ['makeup', 'cover'])
             ->whereIn('attendance', ClassAttendance::ATTENDED)->whereNotNull('teacher_id')
             ->whereBetween('makeup_date', [$from, $to])->get();
+        ClassTermChange::preload($makeups->pluck('oneToOneClass')->filter());
         foreach ($makeups as $m) {
-            if ($m->oneToOneClass) {
-                $lessons->push(self::line($m->oneToOneClass, $m->makeup_date->toDateString(), $m->teacher_id, 'makeup'));
+            $date = $m->makeup_date->toDateString();
+            if (! $m->oneToOneClass || ($m->plan === 'cover' && isset($taught[$m->one_to_one_class_id.':'.$date]))) {
+                continue;
             }
+            $lessons->push(self::line($m->oneToOneClass, $date, $m->teacher_id, $m->plan));
         }
 
         return $lessons->sortBy('date')->values();
@@ -154,10 +164,10 @@ class Commission
 
     private static function line(\Illuminate\Database\Eloquent\Model $class, string $date, int $teacherId, string $kind): array
     {
-        $price = self::lessonPrice($class);
+        $price = self::lessonPrice($class, $date);
 
         return ['date' => $date, 'class' => $class, 'teacher_id' => $teacherId, 'kind' => $kind,
-            'price' => $price, 'commission' => round($price * (float) $class->commission_percent / 100, 2)];
+            'price' => $price, 'commission' => round($price * (float) ClassTermChange::valueOn($class, 'commission_percent', $date) / 100, 2)];
     }
 
     private static function range(int $year, int $month): array

@@ -335,6 +335,12 @@ class SecondaryClassTest extends TestCase
         }
 
         $this->actingAs($this->amy)->get('/attendance/secondary/'.$class->id.'/2027-03-03')->assertOk()->assertSee('Ali')->assertSee('Bob');
+        // 9:00: the class starts at 16:00.
+        $this->get('/attendance/secondary/'.$class->id.'/2027-03-03')->assertSee('Attended / Absent from 16:00')->assertDontSee('Everyone attended');
+        $this->post('/attendance/secondary/'.$class->id.'/2027-03-03', ['status' => [$ali->id => 'present', $bob->id => 'leave']])->assertSessionHas('error');
+        $this->assertSame(0, ClassAttendance::count());
+        Carbon::setTestNow('2027-03-03 16:00');
+        $this->get('/attendance/secondary/'.$class->id.'/2027-03-03')->assertSee('Everyone attended');
         $this->post('/attendance/secondary/'.$class->id.'/2027-03-03', ['status' => [$ali->id => 'present', $bob->id => 'absent']])->assertRedirect();
         $this->assertSame(2, ClassAttendance::where('attendable_type', SecondaryClass::class)->count());
 
@@ -355,7 +361,7 @@ class SecondaryClassTest extends TestCase
         $this->get('/secondary')->assertForbidden();
         // Admin: 1-to-1 and Secondary are separate tabs.
         $this->actingAs($this->admin)->get('/attendance?month=2027-03')->assertOk()->assertDontSee('Maths (Secondary')->assertSee('type=secondary', false);
-        $this->get('/attendance?month=2027-03&type=secondary')->assertOk()->assertSee('Maths')->assertSee('Form 1');
+        $this->get('/attendance?month=2027-03&type=secondary&show=all')->assertOk()->assertSee('Maths')->assertSee('Form 1');
     }
 
     public function test_classes_of_another_branch_are_hidden(): void

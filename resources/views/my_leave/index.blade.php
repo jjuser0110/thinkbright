@@ -35,6 +35,13 @@
                 <input class="form-check-input" type="checkbox" id="half_day" name="half_day" value="1" @checked(old('half_day'))>
                 <label class="form-check-label" for="half_day">{{ __('Half day (single date only)') }}</label>
               </div>
+              @if (\App\Models\LeaveApplication::knowsHalves())
+                <select class="form-select mt-2" id="half" name="half" aria-label="{{ __('Morning or afternoon') }}" hidden disabled>
+                  @foreach (\App\Models\LeaveApplication::HALVES as $key => $label)
+                    <option value="{{ $key }}" @selected(old('half') === $key)>{{ __($label) }}</option>
+                  @endforeach
+                </select>
+              @endif
               <p class="text-xs text-secondary mb-0" id="days-preview"></p>
             </div>
             <div class="col-12">
@@ -111,16 +118,18 @@
 
 @push('scripts')
 <script>
-  // Preview the number of working days (Mon–Fri) the application will use.
+  // Preview the days the application will use: Mon–Fri, and a weekend day with a class.
   (function () {
     var s = document.getElementById('start_date'), e = document.getElementById('end_date'), h = document.getElementById('half_day'), out = document.getElementById('days-preview');
+    var half = document.getElementById('half'), weekend = @json($weekendDays);   // 6 = Saturday, 7 = Sunday
     function update() {
+      if (half) { half.hidden = half.disabled = !h.checked; }
       if (s.value && !e.value) e.value = s.value;
       if (!s.value || !e.value) { out.textContent = ''; return; }
       var d = new Date(s.value + 'T00:00:00'), end = new Date(e.value + 'T00:00:00'), n = 0;
-      while (d <= end) { var w = d.getDay(); if (w !== 0 && w !== 6) n++; d.setDate(d.getDate() + 1); }
+      while (d <= end) { var w = d.getDay(); if ((w !== 0 && w !== 6) || weekend.indexOf(w || 7) !== -1) n++; d.setDate(d.getDate() + 1); }
       if (h.checked && s.value === e.value && n === 1) n = 0.5;
-      out.textContent = @json(__('Working days (Mon–Fri):')) + ' ' + n;
+      out.textContent = @json(__('Days of leave used:')) + ' ' + n;
     }
     [s, e, h].forEach(function (el) { el.addEventListener('change', update); });
     update();

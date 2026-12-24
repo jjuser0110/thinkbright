@@ -26,6 +26,9 @@ class SecondaryClass extends Model
 
     protected $casts = ['monthly_fee' => 'decimal:2', 'commission_percent' => 'decimal:2', 'start_date' => 'date', 'end_date' => 'date', 'is_active' => 'boolean', 'capacity' => 'integer', 'day' => 'integer'];
 
+    /** First day of a new teacher, fee or commission % (Y-m-d; not saved here, see ClassTermChange). */
+    public ?string $changeFrom = null;
+
     /** False until the database update has run. */
     public static function ready(): bool
     {
@@ -41,6 +44,7 @@ class SecondaryClass extends Model
         $refresh = fn (SecondaryClass $class) => $class->enrolments()->allBranches()->with('student')->get()
             ->each(fn ($e) => $e->student && \App\Support\BillRefresh::student($e->student));
         static::updating(fn (SecondaryClass $c) => ClassScheduleChange::remember($c));
+        static::updating(fn (SecondaryClass $c) => ClassTermChange::remember($c));
         static::saved(fn ($c) => $c->wasRecentlyCreated || ! $c->wasChanged(['monthly_fee', 'start_date', 'end_date', 'is_active', 'day']) ? null : $refresh($c));
         // Each place is ended with its own delete, so the bills follow.
         static::deleting(fn (SecondaryClass $c) => $c->enrolments()->allBranches()->get()->each->delete());

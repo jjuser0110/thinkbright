@@ -25,6 +25,7 @@
           <dt class="col-5">{{ __('Contact') }}</dt><dd class="col-7">@if ($user->contact)<a href="tel:{{ $user->contact }}">{{ $user->contact }}</a>@else - @endif</dd>
           @if ($user->ic)<dt class="col-5">{{ __('IC') }}</dt><dd class="col-7">{{ $user->ic }}</dd>@endif
           @if ($user->join_date)<dt class="col-5">{{ __('Join date') }}</dt><dd class="col-7">{{ $user->join_date->format('d M Y') }}</dd>@endif
+          @if ($user->last_day)<dt class="col-5">{{ __('Last day of work') }}</dt><dd class="col-7">{{ $user->last_day->format('d M Y') }}</dd>@endif
           @if ($user->bank_account)<dt class="col-5">{{ __('Bank account no.') }}</dt><dd class="col-7">{{ trim(($user->bank?->name ?? '').' '.$user->bank_account) }}</dd>@endif
           <dt class="col-5">{{ __('Handling teacher') }}</dt><dd class="col-7">{{ $user->handlingTeacher?->name ?? '-' }}@if ($user->handlingTeacher && \App\Support\Statutory::canSet(auth()->user(), $user)) · {{ round(\App\Support\Commission::handlingPercent($user), 2) }}%@endif</dd>
           <dt class="col-5">{{ __('Status') }}</dt><dd class="col-7 mb-0"><x-status :value="$user->is_active ? 'active' : 'inactive'" :label="$user->is_active ? __('Active') : __('Inactive')" /></dd>

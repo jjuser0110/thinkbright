@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\TransportList;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Admin: drivers, who picks up which student (assignments), and the daily pickup list. */
@@ -179,19 +180,33 @@ class TransportController extends Controller
 
     public function edit(TransportAssignment $assignment)
     {
-        return view('transport.form', $this->formData($assignment));
+        $data = $this->formData($assignment);
+        // The whole trip is edited together: its students are ticked.
+        $data['members'] = $assignment->sameTrip()->whereIn('student_id', $data['students']->pluck('id'))->values();
+
+        return view('transport.form', $data);
     }
 
+    /** A trip: the change goes to every ticked student; a newly ticked one is added, one no longer ticked is taken off. */
     public function update(Request $request, TransportAssignment $assignment)
     {
-        $request->validate(['student_id' => ['required', Rule::exists('students', 'id')]]);
+        $request->validate(['student_ids' => ['required', 'array', 'min:1'], 'student_ids.*' => ['integer', Rule::exists('students', 'id')],
+            'members' => ['nullable', 'array'], 'members.*' => ['integer']], [], ['student_ids' => __('Students')]);
         $data = $this->validated($request);
-        $assignment->fill(['student_id' => (int) $request->input('student_id'),
-            'school_id' => $data['school_id'] ?? Student::find($request->input('student_id'))?->school_id] + $data);
-        $this->stopOverlaps(collect([$assignment]));
-        $assignment->save();
+        $ids = collect($request->input('student_ids'))->map(fn ($id) => (int) $id)->unique();
+        // Only the rows shown on the form: not one added by somebody else since, nor a student who has left (no tick-box).
+        $members = TransportAssignment::with('student')->whereIn('id', $request->input('members', []))->get();
+        [$kept, $off] = $members->partition(fn ($a) => $ids->contains((int) $a->student_id));
+        $rows = $kept->concat($ids->diff($kept->pluck('student_id'))->map(fn ($id) => new TransportAssignment(['student_id' => $id])))
+            ->each(fn ($a) => $a->fill(['school_id' => $data['school_id'] ?? Student::find($a->student_id)?->school_id] + $data));
+        $this->stopOverlaps($rows);
+        DB::transaction(function () use ($rows, $off) {
+            $rows->each->save();
+            $off->each->delete();
+        });
 
-        return redirect()->route('transport.index')->with('success', __('Transport assignment saved.'));
+        return redirect()->route('transport.index')->with('success', __('Transport saved for :count student(s).', ['count' => $rows->count()]))
+            ->with('warning', $off->isNotEmpty() ? __('Taken off this pickup: :list.', ['list' => $off->map(fn ($a) => $a->student?->name)->implode(', ')]) : null);
     }
 
     public function destroy(TransportAssignment $assignment)

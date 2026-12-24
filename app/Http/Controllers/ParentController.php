@@ -9,6 +9,7 @@ use App\Models\MakeupLesson;
 use App\Models\Student;
 use App\Models\StudentLeave;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** What a parent sees: each child's timetable, attendance, bills, and leave. */
 class ParentController extends Controller
@@ -43,7 +44,9 @@ class ParentController extends Controller
             'makeups' => MakeupLesson::allBranches()->with(['teacher', 'oneToOneClass'])->where('student_id', $child->id)
                 ->where('status', 'scheduled')->whereDate('makeup_date', '>=', now()->toDateString())->orderBy('makeup_date')->get(),
             'attendance' => $attendance->sortByDesc(fn ($a) => $a['date']->format('Y-m-d'))->values(),
-            'bills' => Account::allBranches()->with('month')->where('student_id', $child->id)->get()
+            // A bill shows once it is marked Sent (or paid): before that the amount may still change.
+            'bills' => Account::allBranches()->with('month')->where('student_id', $child->id)
+                ->where(fn ($q) => $q->whereNotNull('sent')->orWhereNotNull('paid'))->get()
                 ->filter(fn ($b) => $b->month)->sortByDesc(fn ($b) => sprintf('%04d%02d', $b->month->year, $b->month->month))->take(12)->values(),
             'comments' => ($comments = \App\Models\StudentComment::forStudent($child->id, request()->boolean('older_comments')))[0],
             'olderComments' => $comments[1],
@@ -101,8 +104,7 @@ class ParentController extends Controller
         }
         if (! $leave->coversOneToOne()) $teacherIds = collect();
         $teachers = \App\Models\User::allBranches()->whereIn('id', $teacherIds)->where('is_active', 1)->get();
-        $admins = \App\Models\User::adminsOfBranch($child->branch_id)->where('is_active', 1)->get()
-            ->merge(\App\Models\User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
+        $admins = self::adminsFor($child);
         foreach ($teachers as $t) $t->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
         foreach ($admins as $a) $a->notify(new \App\Notifications\StudentLeaveApplied($leave, route('dashboard')));
 
@@ -126,10 +128,26 @@ class ParentController extends Controller
             return back()->with('error', __('This leave has already started. Please contact the centre.'));
         }
 
-        $leave->unmarkAttendance();
-        $leave->delete();
+        $makeups = DB::transaction(function () use ($leave) {
+            $leave->unmarkAttendance();
+            $leave->delete();
+
+            return $leave->cancelMakeups();
+        });
+        // The admins, and the teachers whose make-up is off, are told.
+        $teachers = \App\Models\User::allBranches()->whereIn('id', $makeups['teachers'])->where('is_active', 1)->get();
+        foreach (self::adminsFor($child)->concat($teachers)->unique('id') as $u) {
+            $u->notify(new \App\Notifications\StudentLeaveCancelled($leave, $makeups['cancelled'], $makeups['kept']));
+        }
 
         return redirect()->to(route('parent.home', ['child' => $child->id]).'#leave')->with('success', __('Leave cancelled.'));
+    }
+
+    /** The admins of the child's branch and every Super Admin. */
+    private static function adminsFor(Student $child): \Illuminate\Support\Collection
+    {
+        return \App\Models\User::adminsOfBranch($child->branch_id)->where('is_active', 1)->get()
+            ->merge(\App\Models\User::allBranches()->where('role', 'superadmin')->where('is_active', 1)->get());
     }
 
     /** One of the logged-in parent's own children, or 404. */

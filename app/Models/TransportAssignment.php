@@ -85,6 +85,16 @@ class TransportAssignment extends Model
             ->filter(fn ($o) => array_intersect(array_map('intval', $o->days ?? []), array_map('intval', $this->days ?? [])));
     }
 
+    /** This assignment and those of other students on the same trip: same driver, school, time, days, week and note. */
+    public function sameTrip(): \Illuminate\Support\Collection
+    {
+        $days = fn ($a) => collect($a->days)->map(fn ($d) => (int) $d)->sort()->values()->all();
+
+        return static::where('driver_id', $this->driver_id)->where('teacher_id', $this->teacher_id)->where('school_id', $this->school_id)
+            ->where('pickup_time', $this->pickup_time)->where('week_start', $this->week_start?->toDateString())->where('branch_id', $this->branch_id)->get()
+            ->filter(fn ($a) => $a->is($this) || ($days($a) === $days($this) && (string) $a->note === (string) $this->note));
+    }
+
     public function daysLabel(): string
     {
         return collect($this->days)->sort()->map(fn ($d) => __(substr(OneToOneClass::DAYS[(int) $d] ?? '', 0, 3)))->implode(', ');

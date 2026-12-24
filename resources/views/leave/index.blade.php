@@ -54,7 +54,7 @@
               <td class="text-sm text-nowrap">{{ $a->dateRange() }}
                 @if (in_array($a->status, ['pending', 'approved'], true))
                   {{-- 1-to-1 lessons this teacher has on those days: they go to the make-up list once approved. --}}
-                  @php $hit = \App\Models\MakeupLesson::lessonsDuring($a->user_id, $a->start_date, $a->end_date); @endphp
+                  @php $hit = $a->oneToOneLessons(); @endphp
                   @if ($hit)
                     <details class="mt-1">
                       <summary class="text-xs text-warning">{{ trans_choice(':count 1-to-1 lesson affected|:count 1-to-1 lessons affected', count($hit)) }}</summary>
@@ -90,6 +90,12 @@
                     <input type="text" name="admin_remarks" class="form-control form-control-sm" placeholder="{{ __('Remark (optional)') }}" aria-label="{{ __('Remark') }}">
                     <button type="submit" formaction="{{ route('leave.approve', $a) }}" class="btn btn-sm btn-primary mb-0 text-nowrap" title="{{ __('Approve') }}"><i class="fa-solid fa-check me-1"></i>{{ __('Approve') }}</button>
                     <button type="submit" formaction="{{ route('leave.reject', $a) }}" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" title="{{ __('Reject') }}"><i class="fa-solid fa-xmark me-1"></i>{{ __('Reject') }}</button>
+                  </form>
+                @elseif ($a->status === 'approved')
+                  <form method="POST" action="{{ route('leave.cancel', $a) }}" class="d-flex gap-1 align-items-center" data-confirm="{{ __('Cancel this approved leave? The days go back to the teacher.') }}">
+                    @csrf
+                    <input type="text" name="admin_remarks" class="form-control form-control-sm" placeholder="{{ __('Remark (optional)') }}" aria-label="{{ __('Remark') }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger mb-0 text-nowrap"><i class="fa-solid fa-rotate-left me-1"></i>{{ __('Cancel leave') }}</button>
                   </form>
                 @endif
               </td>

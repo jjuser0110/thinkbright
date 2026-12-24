@@ -11,8 +11,8 @@
               <div class="row g-3">
                 @include('branch._field', ['class' => 'col-md-6'])
                 <div class="col-md-6">
-                <label class="form-label" for="month">Account Month</label>
-                <input type="month" class="form-control" id="month" name="month" >
+                <label class="form-label tb-required" for="month">{{ __('Account Month') }}</label>
+                <input type="month" class="form-control" id="month" name="month" value="{{ old('month') }}" required>
                 </div>
                 <div class="col-md-6">
                 <label class="form-label" for="duplicate_from">Duplicate From</label>

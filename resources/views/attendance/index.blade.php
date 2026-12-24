@@ -9,11 +9,11 @@
 @section('body')
 @php
   // 1-to-1: one mark per lesson. Secondary: one mark per student in each lesson.
-  $attStatus = $type === 'secondary' ? $rows->flatMap(fn ($r) => $r['marked']->pluck('status')) : $rows->map(fn ($r) => $r['marked']->first()?->status);
-  $attTotal = $type === 'secondary' ? $attStatus->count() : $rows->count();
+  $attStatus = $type === 'secondary' ? $all->flatMap(fn ($r) => $r['marked']->pluck('status')) : $all->map(fn ($r) => $r['marked']->first()?->status);
+  $attTotal = $type === 'secondary' ? $attStatus->count() : $all->count();
   $attN = fn (array $st) => $attStatus->filter(fn ($v) => in_array($v, $st, true))->count();
 @endphp
-<x-page-header :title="__('Attendance')" :subtitle="($type === 'secondary' ? __('Secondary classes') : __('1-to-1 classes')).' · '.__($month->format('F')).' '.$month->format('Y').' · '.__(':n lesson(s)', ['n' => $rows->count()]).($notMarked ? ' · '.__(':count not marked', ['count' => $notMarked]) : '')" />
+<x-page-header :title="__('Attendance')" :subtitle="($type === 'secondary' ? __('Secondary classes') : __('1-to-1 classes')).' · '.__($month->format('F')).' '.$month->format('Y').' · '.__(':n lesson(s)', ['n' => $all->count()]).($notMarked ? ' · '.__(':count not marked', ['count' => $notMarked]) : '')" />
 
 {{-- Summary pills (same as daycare attendance). --}}
 <div class="tb-att-pills">
@@ -71,8 +71,12 @@
                 <td class="text-sm text-nowrap" data-order="{{ $r['date']->format('Y-m-d') }}{{ $r['class']->start_time }}">{{ $r['date']->format('d M') }} <span class="text-xs text-secondary">{{ __($r['date']->format('D')) }}</span><br><span class="text-xs text-secondary">{{ $r['class']->timeRange() }}</span></td>
                 <td class="text-sm">{{ $r['class']->subject }}@include('layouts.partials.makeup_tag', ['makeup' => $r['makeup'] ?? null])<span class="tb-att-sub">{{ $r['class']->teacher?->name ?? '-' }}</span></td>
                 <td class="text-sm" data-order="{{ $r['marked']->isEmpty() ? 0 : 1 }}">
-                  @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $m, 'back' => request()->fullUrl()])
-                  @if ($m)<span class="tb-att-sub" title="{{ __('Last updated') }}">{{ $m->updated_at?->format('d M H:i') }} · {{ $m->markedBy?->name }}</span>@endif
+                  @if (($r['makeup'] ?? null) instanceof \App\Models\MakeupLesson)
+                    @include('attendance._makeup_quick', ['makeup' => $r['makeup']])
+                  @else
+                    @include('attendance._quick', ['class' => $r['class'], 'date' => $r['date'], 'mark' => $m, 'back' => request()->fullUrl()])
+                  @endif
+                  @if ($m)<span class="tb-att-sub" title="{{ __('Last updated') }}">{{ $m->updated_at?->format('d M H:i') }}@if ($m->markedBy) · {{ $m->markedBy->name }}@endif</span>@endif
                 </td>
               </tr>
             @endforeach
@@ -109,6 +113,7 @@
     </div>
   </div>
 </div>
-@include('layouts.partials.datatables', ['table' => '#att-sessions', 'options' => ['order' => [[1, 'desc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No classes in this month.')]]])
+@include('layouts.partials.datatables', ['table' => '#att-sessions', 'options' => ['order' => [[1, 'desc']], 'pageLength' => 25, 'language' => ['emptyTable' => $show === 'not_marked' && $all->isNotEmpty() ? __('All done') : __('No classes in this month.')]]])
 @include('layouts.partials.datatables', ['table' => '#att-students', 'options' => ['order' => [[1, 'asc']], 'pageLength' => 25, 'language' => ['emptyTable' => __('No attendance marked in this month.')]]])
+@include('layouts.partials.keep_scroll')
 @endsection

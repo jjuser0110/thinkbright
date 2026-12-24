@@ -91,19 +91,27 @@
                 @elseif ($m->plan === 'makeup' && $m->apply_month)<br><span class="text-xs text-info">{{ __('Replacement in :month', ['month' => $m->apply_month]) }}</span>@endif
               </td>
               <td class="text-sm"><span class="tb-pill tb-pill-mu-{{ $m->status }}">{{ $m->statusLabel() }}</span>
-                @if ($m->attendance === 'present')<br><span class="text-xs text-success">{{ __('Student came') }}</span>@endif
+                @if ($m->attendance === 'present')<br><span class="text-xs text-success">{{ __('Student came') }}@if ($m->markedBy) · {{ $m->markedBy->name }}@endif</span>
+                @elseif ($m->status === 'done')<br><span class="text-xs text-warning">{{ __('Attendance not marked: no commission yet. Press Undo done, then mark it.') }}</span>@endif
               </td>
               <td class="text-end text-nowrap">
                 <a href="{{ route('makeup.edit', $m) }}" class="btn btn-sm mb-0 {{ $m->status === 'waiting' ? 'btn-primary' : 'btn-outline-secondary' }}">
                   @if ($m->status === 'waiting')<i class="fa-solid fa-plus me-1"></i>@endif{{ $m->status === 'waiting' ? __('Arrange') : __('Change') }}
                 </a>
-                @if (in_array($m->status, ['scheduled', 'done'], true))
+                @if ($m->status === 'done' || ($m->status === 'scheduled' && $m->canBeMarked()))
                   <form method="POST" action="{{ route('makeup.done', $m) }}" class="d-inline">
                     @csrf
                     <button type="submit" class="btn btn-sm mb-0 {{ $m->status === 'done' ? 'btn-outline-secondary' : 'bg-gradient-success' }}">
-                      {{ $m->status === 'done' ? __('Undo done') : __('Mark done') }}
+                      {{ $m->status === 'done' ? __('Undo done') : __('Student came') }}
                     </button>
                   </form>
+                  @if ($m->status === 'scheduled')
+                    <form method="POST" action="{{ route('makeup.attend', $m) }}" class="d-inline">
+                      @csrf
+                      <input type="hidden" name="attendance" value="absent">
+                      <button type="submit" class="btn btn-sm mb-0 btn-outline-danger">{{ __('Did not come') }}</button>
+                    </form>
+                  @endif
                 @endif
               </td>
             </tr>
@@ -118,4 +126,5 @@
   </div>
 </div>
 @include('layouts.partials.datatables', ['table' => '#makeup-table', 'options' => ['order' => [], 'columnDefs' => [['orderable' => false, 'targets' => -1]], 'language' => ['emptyTable' => __('Nothing here.')]]])
+@include('layouts.partials.keep_scroll')
 @endsection

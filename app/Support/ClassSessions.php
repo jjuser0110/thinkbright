@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\OneToOneClass;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -32,6 +33,26 @@ class ClassSessions
         return $sessions->sortBy(fn ($s) => $s['date']->format('Y-m-d').' '.$s['class']->start_time)->values();
     }
 
+    /** Only the sessions of days this teacher had the class (it may have changed teacher since). */
+    public static function ofTeacher(Collection $sessions, int $teacherId): Collection
+    {
+        return $sessions->filter(fn ($s) => ClassTermChange::teacherOn($s['class'], $s['date']) === $teacherId)->values();
+    }
+
+    /**
+     * Before saving a class switched off: a class that is not Active is not billed, so one that has met this
+     * month would lose its whole fee. It is ended with an End date instead.
+     */
+    public static function stopSwitchOffMidMonth(\Illuminate\Database\Eloquent\Model $class): void
+    {
+        if ($class->is_active || ! $class->getOriginal('is_active')) {
+            return;
+        }
+        if (self::between([$class], today()->startOfMonth(), today())->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['is_active' => __('This class had lessons this month. Switched off, its fee for the whole month leaves the bill. Keep it Active and set an End date instead.')]);
+        }
+    }
+
     /** The weekday (ISO) the class met on that date: its old day before a change of day (ClassScheduleChange). */
     public static function dayOn(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): int
     {
@@ -48,6 +69,29 @@ class ClassSessions
         }
 
         return (! $class->start_date || $class->start_date->lte($date)) && (! $class->end_date || $class->end_date->gte($date));
+    }
+
+    /** How many days back a teacher may mark or change attendance; older lessons are the admin's. */
+    public const TEACHER_DAYS = 7;
+
+    /** True when the lesson is too old for this user to mark or change (attendance sets the commission). */
+    public static function closedFor(\App\Models\User $user, CarbonInterface $date): bool
+    {
+        return ! $user->isAdmin() && $date->lt(today()->subDays(self::TEACHER_DAYS));
+    }
+
+    /** True once a lesson of that day and time has begun: only then can it be Attended or Absent. */
+    public static function begun(CarbonInterface $date, ?string $startTime): bool
+    {
+        return $date->isToday() ? (! $startTime || now()->gte(today()->setTimeFromTimeString($startTime))) : $date->isPast();
+    }
+
+    /** The time the class starts on that date (a whole-class make-up day has its own time). */
+    public static function startOn(\Illuminate\Database\Eloquent\Model $class, CarbonInterface $date): ?string
+    {
+        $makeup = $class instanceof \App\Models\SecondaryClass && ! self::meetsOn($class, $date) ? \App\Models\SecondaryMakeup::classMakeupOn($class, $date) : null;
+
+        return $makeup->start_time ?? $class->start_time;
     }
 
     /**
@@ -75,13 +119,13 @@ class ClassSessions
      */
     public static function recentFor(int $teacherId, int $days = 7): Collection
     {
-        $classes = OneToOneClass::with('student')->where('is_active', true)->where('teacher_id', $teacherId)->get()
-            ->concat(\App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::where('is_active', true)->where('teacher_id', $teacherId)->get() : []);
+        $classes = ClassTermChange::whereTaughtBy(OneToOneClass::with('student'), $teacherId)->where('is_active', true)->get()
+            ->concat(\App\Models\SecondaryClass::ready() ? ClassTermChange::whereTaughtBy(\App\Models\SecondaryClass::query(), $teacherId)->where('is_active', true)->get() : []);
         // Days the teacher was on approved leave are left out (the cover / make-up teacher marks those).
         $leave = \App\Models\LeaveApplication::allBranches()->where('user_id', $teacherId)->where('status', 'approved')
             ->whereDate('end_date', '>=', today()->subDays($days))->whereDate('start_date', '<=', today())->get();
-        $sessions = self::between($classes, today()->subDays($days), today())
-            ->reject(fn ($s) => $leave->contains(fn ($l) => $s['date']->between($l->start_date, $l->end_date)))->values();
+        $sessions = self::ofTeacher(self::between($classes, today()->subDays($days), today()), $teacherId)
+            ->reject(fn ($s) => $leave->contains(fn ($l) => $l->coversLesson($s['date'], $s['class']->start_time, $s['class']->end_time)))->values();
         // Secondary: lessons moved / covered, and the make-up and cover lessons this teacher teaches.
         $sessions = \App\Models\SecondaryMakeup::adjust($sessions, $teacherId, today()->subDays($days), today());
         $marks = self::marks($sessions);

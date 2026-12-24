@@ -68,6 +68,17 @@
                 <option value="0" @selected(old('is_active', $s->is_active ?? 1) == 0)>{{ __('Inactive') }}</option>
               </select>
             </div>
+            {{-- Leaving with bills already made for later months: cancel them or keep them (shown when Inactive is chosen). --}}
+            @if ($s && $s->is_active && $laterBills->isNotEmpty())
+              <div class="col-md-8" id="later-bills" hidden>
+                <label class="form-label" for="later_bills">{{ __('Unpaid bills after this month') }}</label>
+                <select class="form-select" id="later_bills" name="later_bills" disabled>
+                  <option value="cancel" @selected(old('later_bills') !== 'keep')>{{ __('Cancel them') }}</option>
+                  <option value="keep" @selected(old('later_bills') === 'keep')>{{ __('Keep them') }}</option>
+                </select>
+                <div class="tb-help">{{ implode(', ', \App\Support\StudentStatus::billNames($laterBills)) }}</div>
+              </div>
+            @endif
           </div>
         </div>
       </div>
@@ -267,6 +278,14 @@
     box.addEventListener('change', function () { update(); if (box.checked && !price.value) price.focus(); });
     update();
   });
+  // Made Inactive: ask about the unpaid bills of later months.
+  (function () {
+    var box = document.getElementById('later-bills'), status = document.getElementById('is_active');
+    if (!box) return;
+    function update() { box.hidden = status.value !== '0'; box.querySelector('select').disabled = box.hidden; }
+    status.addEventListener('change', update);
+    update();
+  })();
   // Bath & Lunch together with Lunch or Bath: charged for both.
   (function () {
     var both = document.getElementById('bath_lunch');

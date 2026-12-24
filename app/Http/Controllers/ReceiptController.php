@@ -174,7 +174,6 @@ class ReceiptController extends Controller
             $item[] = ['item_name' => 'Credit (deductions carried)', 'cost' => number_format(-$credit, 2, '.', '')];
             $total -= $credit;
         }
-        $f = new NumberFormatter("en", NumberFormatter::SPELLOUT);
 
         $dateee = date_create($account->month->year."/".$account->month->month."/01");
         $getMonthWord = date_format($dateee,"M");
@@ -186,41 +185,18 @@ class ReceiptController extends Controller
             'date_print'=>$now->format('Y-m-d'),
             'item'=>$item,
             'total'=>$total,
-            'total_english' =>'RINGGIT MALAYSIA '.strtoupper($f->format($total)).' ONLY',
+            'total_english' =>self::inWords((float) $total),
         ];
 
         return [$invoice_data, $field];
     }
 
-    public function create()
+    /** RM470.40 => "RINGGIT MALAYSIA FOUR HUNDRED SEVENTY AND CENTS FORTY ONLY" */
+    public static function inWords(float $amount): string
     {
-        return view('school.create');
-    }
+        $f = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+        [$ringgit, $sen] = [intdiv($all = (int) round($amount * 100), 100), $all % 100];
 
-    public function store(Request $request)
-    {
-        School::create($request->all());
-        
-        return redirect()->route('school.index');
+        return 'RINGGIT MALAYSIA '.strtoupper($f->format($ringgit)).($sen ? ' AND CENTS '.strtoupper($f->format($sen)) : '').' ONLY';
     }
-
-    public function edit(School $school)
-    {
-        return view('school.create')->with('school',$school);
-    }
-
-    public function update(Request $request, School $school)
-    {
-        $school->update($request->all());
-        
-        return redirect()->route('school.index');
-    }
-
-    public function destroy(School $school)
-    {
-        $school->delete();
-
-        return redirect()->route('school.index');
-    }
-   
 }

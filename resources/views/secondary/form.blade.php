@@ -108,6 +108,7 @@
               <input type="text" inputmode="decimal" autocomplete="off" class="form-control tb-num" id="commission_percent" name="commission_percent" value="{{ old('commission_percent', $class->commission_percent !== null ? rtrim(rtrim(number_format((float) $class->commission_percent, 2, '.', ''), '0'), '.') : '') }}" required>
               <div class="tb-help">{{ __('For each student who attends: fee / :n lessons x this %.', ['n' => $lessons]) }}</div>
             </div>
+            @include('one_to_one._change_from')
           </div>
         </div>
       </div>

@@ -5,9 +5,11 @@ namespace App\Support;
 use App\Models\LeaveApplication;
 use App\Models\MakeupLesson;
 use App\Models\OneToOneClass;
+use App\Models\SecondaryClass;
+use App\Models\SecondaryMakeup;
 use Carbon\Carbon;
 
-/** Which teachers are taken on one date and time, and why (class, make-up or leave). */
+/** Which teachers are taken on one date and time, and why (1-to-1 or secondary class, make-up or leave). */
 class TeacherBusy
 {
     /** @return array<int, string> teacher id => reason */
@@ -20,7 +22,7 @@ class TeacherBusy
         $busy = [];
 
         $leaves = LeaveApplication::where('status', 'approved')->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->get();
-        foreach ($leaves as $l) {
+        foreach ($leaves->filter(fn ($l) => $l->coversLesson($date, $start, $end)) as $l) {
             $busy[$l->user_id] = __('On leave');
         }
 
@@ -39,6 +41,17 @@ class TeacherBusy
         foreach ($makeups as $m) {
             if ($m->teacher_id && $m->start_time && $overlaps($m->start_time, $m->end_time)) {
                 $busy[$m->teacher_id] ??= __('Make-up').' '.$m->timeRange().' '.$m->oneToOneClass?->subject.' · '.$m->student?->name;
+            }
+        }
+
+        // Secondary classes that day, with whole-class make-ups and covers (then the make-up / cover teacher is taken).
+        if (SecondaryClass::ready()) {
+            $sessions = ClassSessions::between(SecondaryClass::where('is_active', true)->get(), $date, $date);
+            foreach (SecondaryMakeup::adjust($sessions, null, $date, $date) as $s) {
+                $class = $s['class'];
+                if ($overlaps($class->start_time, $class->end_time)) {
+                    $busy[(int) (($s['makeup'] ?? null)?->teacher_id ?? $class->teacher_id)] ??= $class->timeRange().' '.$class->subject.' · '.$class->levelName();
+                }
             }
         }
 

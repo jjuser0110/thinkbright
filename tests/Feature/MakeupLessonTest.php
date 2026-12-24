@@ -25,6 +25,7 @@ class MakeupLessonTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(now()->setTime(23, 0));   // Ali's lesson below has just started
         $this->branch = Branch::orderBy('id')->first();
         $this->admin = $this->user('admin');
         $this->teacher = $this->user('teacher');
@@ -188,6 +189,85 @@ class MakeupLessonTest extends TestCase
         $lesson->refresh();
         $this->assertSame('done', $lesson->status);
         $this->assertSame('present', $lesson->attendance);
+    }
+
+    public function test_makeup_and_cover_lessons_are_marked_on_the_attendance_page(): void
+    {
+        $this->leave();
+        $this->actingAs($this->admin)->get(route('makeup.index'));
+        $lesson = MakeupLesson::orderBy('missed_date')->first();
+        $this->travelTo($lesson->missed_date->copy()->setTime(23, 30));
+        $page = route('attendance.index', ['month' => $lesson->missed_date->format('Y-m'), 'show' => 'all']);
+        $own = route('attendance.save', ['one-to-one', $lesson->one_to_one_class_id, $lesson->missed_date->toDateString()]);
+        $mark = route('makeup.attend', $lesson->id);
+        $this->get($page)->assertSee($own)->assertDontSee($mark);
+
+        // Covered: one row, the cover teacher's.
+        $this->put(route('makeup.update', $lesson), ['plan' => 'cover', 'teacher_id' => $this->cover->id])->assertSessionHasNoErrors();
+        $this->get($page)->assertSee($mark)->assertDontSee($own);
+        $this->actingAs($this->cover)->get($page)->assertSee($mark);
+        $this->actingAs($this->teacher)->get($page)->assertDontSee($mark)->assertDontSee($own);
+
+        // A wrong Absent can be changed to Attended, and back.
+        $this->actingAs($this->cover)->post($mark, ['attendance' => 'absent']);
+        $this->get($page)->assertSee($mark);
+        $this->post($mark, ['attendance' => 'present']);
+        $this->assertSame(['cover', 'done', 'present'], array_values($lesson->fresh()->only(['plan', 'status', 'attendance'])));
+        $lines = fn () => \App\Support\Commission::completedLessons($lesson->missed_date->year, $lesson->missed_date->month)->where('teacher_id', $this->cover->id);
+        $this->assertCount(1, $lines());
+        $this->travel(1)->days();   // marked: the dashboard does not ask for it
+        $before = $this->actingAs($this->admin)->get(route('dashboard'))->viewData('notMarked');
+        $lesson->refresh()->update(['attendance' => null, 'status' => 'scheduled']);
+        $this->assertSame($before + 1, $this->get(route('dashboard'))->viewData('notMarked'));
+        $lesson->update(['attendance' => 'present', 'status' => 'done']);
+        $this->travel(-1)->days();
+        $this->actingAs($this->cover);
+        $this->post($mark, ['attendance' => 'absent']);
+        $this->assertSame('waiting', $lesson->fresh()->status);
+        $this->assertCount(0, $lines());
+
+        // Made up on another day: listed on that day, once it has come.
+        $day = $lesson->missed_date->copy()->addDay();
+        $this->actingAs($this->admin)->put(route('makeup.update', $lesson), ['plan' => 'makeup', 'teacher_id' => $this->cover->id,
+            'makeup_date' => $day->toDateString(), 'start_time' => '08:15', 'end_time' => '09:15', 'confirm_clash' => 1])->assertSessionHasNoErrors();
+        $page = route('attendance.index', ['month' => $day->format('Y-m')]);
+        $this->get($page)->assertDontSee($mark);
+        $this->travelTo($day->copy()->setTime(12, 0));
+        $this->get($page)->assertSee($mark)->assertSee('08:15');
+    }
+
+    public function test_makeup_attendance_keeps_who_marked_it(): void
+    {
+        $this->leave();
+        $this->actingAs($this->admin)->get(route('makeup.index'));
+        $lesson = MakeupLesson::first();
+        $this->put(route('makeup.update', $lesson), ['plan' => 'cover', 'teacher_id' => $this->cover->id]);
+        $list = route('attendance.index', ['show' => 'all']);
+
+        $this->actingAs($this->cover)->post(route('makeup.attend', $lesson->id), ['attendance' => 'present']);
+        $this->assertSame($this->cover->id, $lesson->fresh()->marked_by);
+        $this->get($list)->assertSee('· '.$this->cover->name)->assertDontSee('fa-note-sticky');
+        $this->actingAs($this->admin)->get(route('makeup.index', ['status' => 'done']))->assertSee('· '.$this->cover->name);
+
+        // Changed by the admin: the admin's name. Arranged again: a new lesson, not marked by anyone.
+        $this->post(route('makeup.attend', $lesson->id), ['attendance' => 'absent']);
+        $this->assertSame($this->admin->id, $lesson->fresh()->marked_by);
+        $this->put(route('makeup.update', $lesson), ['plan' => 'cover', 'teacher_id' => $this->cover->id]);
+        $this->assertNull($lesson->fresh()->marked_by);
+        $this->post(route('makeup.done', $lesson));
+        $this->assertSame($this->admin->id, $lesson->fresh()->marked_by);
+
+        // Before it starts nobody can mark it; after 7 days only the admin.
+        $lesson->fresh()->update(['status' => 'scheduled', 'attendance' => null]);
+        $mark = fn ($user) => $this->actingAs($user)->post(route('makeup.attend', $lesson->id), ['attendance' => 'present']);
+        $this->travelTo(now()->setTime(22, 0));
+        $mark($this->admin)->assertSessionHas('error');
+        $this->post(route('makeup.done', $lesson))->assertSessionHas('error');
+        $this->get($list)->assertSee('Attended / Absent from 23:00');
+        $this->travel(8)->days();
+        $mark($this->cover)->assertSessionHas('error');
+        $this->assertNull($lesson->fresh()->attendance);
+        $mark($this->admin)->assertSessionHas('success');
     }
 
     public function test_teacher_marks_from_dashboard_in_one_tap_and_leave_days_are_left_out(): void

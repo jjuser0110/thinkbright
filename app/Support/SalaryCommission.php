@@ -60,6 +60,12 @@ class SalaryCommission
                 $salary->{$k} = $v;
             }
             Statutory::follow($salary, $before)->fillTotals()->save();
+        } elseif ((float) $salary->total_additions > 0) {
+            // Made before the company cost took in the bonus and claims: bring it up to date before it is paid.
+            $was = $salary->employer_total_paid;
+            if (Statutory::differs($was, $salary->fillTotals()->employer_total_paid)) {
+                $salary->save();
+            }
         }
 
         return $salary;

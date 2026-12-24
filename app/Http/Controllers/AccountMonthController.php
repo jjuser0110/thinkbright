@@ -4,14 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Account;
 use App\Models\AccountMonth;
-use App\Models\ExtraReceived;
-use App\Models\Food;
-use App\Models\Payment;
-use App\Models\Salary;
 use App\Models\Student;
 use App\Models\BankAccount;
 use App\Support\BankLedger;
 use App\Support\BillRefresh;
+use App\Support\BranchContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -20,6 +17,9 @@ class AccountMonthController extends Controller
     /** Amount columns that make up an account's total. */
     private const AMOUNT_COLUMNS = BillRefresh::AMOUNT_COLUMNS;
 
+    /** Charged once: not copied into the next month. */
+    private const ONE_OFF_COLUMNS = ['deposit', 'material', 'registration', 'extra', 'extra_2'];
+
     public function index(Request $request)
     {
         $account_month = AccountMonth::with('branch')->where('is_active', 1)->orderBy('id', 'DESC')->get();
@@ -27,14 +27,6 @@ class AccountMonthController extends Controller
             $a->total = $a->accounts->sum('total');
             $a->count = $a->accounts->count();
             $a->paid = $a->accounts->where('paid', '!=', null)->sum('total');
-            // Each month only counts its own branch's income and costs.
-            $a->extra_received = ExtraReceived::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('amount');
-            // A paid salary also has an expense row (category salary): it is counted under salary.
-            $a->payment = Payment::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)
-                ->where(fn ($q) => $q->whereNull('source_type')->orWhere('source_type', '!=', Salary::class))->sum('amount');
-            $a->food = Food::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('total');
-            $a->salary = Salary::ofBranch($a->branch_id)->where('month', $a->month)->where('year', $a->year)->sum('employer_total_paid');
-            $a->outstanding = $a->paid + $a->extra_received - $a->payment - $a->food - $a->salary;
         }
 
         return view('account_month.index')->with('account_month', $account_month);
@@ -49,23 +41,37 @@ class AccountMonthController extends Controller
 
     public function store(Request $request)
     {
+        $request->validate(['month' => ['required', 'date_format:Y-m'], 'duplicate_from' => ['nullable', 'integer']],
+            [], ['month' => __('Account Month')]);
         $array = explode('-', $request->month);
+        // One sheet a month for each branch: a second one would bill every student twice.
+        if (AccountMonth::ofBranch((int) BranchContext::forNewRecord())->period((int) $array[0], (int) $array[1])->exists()) {
+            return back()->withInput()->with('error', __('This month is already there. Open it from the list instead.'));
+        }
         $request->merge(['month' => $array[1], 'year' => $array[0]]);
         $account_month = AccountMonth::create($request->all());
+        $billed = $this->billedElsewhere($account_month);
 
         if ($request->duplicate_from > 0) {
             // Only copy from a month of the same branch.
             $findaccount = Account::ofBranch($account_month->branch_id)->where('account_month_id', $request->duplicate_from)->get();
+            $students = Student::ofBranch($account_month->branch_id)->active()->whereIn('id', $findaccount->pluck('student_id'))
+                ->whereNotIn('id', $billed)->get()->keyBy('id');
             foreach ($findaccount as $acc) {
-                $data = ['student_id' => $acc->student_id, 'account_month_id' => $account_month->id];
-                foreach (self::AMOUNT_COLUMNS as $col) {
-                    $data[$col] = $acc->{$col};
+                // Students who left or moved to another branch are not billed again.
+                if (! $student = $students->pull($acc->student_id)) {
+                    continue;
                 }
-                $data['total'] = $acc->total;
-                Account::create($data);
+                $account = new Account(['student_id' => $student->id, 'account_month_id' => $account_month->id]);
+                foreach (array_diff(self::AMOUNT_COLUMNS, self::ONE_OFF_COLUMNS) as $col) {
+                    $account->{$col} = $acc->{$col};
+                }
+                BillRefresh::credit($account, $student, (int) $account_month->year, (int) $account_month->month);
+                $account->total = $this->sumAmounts($account) ?: null;
+                $account->save();
             }
         } else {
-            $students = Student::ofBranch($account_month->branch_id)->active()->with('school')->get();
+            $students = Student::ofBranch($account_month->branch_id)->active()->whereNotIn('id', $billed)->with('school')->get();
             foreach ($students as $s) {
                 $this->createPrefilled($s, $account_month);
             }
@@ -82,6 +88,14 @@ class AccountMonthController extends Controller
             ->with('success', __(':count new student(s) added to :month.', ['count' => $added, 'month' => $account_month->month.'/'.$account_month->year]));
     }
 
+    /** Students who have a bill for this month in another branch (they moved, and the old branch bills them this month). */
+    private function billedElsewhere(AccountMonth $account_month): array
+    {
+        $months = AccountMonth::allBranches()->period((int) $account_month->year, (int) $account_month->month)->whereKeyNot($account_month->id)->pluck('id');
+
+        return Account::allBranches()->whereIn('account_month_id', $months)->pluck('student_id')->all();
+    }
+
     /** Rows for active students of the branch who are not on this month yet (past months are left alone). */
     private function addMissingStudents(AccountMonth $account_month): int
     {
@@ -90,6 +104,7 @@ class AccountMonthController extends Controller
         }
         // Rows deleted on purpose count as "have": a student taken off this month is not put back.
         $have = Account::withTrashed()->where('account_month_id', $account_month->id)->pluck('student_id')->all();
+        $have = array_merge($have, $this->billedElsewhere($account_month));
         $added = 0;
         foreach (Student::ofBranch($account_month->branch_id)->active()->whereNotIn('id', $have)->get() as $s) {
             $this->createPrefilled($s, $account_month);
@@ -113,6 +128,9 @@ class AccountMonthController extends Controller
 
     public function destroy(AccountMonth $account_month)
     {
+        if ($account_month->accounts()->whereNotNull('paid')->exists()) {
+            return back()->with('error', __('This month has paid bills. Undo their payments first, so the bank balance stays right.'));
+        }
         foreach ($account_month->accounts as $a) {
             $a->delete();
         }
@@ -123,6 +141,9 @@ class AccountMonthController extends Controller
 
     public function destroy_specific_acc(Account $account)
     {
+        if ($account->paid) {
+            return back()->with('error', __('This bill is paid. Undo the payment first, so the bank balance stays right.'));
+        }
         $account->delete();
 
         return redirect()->back();

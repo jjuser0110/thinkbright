@@ -123,20 +123,38 @@ class SecondaryMakeup extends Model
      */
     public static function deductionsFor(int $studentId, int $year, int $month): Collection
     {
+        return self::dueOn($studentId, $year, $month)
+            ->unique(fn ($m) => $m->secondary_class_id.':'.$m->missed_date->toDateString())
+            ->map(fn ($m) => ['subject' => $m->secondaryClass->subject, 'date' => $m->missed_date, 'amount' => (float) $m->deduct_amount])->values();
+    }
+
+    /** What a bill takes off for whole-class lessons when it is paid: their ids, saved in accounts.makeups_used. */
+    public static function wholeClassTaken(int $studentId, int $year, int $month): array
+    {
+        return self::dueOn($studentId, $year, $month)->whereNull('student_id')->pluck('id')->values()->all();
+    }
+
+    /** The no make-up rows that come off this student's bill for the month. */
+    private static function dueOn(int $studentId, int $year, int $month): Collection
+    {
         if (! self::canDeduct()) {
             return collect();
         }
         $classIds = SecondaryEnrolment::allBranches()->where('student_id', $studentId)->pluck('secondary_class_id');
         $ym = sprintf('%04d-%02d', $year, $month);
-        // A whole-class row has one month for everyone: for a student whose bill of that month was already
-        // paid (and not touched since the decision), it moves on to the first such bill that was not.
+        // A whole-class row has one month for everyone: for a student whose bill of that month was paid without
+        // it, it moves on to the first bill that is not. A paid bill keeps the rows it took (makeups_used).
         $paid = \App\Support\FeeBreakdown::paidBills($studentId);
         $billMonth = function (self $m) use ($paid): string {
             if ($m->student_id) {
                 return $m->apply_month;
             }
+            if ($took = $paid->search(fn ($b) => in_array($m->id, (array) $b->makeups_used))) {
+                return $took;
+            }
             $d = Carbon::parse($m->apply_month.'-01');
-            for ($i = 0; $i < 24 && ($b = $paid->get($d->format('Y-m'))) && $b->updated_at->lt($m->updated_at); $i++) {
+            // makeups_used is empty (null) only before its migration has run: then by when the bill was saved.
+            for ($i = 0; $i < 24 && ($b = $paid->get($d->format('Y-m'))) && ($b->makeups_used !== null || $b->updated_at->lt($m->updated_at)); $i++) {
                 $d->addMonth();
             }
 
@@ -147,9 +165,7 @@ class SecondaryMakeup extends Model
             ->where(fn ($q) => $q->where('student_id', $studentId)->orWhere(fn ($w) => $w->whereNull('student_id')->whereIn('secondary_class_id', $classIds)))
             ->orderBy('missed_date')->get()
             ->filter(fn ($m) => $billMonth($m) === $ym)
-            ->filter(fn ($m) => $m->secondaryClass && ($m->student_id || $m->secondaryClass->studentsOn($m->missed_date)->contains('id', $studentId)))
-            ->unique(fn ($m) => $m->secondary_class_id.':'.$m->missed_date->toDateString())
-            ->map(fn ($m) => ['subject' => $m->secondaryClass->subject, 'date' => $m->missed_date, 'amount' => (float) $m->deduct_amount])->values();
+            ->filter(fn ($m) => $m->secondaryClass && ($m->student_id || $m->secondaryClass->studentsOn($m->missed_date)->contains('id', $studentId)));
     }
 
     // ----- Used by attendance and commission -----
@@ -192,7 +208,7 @@ class SecondaryMakeup extends Model
     /** Who teaches $class on $date: the cover / make-up teacher, else the class teacher. */
     public static function teacherOn(SecondaryClass $class, CarbonInterface $date): ?int
     {
-        return (self::coverOn($class, $date) ?? self::classMakeupOn($class, $date))?->teacher_id ?? $class->teacher_id;
+        return (self::coverOn($class, $date) ?? self::classMakeupOn($class, $date))?->teacher_id ?? ClassTermChange::teacherOn($class, $date);
     }
 
     /**
@@ -265,8 +281,12 @@ class SecondaryMakeup extends Model
 
         // 1. Teacher on approved leave: every secondary lesson of theirs on those days (also coming ones).
         foreach (LeaveApplication::allBranches()->where('status', 'approved')->whereDate('end_date', '>=', $from)->get() as $leave) {
-            $classes = SecondaryClass::allBranches()->where('is_active', true)->where('teacher_id', $leave->user_id)->get();
+            $classes = ClassTermChange::whereTaughtBy(SecondaryClass::allBranches(), (int) $leave->user_id)->where('is_active', true)->get();
             foreach (ClassSessions::between($classes, $leave->start_date->max($from), $leave->end_date) as $s) {
+                if (ClassTermChange::teacherOn($s['class'], $s['date']) !== (int) $leave->user_id
+                    || ! $leave->coversLesson($s['date'], $s['class']->start_time, $s['class']->end_time)) {
+                    continue; // another teacher's lesson then, or not in the half day
+                }
                 $found[] = self::listMissed($s['class'], $s['date']->toDateString(), null, 'teacher_leave', $leave->id);
                 $wholeClass[$s['class']->id.':'.$s['date']->toDateString()] = true;
             }

@@ -20,9 +20,14 @@ class OneToOneClass extends Model
             }
         };
         static::updating(fn (OneToOneClass $class) => ClassScheduleChange::remember($class));
+        static::updating(fn (OneToOneClass $class) => ClassTermChange::remember($class));
         static::saved($refresh);
         static::deleted($refresh);
     }
+
+    /** First day of a new teacher, fee or commission % (Y-m-d; not saved here, see ClassTermChange). */
+    public ?string $changeFrom = null;
+
     /** ISO weekday number => English name. */
     /** Malaysian primary school (KSSR) subjects: short name used on bills => full name. */
     public const SUBJECTS = [

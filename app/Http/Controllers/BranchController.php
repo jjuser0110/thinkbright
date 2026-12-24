@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Branch;
 use App\Models\BranchTransfer;
 use App\Models\OneToOneClass;
+use App\Models\SecondaryClass;
 use App\Models\Student;
+use App\Models\TransportAssignment;
 use App\Models\User;
 use App\Support\BranchContext;
 use App\Support\BranchPerformance;
@@ -131,6 +133,7 @@ class BranchController extends Controller
             'people.*' => ['string', 'regex:/^(student|user):\d+$/'],
             'to_branch_id' => ['required', Rule::exists('branches', 'id')->where('is_active', true)->whereNull('deleted_at')],
             'note' => ['nullable', 'string', 'max:255'],
+            'unpaid_bills' => ['nullable', Rule::in(['keep', 'move'])],
         ], [], ['people' => __('students or teachers'), 'to_branch_id' => __('branch')]);
 
         $to = Branch::findOrFail($data['to_branch_id']);
@@ -147,11 +150,10 @@ class BranchController extends Controller
             }
             $from = $person->branch_id;
 
-            if (BranchTransfer::move($person, $to, $data['note'] ?? null)) {
+            if (BranchTransfer::move($person, $to, $data['note'] ?? null, ($data['unpaid_bills'] ?? 'keep') === 'move')) {
                 $moved++;
-                if ($person instanceof User) {
-                    $warnings = array_merge($warnings, $this->staffLeftBehind($person, $from));
-                }
+                $warnings = array_merge($warnings, $person instanceof User
+                    ? $this->staffLeftBehind($person, $from) : $this->studentLeftBehind($person, $from));
             }
         }
 
@@ -174,6 +176,28 @@ class BranchController extends Controller
         $notes = [];
         if ($classes) {
             $notes[] = __(':name still teaches :count 1-to-1 class(es) in the old branch.', ['name' => $user->name, 'count' => $classes]);
+        }
+        $groups = SecondaryClass::ready() ? SecondaryClass::ofBranch($oldBranchId)->where('teacher_id', $user->id)->running()->count() : 0;
+        if ($groups) {
+            $notes[] = __(':name still teaches :count secondary class(es) in the old branch.', ['name' => $user->name, 'count' => $groups]);
+        }
+
+        return $notes;
+    }
+
+    /** What a moved student still needs: a new secondary class (a group stays in its branch) and a new driver. */
+    private function studentLeftBehind(Student $student, ?int $oldBranchId): array
+    {
+        $notes = [];
+        $places = $oldBranchId && SecondaryClass::ready() ? $student->secondaryEnrolments()->allBranches()
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>', today()))->get()
+            ->map(fn ($e) => SecondaryClass::ofBranch($oldBranchId)->find($e->secondary_class_id))->filter() : collect();
+        if ($places->isNotEmpty()) {
+            $notes[] = __(':name is still in a secondary class of the old branch (:list). Take them out there and add them to one of the new branch.',
+                ['name' => $student->name, 'list' => $places->map(fn ($c) => $c->label())->implode(', ')]);
+        }
+        if (TransportAssignment::allBranches()->where('student_id', $student->id)->whereNull('week_start')->whereNull('driver_id')->whereNull('teacher_id')->exists()) {
+            $notes[] = __(':name needs a driver of the new branch: choose one in Transport.', ['name' => $student->name]);
         }
 
         return $notes;

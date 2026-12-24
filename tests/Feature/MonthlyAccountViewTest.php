@@ -50,13 +50,16 @@ class MonthlyAccountViewTest extends TestCase
         $this->postJson(route('account_month.cell', $month), ['account_id' => $acc->id, 'field' => 'deposit', 'value' => '80'])->assertOk()->assertJson(['total' => 80]);   // Ali takes no services now, so opening the page cleared those amounts
     }
 
-    public function test_month_list_does_not_count_a_paid_salary_twice(): void
+    public function test_a_paid_salary_is_not_counted_twice_and_the_balance_is_only_in_reports(): void
     {
         AccountMonth::create(['month' => '12', 'year' => '2026', 'is_active' => 1]);
         $salary = Salary::create(['user_id' => $this->admin->id, 'year_month' => '2026-12', 'month' => '12', 'year' => '2026', 'payment_date' => '2026-12-31', 'employer_total_paid' => 900]);
         Payroll::markPaid($salary, null, '2026-12-31');
 
-        $this->get(route('account_month.index'))->assertOk()->assertViewHas('account_month', fn ($months) => (float) $months->first()->payment === 0.0
-            && (float) $months->first()->salary === 900.0);
+        // The salary's expense row is not added to the salary again.
+        $total = (new \App\Support\BranchPerformance([$salary->branch_id], 202612, 202612))->total();
+        $this->assertSame([900.0, 0.0, -900.0], [$total['salary'], $total['expenses'], $total['net']]);
+        // Monthly Account lists the bills only: no second balance worked out another way.
+        $this->get(route('account_month.index'))->assertOk()->assertDontSee('900.00');
     }
 }

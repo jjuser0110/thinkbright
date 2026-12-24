@@ -72,15 +72,17 @@ class StudentLeave extends Model
             : $this->start_date->format('d M').' – '.$this->end_date->format('d M Y');
     }
 
-    /** Mark the child On leave on each day of this leave. Days already marked are left alone. */
-    public function markAttendance(): void
+    /** Mark the child On leave on each day of this leave (or only $from to $to). Days already marked are left alone. */
+    public function markAttendance(?\Carbon\CarbonInterface $from = null, ?\Carbon\CarbonInterface $to = null): void
     {
+        $from = $from ? $this->start_date->max($from) : $this->start_date;
+        $to = $to ? $this->end_date->min($to) : $this->end_date;
         $student = Student::allBranches()->findOrFail($this->student_id);
         $classes = $this->coversOneToOne() ? OneToOneClass::allBranches()->where('student_id', $student->id)->where('is_active', true)->get() : collect();
         $note = __('Leave from parent').': '.$this->reason;
 
-        DB::transaction(function () use ($student, $classes, $note) {
-            foreach (CarbonPeriod::create($this->start_date, $this->end_date) as $day) {
+        DB::transaction(function () use ($student, $classes, $note, $from, $to) {
+            foreach (CarbonPeriod::create($from, $to) as $day) {
                 foreach ($classes as $class) {
                     if (\App\Support\ClassSessions::dayOn($class, $day) !== $day->dayOfWeekIso) continue;
                     if ($class->start_date && $class->start_date->gt($day)) continue;
@@ -141,7 +143,7 @@ class StudentLeave extends Model
             ->pluck('secondaryClass')->filter(fn ($c) => $c && $c->is_active && \App\Support\ClassSessions::meetsOn($c, $day))->values();
     }
 
-    /** Undo markAttendance(): remove the On leave marks this leave made. */
+    /** Undo markAttendance(): remove the On leave marks this leave made. Days another leave also covers stay marked. */
     public function unmarkAttendance(): void
     {
         $models = array_filter([$this->coversOneToOne() ? ClassAttendance::class : null, $this->coversDaycare() ? DaycareAttendance::class : null]);
@@ -150,5 +152,53 @@ class StudentLeave extends Model
                 ->where('marked_by', $this->applied_by)
                 ->whereDate('date', '>=', $this->start_date)->whereDate('date', '<=', $this->end_date)->delete();
         }
+        $others = self::allBranches()->where('student_id', $this->student_id)->whereKeyNot($this->id)
+            ->whereDate('start_date', '<=', $this->end_date)->whereDate('end_date', '>=', $this->start_date)->get();
+        $others->each(fn ($l) => $l->markAttendance($this->start_date, $this->end_date));
+    }
+
+    /**
+     * The leave is cancelled (after unmarkAttendance()): its lessons take place, so their coming make-ups and the
+     * deductions not on a paid bill yet are taken away. Already taught or deducted ones stay for the admin.
+     *
+     * @return array{cancelled: int, kept: int, teachers: \Illuminate\Support\Collection} teachers: ids, of the make-ups taken away
+     */
+    public function cancelMakeups(): array
+    {
+        $out = ['cancelled' => 0, 'kept' => 0, 'teachers' => collect()];
+        if (! $this->coversOneToOne()) {
+            return $out;
+        }
+        $of = fn ($q) => $q->allBranches()->where('student_id', $this->student_id)->where('reason', 'student_leave')
+            ->whereDate('missed_date', '>=', $this->start_date)->whereDate('missed_date', '<=', $this->end_date)->get();
+        $rows = $of(MakeupLesson::query())->concat(SecondaryMakeup::ready() ? $of(SecondaryMakeup::query()) : []);
+        $paid = \App\Support\FeeBreakdown::paidBills($this->student_id);
+        $refresh = false;
+        foreach ($rows as $row) {
+            [$type, $class] = $row instanceof MakeupLesson ? [OneToOneClass::class, $row->one_to_one_class_id] : [SecondaryClass::class, $row->secondary_class_id];
+            // Still away that day (another leave, or marked by the teacher).
+            if (ClassAttendance::allBranches()->where('attendable_type', $type)->where('attendable_id', $class)->where('student_id', $this->student_id)
+                ->whereDate('date', $row->missed_date)->whereIn('status', ['leave', 'absent', 'cancelled'])->exists()) {
+                continue;
+            }
+            if ($row->plan === 'none' ? $paid->has($row->apply_month)
+                : ($row->status === 'done' || ($row->status === 'scheduled' && \App\Support\ClassSessions::begun($row->makeup_date, $row->start_time)))) {
+                $out['kept']++;
+
+                continue;
+            }
+            if ($row->plan) {   // still waiting: nothing was arranged
+                $out['cancelled']++;
+                $out['teachers']->push($row->teacher_id);
+                $refresh = $refresh || $row->plan === 'none';
+            }
+            $row->delete();
+        }
+        if ($refresh) {
+            \App\Support\BillRefresh::student(Student::allBranches()->findOrFail($this->student_id));
+        }
+        $out['teachers'] = $out['teachers']->filter()->unique()->values();
+
+        return $out;
     }
 }

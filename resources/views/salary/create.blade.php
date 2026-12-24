@@ -124,7 +124,6 @@
             {!! $line(__('Employer contributions'), 'total_contribution') !!}
             {!! $line(__('Company cost'), 'employer_total_paid') !!}
           </div>
-          <p class="tb-help mb-0 d-none" data-cost-note>{{ __('Company cost does not include the bonus and claims.') }}</p>
           <div class="d-flex justify-content-end gap-2 mt-4 border-top pt-3">
             <a class="btn btn-outline-secondary mb-0" href="{{ $back }}">{{ __('Back') }}</a>
             <button type="submit" class="btn btn-primary mb-0">{{ __('Save') }}</button>
@@ -169,11 +168,10 @@
       t.gross_pay = t.basic + t.overtime + t.commission + t.handling_commission + t.allowances;
       t.net_pay = t.gross_pay - t.epf - t.socso - t.employee_s_p - t.advance - t.income_tax + t.reimbursement + t.extra;
       t.total_contribution = t.employer_epf + t.employer_socso + t.employer_s_p;
-      t.employer_total_paid = t.gross_pay + t.total_contribution;
+      t.employer_total_paid = t.gross_pay + t.extra + t.reimbursement + t.total_contribution;
       document.querySelectorAll('#salary-summary [data-sum]').forEach(function (c) {
         c.textContent = t[c.dataset.sum].toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       });
-      document.querySelector('[data-cost-note]').classList.toggle('d-none', !(t.extra + t.reimbursement));
     }
 
     // Saved amounts that are not the automatic ones stay as they are; a paid salary never changes by itself.

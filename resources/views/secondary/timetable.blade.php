@@ -37,7 +37,7 @@
       <tr>
         @foreach ($week as $day => $slots)
           @php $date = $weekStart->copy()->addDays($day - 1); @endphp
-          <th class="text-center {{ $date->isToday() ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}<span class="d-block text-xs font-weight-normal">{{ $date->format('d M') }}</span><span class="tb-day-count">{{ __(':n class(es)', ['n' => count($slots)]) }}</span></th>
+          <th class="text-center {{ $date->isToday() ? 'tb-today' : '' }}">{{ __(\App\Models\OneToOneClass::DAYS[$day]) }}<span class="d-block text-xs font-weight-normal">{{ $date->format('d M') }}</span><span class="tb-day-count">{{ __(':n class(es)', ['n' => $slots->where('off', false)->count()]) }}</span></th>
         @endforeach
       </tr>
     </thead>
@@ -45,14 +45,16 @@
       <tr>
         @foreach ($week as $day => $slots)
           <td class="{{ $weekStart->copy()->addDays($day - 1)->isToday() ? 'tb-today' : '' }}">
-            @forelse ($slots as $c)
-              <div class="tb-slot">
-                <span class="tb-slot-time">{{ $c->timeRange() }}</span>
+            @forelse ($slots as $s)
+              @php $c = $s['class']; @endphp
+              <div class="tb-slot {{ $s['off'] ? 'opacity-6' : '' }}">
+                <span class="tb-slot-time">{{ $s['time'] }}</span>
                 <span>{{ $c->subject }}</span>
-                <span class="d-block text-xs">{{ $c->levelName() }} · <i class="fa-solid fa-users me-1"></i>{{ $c->seats }}/{{ $c->capacity }}</span>
-                @if ($c->seats >= $c->capacity)<span class="badge bg-gradient-danger">{{ __('Full') }}</span>@endif
-                @if (! $teacherId && $c->teacher)<span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $c->teacher->name }}</span>@endif
-                @if ($admin)<span class="d-block no-print mt-1"><a href="{{ route('secondary.show', $c) }}" class="text-xs"><i class="fa-solid fa-users me-1"></i>{{ __('Students') }}</a></span>@endif
+                <span class="d-block text-xs">{{ $c->levelName() }} · <i class="fa-solid fa-users me-1"></i>{{ $s['seats'] }}/{{ $c->capacity }}</span>
+                @if ($s['label'])<span class="badge bg-gradient-{{ $s['tone'] }} text-wrap">{{ $s['label'] }}</span>@endif
+                @if ($s['seats'] >= $c->capacity)<span class="badge bg-gradient-danger">{{ __('Full') }}</span>@endif
+                @if (! $teacherId && $s['teacher'])<span class="d-block text-xs text-secondary"><i class="fa-solid fa-user me-1"></i>{{ $s['teacher'] }}</span>@endif
+                @if ($admin)<span class="d-block no-print mt-1"><a href="{{ route('secondary.show', $c) }}" class="text-xs"><i class="fa-solid fa-users me-1"></i>{{ __('Students') }}</a>@if ($s['label'])<a href="{{ route('makeup.index', ['type' => 'secondary', 'status' => 'all']) }}" class="text-xs ms-2">{{ __('Make-ups') }}</a>@endif</span>@endif
               </div>
             @empty
               <span class="text-xs text-secondary">{{ __('No classes') }}</span>

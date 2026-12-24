@@ -162,6 +162,14 @@ class FeeBreakdown
         return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('accounts', 'leave_days_used');
     }
 
+    /** True once the migration adding accounts.makeups_used has run. */
+    public static function tracksMakeups(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('accounts', 'makeups_used');
+    }
+
     /** When "changes go on the next bill" started (kept on first use): bills before it took their own month's days off. */
     public static function nextMonthRuleSince(): Carbon
     {

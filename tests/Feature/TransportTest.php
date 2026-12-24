@@ -133,4 +133,38 @@ class TransportTest extends TestCase
         $this->actingAs($this->amy)->get(route('transport.daily'))->assertForbidden();
         $this->actingAs($this->amy)->get(route('transport.index'))->assertForbidden();
     }
+
+    public function test_editing_a_trip_changes_all_its_students(): void
+    {
+        $lim = Driver::create(['name' => 'Uncle Lim', 'is_active' => true]);
+        $tan = Driver::create(['name' => 'Uncle Tan', 'is_active' => true]);
+        [$bala, $chong, $devi] = collect(['Bala', 'Chong', 'Devi'])->map(fn ($n) => Student::create(['name' => $n, 'is_active' => 1, 'transport' => 1]))->all();
+        $trip = ['person' => 'd'.$lim->id, 'days' => [1, 2, 3]];
+        $this->post(route('transport.store'), $trip + ['student_ids' => [$bala->id, $chong->id]])->assertSessionHasNoErrors();
+        $this->post(route('transport.store'), ['days' => [1], 'student_ids' => [$devi->id]] + $trip)->assertSessionHasNoErrors(); // other days: another trip
+        $row = TransportAssignment::where('student_id', $bala->id)->sole();
+        $members = $row->sameTrip()->pluck('id')->all();
+        $this->assertCount(2, $members);
+        $this->get(route('transport.edit', $row))->assertOk()->assertSee('name="student_ids[]"', false)->assertSee('name="members[]" value="'.$members[1].'"', false);
+
+        // Bala stays, Chong is taken off, Ali is added, all with the new driver.
+        $this->put(route('transport.update', $row), ['person' => 'd'.$tan->id, 'days' => [1, 2, 3], 'student_ids' => [$bala->id, $this->ali->id], 'members' => $members])
+            ->assertSessionHasNoErrors()->assertSessionHas('warning', 'Taken off this pickup: Chong.');
+        $this->assertEqualsCanonicalizing([$bala->id, $this->ali->id], TransportAssignment::where('driver_id', $tan->id)->pluck('student_id')->all());
+        $this->assertSame([$devi->id], TransportAssignment::where('driver_id', $lim->id)->pluck('student_id')->all());
+        $this->assertSame($row->id, TransportAssignment::where('student_id', $bala->id)->value('id'));
+
+        // A student who has left has no tick-box: saving the form leaves that row alone.
+        $bala->update(['is_active' => 0]);
+        $ali = TransportAssignment::where('student_id', $this->ali->id)->sole();
+        $this->get(route('transport.edit', $row))->assertOk()->assertDontSee('name="members[]" value="'.$row->id.'"', false);
+        $this->assertNotNull($row->fresh());
+        $this->put(route('transport.update', $row), ['person' => 'd'.$tan->id, 'days' => [1, 2, 3], 'student_ids' => [$this->ali->id], 'members' => [$ali->id]])->assertSessionHasNoErrors();
+        $this->assertNotNull($row->fresh());
+        $bala->update(['is_active' => 1]);
+
+        // Devi has a pickup on Monday already: nothing is saved.
+        $this->put(route('transport.update', $row), ['person' => 'd'.$tan->id, 'days' => [1], 'student_ids' => [$bala->id, $devi->id], 'members' => $members])->assertSessionHasErrors('student_ids');
+        $this->assertSame(3, TransportAssignment::count());
+    }
 }

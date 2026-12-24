@@ -61,7 +61,7 @@ class ExtraReceivedController extends Controller
     {
         $extra_received->bank_account_id = BankLedger::for($extra_received)?->bank_account_id;
 
-        return view('extra_received.create', ['extra_received' => $extra_received, 'copy' => null, 'accounts' => $this->accounts()]);
+        return view('extra_received.create', ['extra_received' => $extra_received, 'copy' => null, 'accounts' => $this->accounts()->where('branch_id', $extra_received->branch_id)]);
     }
 
     public function update(Request $request, ExtraReceived $extra_received)
@@ -81,11 +81,14 @@ class ExtraReceivedController extends Controller
 
     private function accounts()
     {
-        return BankAccount::with('bank')->orderBy('account_name')->get();
+        // The boss picks the branch on the form: the page shows the accounts of the branch picked.
+        return (\App\Support\BranchContext::canChoose() ? BankAccount::allBranches() : BankAccount::query())->with('bank')->orderBy('account_name')->get();
     }
 
     private function save(Request $request, ExtraReceived $income): void
     {
+        // Money of one branch goes into an account of that branch only.
+        $branchId = $income->exists ? $income->branch_id : \App\Support\BranchContext::forNewRecord();
         $data = $request->validate([
             'received_date' => ['required', 'date'],
             'payer' => ['nullable', 'string', 'max:120'],
@@ -95,8 +98,8 @@ class ExtraReceivedController extends Controller
             'covers_to' => ['nullable', 'date_format:Y-m', 'after_or_equal:covers_from'],
             'amount' => ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'bank_account_id' => ['nullable', 'integer', Rule::exists('bank_accounts', 'id')],
-        ]);
+            'bank_account_id' => ['nullable', 'integer', Rule::exists('bank_accounts', 'id')->where('branch_id', $branchId)->whereNull('deleted_at')],
+        ], ['bank_account_id.exists' => __('Choose a bank account of the same branch.')]);
         $date = Carbon::parse($data['received_date']);
         if (empty($data['covers_from'])) {
             $data['covers_to'] = null;

@@ -6,7 +6,7 @@ use App\Models\LeaveApplication;
 use App\Support\NotificationText;
 use Illuminate\Notifications\Notification;
 
-/** Sent to the teacher when their leave is approved or rejected. */
+/** Sent to the teacher when their leave is approved, rejected, or cancelled by the admin. */
 class LeaveDecided extends Notification
 {
     public function __construct(public LeaveApplication $leave)
@@ -20,9 +20,11 @@ class LeaveDecided extends Notification
 
     public function toArray($notifiable): array
     {
-        $key = $this->leave->status === 'approved'
-            ? 'Your :type (:dates) was approved'
-            : 'Your :type (:dates) was rejected';
+        $key = match ($this->leave->status) {
+            'approved' => 'Your :type (:dates) was approved',
+            'cancelled' => 'Your :type (:dates) was cancelled by the admin',
+            default => 'Your :type (:dates) was rejected',
+        };
 
         $data = NotificationText::make($key, [
             'type' => LeaveApplication::TYPES[$this->leave->type] ?? $this->leave->type,

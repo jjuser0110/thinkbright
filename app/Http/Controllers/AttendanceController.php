@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\OneToOneClass;
 use App\Models\User;
 use App\Support\ClassSessions;
@@ -23,7 +24,7 @@ class AttendanceController extends Controller
         if (! $request->user()->isAdmin()) {
             $teacherId = $request->user()->id; // a teacher: only their own classes
         }
-        $show = $request->input('show', 'all');
+        $show = $request->input('show') === 'all' ? 'all' : 'not_marked';   // opens on what is still to do
         // Two tabs: 1-to-1 (default) and Secondary.
         $type = $request->query('type') === 'secondary' && \App\Models\SecondaryClass::ready() ? 'secondary' : 'one-to-one';
 
@@ -31,6 +32,7 @@ class AttendanceController extends Controller
         $to = $month->copy()->endOfMonth()->min(today());
         $classes = $this->classesOf($teacherId)->filter(fn ($c) => ClassSessions::typeOf($c) === $type)->values();
         $sessions = $to->gte($from) ? ClassSessions::between($classes, $from, $to) : collect();
+        $sessions = $teacherId ? ClassSessions::ofTeacher($sessions, $teacherId) : $sessions;
         // Secondary make-ups: lessons moved / covered and the make-up days (a teacher: also lessons they cover).
         $sessions = $to->gte($from) ? \App\Models\SecondaryMakeup::adjust($sessions, $teacherId, $from, $to, $type) : $sessions;
         $marks = ClassSessions::marks($sessions);
@@ -40,7 +42,12 @@ class AttendanceController extends Controller
 
             return $s + ['marked' => $marked, 'counts' => $marked->countBy('status')];
         });
+        if ($type === 'one-to-one' && $to->gte($from)) {
+            // 1-to-1 make-up and cover lessons (a teacher: also in other branches they help).
+            $rows = \App\Models\MakeupLesson::addToAttendance($rows, $teacherId, $from, $to, ! $request->user()->isAdmin());
+        }
         $notMarked = $rows->filter(fn ($r) => $r['marked']->isEmpty())->count();
+        $all = $rows;   // the totals on top always count the whole month
         if ($show === 'not_marked') {
             $rows = $rows->filter(fn ($r) => $r['marked']->isEmpty());
         }
@@ -65,6 +72,7 @@ class AttendanceController extends Controller
         return view('attendance.index', [
             'month' => $month,
             'rows' => $rows->sortByDesc(fn ($r) => $r['date']->format('Y-m-d').' '.$r['class']->start_time)->values(),
+            'all' => $all,
             'notMarked' => $notMarked,
             'students' => $students,
             'teachers' => User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
@@ -94,12 +102,17 @@ class AttendanceController extends Controller
             'students' => $students,
             'marks' => $marks,
             'back' => $this->backUrl($request),
+            'closed' => ClassSessions::closedFor($request->user(), $day),
+            'start' => ClassSessions::startOn($class, $day),
         ]);
     }
 
     public function save(Request $request, string $type, int $id, string $date)
     {
         [$class, $day] = $this->session($request, $type, $id, $date);
+        if (ClassSessions::closedFor($request->user(), $day)) {
+            return redirect($this->backUrl($request))->with('error', __('Lessons older than :n days can only be changed by the admin.', ['n' => ClassSessions::TEACHER_DAYS]));
+        }
         $allowed = ClassSessions::students($class, $day)->pluck('id')
             ->merge(ClassAttendance::where('attendable_type', get_class($class))->where('attendable_id', $class->id)->whereDate('date', $day)->pluck('student_id'))
             ->unique()->all();
@@ -110,6 +123,16 @@ class AttendanceController extends Controller
             'note' => ['nullable', 'array'],
             'note.*' => ['nullable', 'string', 'max:255'],
         ]);
+
+        // Before it starts a lesson can be On leave or Cancelled, not Attended or Absent (a mark made earlier may stay).
+        if (! ClassSessions::begun($day, $start = ClassSessions::startOn($class, $day))) {
+            $had = ClassAttendance::where('attendable_type', get_class($class))->where('attendable_id', $class->id)->whereDate('date', $day)->pluck('status', 'student_id');
+            foreach ($data['status'] as $studentId => $status) {
+                if (in_array($status, ['present', 'absent'], true) && $had->get($studentId) !== $status) {
+                    return redirect($this->backUrl($request))->with('error', __('This lesson starts at :time. Mark Attended or Absent after that.', ['time' => substr($start, 0, 5)]));
+                }
+            }
+        }
 
         DB::transaction(function () use ($data, $allowed, $class, $day, $request) {
             foreach ($data['status'] as $studentId => $status) {
@@ -122,7 +145,11 @@ class AttendanceController extends Controller
                     continue;
                 }
                 $row = ClassAttendance::firstOrNew($keys);
-                $row->fill(['status' => $status, 'note' => $data['note'][$studentId] ?? null, 'marked_by' => $request->user()->id]);
+                $row->fill(['status' => $status, 'marked_by' => $request->user()->id]);
+                // The one-tap buttons send no note: the one already there stays.
+                if (array_key_exists($studentId, $data['note'] ?? [])) {
+                    $row->note = $data['note'][$studentId];
+                }
                 $row->save();
             }
         });
@@ -136,9 +163,9 @@ class AttendanceController extends Controller
     private function classesOf(?int $teacherId)
     {
         return OneToOneClass::with(['teacher', 'student'])->where('is_active', true)
-            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get()
+            ->when($teacherId, fn ($q) => ClassTermChange::whereTaughtBy($q, $teacherId))->get()
             ->concat(\App\Models\SecondaryClass::ready() ? \App\Models\SecondaryClass::with('teacher')->where('is_active', true)
-                ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get() : []);
+                ->when($teacherId, fn ($q) => ClassTermChange::whereTaughtBy($q, $teacherId))->get() : []);
     }
 
     /** The class and date in the URL, after checking the user may mark it and it really meets that day. */
@@ -150,7 +177,7 @@ class AttendanceController extends Controller
         $user = $request->user();
         $day = Carbon::parse($date)->startOfDay();
         // A secondary lesson may be taught by a cover / make-up teacher.
-        $teacherOn = $class instanceof \App\Models\SecondaryClass ? \App\Models\SecondaryMakeup::teacherOn($class, $day) : $class->teacher_id;
+        $teacherOn = $class instanceof \App\Models\SecondaryClass ? \App\Models\SecondaryMakeup::teacherOn($class, $day) : ClassTermChange::teacherOn($class, $day);
         abort_unless($user->isAdmin() || (int) $class->teacher_id === $user->id || (int) $teacherOn === $user->id, 403);
 
         abort_if($day->isFuture(), 422, __('You cannot take attendance for a future date.'));

@@ -109,13 +109,24 @@ class UserController extends Controller
     {
         $data = $this->validated($request, $user);
         $password = $request->validate(['password' => ['nullable', 'string', 'min:8', 'max:100', Rule::notIn([$user->username])]])['password'] ?? null;
+        $before = clone $user;
         $user->fill($data);
+        if (User::hasLastDay() && $user->isDirty('is_active')) {
+            if (! $user->is_active) {
+                $user->last_day ??= today();
+            } elseif (! $user->isDirty('last_day')) {
+                $user->last_day = null;   // back again
+            }
+        }
         if ($password) {
             // "Remember me" logins made with the old password end too.
             $user->forceFill(['password' => Hash::make($password), 'remember_token' => \Illuminate\Support\Str::random(60)]);
         }
         $madeInactive = $user->isDirty('is_active') && ! $user->is_active;
         $user->save();
+        if ($user->wasChanged(['join_date', 'last_day'])) {
+            \App\Support\Payroll::followDays($user, $before);
+        }
         $this->saveContributions($request, $user);
         $back = redirect()->route('user.index')->with('success', __('Teacher saved.'));
         // Made Inactive with classes still running: nothing is moved by itself, the admin picks the new teacher.
@@ -217,6 +228,7 @@ class UserController extends Controller
                 }],
             'handling_commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'join_date' => ['nullable', 'date'],
+            ...User::hasLastDay() ? ['last_day' => ['nullable', 'date', ...$request->filled('join_date') ? ['after_or_equal:join_date'] : []]] : [],
             'probation_months' => ['nullable', 'integer', 'min:0', 'max:24'],
             'company_al_per_month' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'al_carry_forward_limit' => ['nullable', 'numeric', 'min:0', 'max:60'],

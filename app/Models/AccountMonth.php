@@ -22,6 +22,12 @@ class AccountMonth extends Model
         return $this->hasMany('App\Models\Account');
     }
 
+    /** One calendar month (saved as "01" or "1"). */
+    public function scopePeriod($query, int $year, int $month)
+    {
+        return $query->where('year', $year)->whereIn('month', [sprintf('%02d', $month), (string) $month]);
+    }
+
     public function getMonthNameAttribute(){
         return date("F", mktime(0, 0, 0, $this->month, 10));
     }

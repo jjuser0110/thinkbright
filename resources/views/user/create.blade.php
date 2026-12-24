@@ -124,14 +124,22 @@
         <div class="tb-card-head"><h2 class="tb-card-title tb-section-title"><i class="fa-solid fa-calendar-check"></i>{{ __('Leave & bank') }}</h2></div>
         <div class="card-body">
           <div class="row g-3">
-            <div class="col-md-6">
+            <div class="{{ $col = \App\Models\User::hasLastDay() ? 'col-md-4' : 'col-md-6' }}">
               <label class="form-label" for="join_date">{{ __('Join date') }}</label>
               <input type="date" class="form-control" id="join_date" name="join_date" value="{{ old('join_date', isset($user) ? $user->join_date?->toDateString() : '') }}">
             </div>
-            <div class="col-md-6">
+            @if (\App\Models\User::hasLastDay())
+            <div class="{{ $col }}">
+              <label class="form-label" for="last_day">{{ __('Last day of work') }}</label>
+              <input type="date" class="form-control @error('last_day') is-invalid @enderror" id="last_day" name="last_day" value="{{ old('last_day', isset($user) ? $user->last_day?->toDateString() : '') }}">
+              @error('last_day')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            @endif
+            <div class="{{ $col }}">
               <label class="form-label" for="probation_months">{{ __('Probation (months)') }}</label>
               <input type="number" min="0" max="24" class="form-control" id="probation_months" name="probation_months" value="{{ old('probation_months', $user->probation_months ?? '') }}">
             </div>
+            @if (\App\Models\User::hasLastDay())<div class="col-12"><div class="form-text mt-0">{{ __('Joined or left during a month: the basic salary of that month is paid by days.') }}</div></div>@endif
             <div class="col-md-6">
               <label class="form-label" for="no_of_annual_leave">{{ __('Annual leave (days / year)') }}</label>
               <input type="number" step="{{ \App\Models\User::halfLeaveDays() ? '0.5' : '1' }}" min="0" class="form-control" id="no_of_annual_leave" name="no_of_annual_leave" value="{{ old('no_of_annual_leave', $user->no_of_annual_leave ?? '') }}">

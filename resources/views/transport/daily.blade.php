@@ -66,7 +66,7 @@
                 <tr class="{{ $r['cancelled'] || $r['on_leave'] ? 'text-secondary' : '' }}">
                   <td class="text-sm" style="width:30%">{{ $r['student'] }}@if ($r['note'])<span class="d-block text-xs text-secondary">{{ $r['note'] }}</span>@endif</td>
                   <td class="text-xs">
-                    @if ($r['on_leave'])<x-status tone="info" :label="__('On leave')" />@endif
+                    @if ($r['on_leave'])<x-status tone="info" :label="__($r['off_label'])" />@endif
                     @if ($adj)
                       <x-status tone="warning" :label="__('Today only')" />
                       @if ($r['cancelled'])

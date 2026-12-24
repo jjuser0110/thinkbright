@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClassTermChange;
 use App\Models\OneToOneClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\OneToOneAssigned;
 use App\Support\ClassClash;
+use App\Support\ClassSessions;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -139,7 +141,7 @@ class OneToOneClassController extends Controller
         foreach ($leaves as $l) {
             for ($d = $from->copy(); $d->lte($from->copy()->addDays(6)); $d->addDay()) {
                 if ($d->betweenIncluded($l->start_date, $l->end_date)) {
-                    $out[] = $row($d->dayOfWeekIso, '00:00', '23:59', $all ? 'teacher' : 'leave', __('On leave'), $d->toDateString()) + ['teacher_id' => (int) $l->user_id];
+                    $out[] = $row($d->dayOfWeekIso, $l->half === 'pm' ? \App\Models\LeaveApplication::NOON_ENDS : '00:00', $l->half === 'am' ? \App\Models\LeaveApplication::NOON_ENDS : '23:59', $all ? 'teacher' : 'leave', __('On leave'), $d->toDateString()) + ['teacher_id' => (int) $l->user_id];
                 }
             }
         }
@@ -191,8 +193,10 @@ class OneToOneClassController extends Controller
     public function update(Request $request, OneToOneClass $one_to_one)
     {
         $data = $this->validated($request);
+        $one_to_one->changeFrom = $request->validate(['change_from' => ['nullable', 'date', 'before_or_equal:tomorrow']])['change_from'] ?? null;
         ClassClash::stopUnlessConfirmed($request, $this->clashes($data, $one_to_one));
         $one_to_one->fill($data);
+        ClassSessions::stopSwitchOffMidMonth($one_to_one);
         $notifyTeacher = $one_to_one->isDirty(['teacher_id', 'day', 'start_time', 'end_time', 'student_id']);
         $teacherChanged = $one_to_one->isDirty('teacher_id');
         $one_to_one->save();
@@ -208,6 +212,9 @@ class OneToOneClassController extends Controller
 
     public function destroy(OneToOneClass $one_to_one)
     {
+        if (ClassTermChange::hasTaughtLessons($one_to_one)) {
+            return back()->with('error', __('This class has lessons already taught, so it cannot be deleted: the teacher would lose the commission. Set an end date instead.'));
+        }
         $one_to_one->delete();
 
         return redirect()->route('one_to_one.index')->with('success', __('1-to-1 class deleted.'));

@@ -52,7 +52,7 @@ class StudentResult extends Model
 
     /**
      * The students whose results a user sees and types in. Admins: all of their branch. A teacher: those in
-     * their running 1-to-1 classes, and the daycare students (every teacher marks their attendance too).
+     * their running 1-to-1 and secondary classes, and the daycare students (every teacher marks their attendance too).
      */
     public static function studentsFor(User $user)
     {
@@ -62,6 +62,9 @@ class StudentResult extends Model
 
         return Student::where(fn ($q) => $q
             ->whereIn('id', OneToOneClass::where('teacher_id', $user->id)->currentlyActive()->select('student_id'))
+            ->when(SecondaryClass::ready(), fn ($w) => $w->orWhereIn('id', SecondaryEnrolment::allBranches()
+                ->whereIn('secondary_class_id', SecondaryClass::where('teacher_id', $user->id)->running()->select('id'))
+                ->whereDate('start_date', '<=', today())->where(fn ($e) => $e->whereNull('end_date')->orWhereDate('end_date', '>=', today()))->select('student_id')))
             ->orWhere('daycare', true));
     }
 

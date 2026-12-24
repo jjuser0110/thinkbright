@@ -11,8 +11,13 @@ class LeaveApplication extends Model
     use Concerns\BelongsToBranch;
     public const TYPES = ['annual' => 'Annual leave', 'sick' => 'Sick leave'];
 
+    /** A half day: before or from NOON_ENDS. */
+    public const HALVES = ['am' => 'Morning (before 1 pm)', 'pm' => 'Afternoon (from 1 pm)'];
+
+    public const NOON_ENDS = '13:00';
+
     protected $fillable = [
-        'user_id', 'type', 'start_date', 'end_date', 'days', 'reason', 'mc_path',
+        'user_id', 'type', 'start_date', 'end_date', 'days', 'half', 'reason', 'mc_path',
         'status', 'approved_by', 'approved_at', 'admin_remarks',
     ];
 
@@ -44,16 +49,61 @@ class LeaveApplication extends Model
         return __(self::TYPES[$this->type] ?? $this->type);
     }
 
+    /** False until the database update has run. */
+    public static function knowsHalves(): bool
+    {
+        static $has;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('leave_applications', 'half');
+    }
+
+    /** True when a lesson at that date and time falls in this leave (a half day: only in that half). */
+    public function coversLesson(CarbonInterface $date, ?string $start, ?string $end): bool
+    {
+        if (! $date->betweenIncluded($this->start_date, $this->end_date)) {
+            return false;
+        }
+
+        return match ($this->half) {
+            'am' => substr((string) $start, 0, 5) < self::NOON_ENDS,
+            'pm' => substr((string) $end, 0, 5) > self::NOON_ENDS,
+            default => true,
+        };
+    }
+
+    /** The teacher's 1-to-1 lessons that fall in this leave: [['date' => , 'class' => ], ...]. */
+    public function oneToOneLessons(?CarbonInterface $from = null): array
+    {
+        return array_values(array_filter(MakeupLesson::lessonsDuring($this->user_id, $from ? $this->start_date->max($from) : $this->start_date, $this->end_date),
+            fn ($l) => $this->coversLesson($l['date'], $l['class']->start_time, $l['class']->end_time)));
+    }
+
     public function dateRange(): string
     {
         return $this->start_date->equalTo($this->end_date)
-            ? $this->start_date->format('d M Y')
+            ? $this->start_date->format('d M Y').($this->half ? ' · '.__(self::HALVES[$this->half]) : '')
             : $this->start_date->format('d M').' – '.$this->end_date->format('d M Y');
     }
 
-    /** Number of working days (Monday to Friday) between two dates, inclusive. */
-    public static function workingDays(CarbonInterface $start, CarbonInterface $end): int
+    /** Days of leave the dates use: Monday to Friday, and a Saturday or Sunday the teacher has a class on. */
+    public static function daysFor(User $user, CarbonInterface $start, CarbonInterface $end): int
     {
-        return collect(CarbonPeriod::create($start, $end))->filter(fn ($d) => ! $d->isWeekend())->count();
+        $classes = self::classesOf($user);
+
+        return collect(CarbonPeriod::create($start, $end))->filter(fn ($d) => ! $d->isWeekend()
+            || $classes->contains(fn ($c) => \App\Support\ClassSessions::meetsOn($c, $d)))->count();
+    }
+
+    /** Weekend days (6, 7) the teacher has a class on now, for the preview on the form. */
+    public static function weekendDays(User $user): array
+    {
+        return self::classesOf($user)->filter(fn ($c) => ! $c->end_date || $c->end_date->gte(today()))
+            ->map(fn ($c) => (int) $c->day)->filter(fn ($d) => $d > 5)->unique()->values()->all();
+    }
+
+    private static function classesOf(User $user): \Illuminate\Support\Collection
+    {
+        return OneToOneClass::allBranches()->where('teacher_id', $user->id)->where('is_active', true)->get()
+            ->concat(SecondaryClass::ready() ? SecondaryClass::allBranches()->where('teacher_id', $user->id)->where('is_active', true)->get() : []);
     }
 }

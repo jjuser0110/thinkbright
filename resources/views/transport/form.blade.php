@@ -7,7 +7,8 @@
   $a = $assignment;
   $selected = old('person', $a->driver_id ? 'd'.$a->driver_id : ($a->teacher_id ? 't'.$a->teacher_id : null));
   $days = array_map('intval', old('days', $a->days ?? []));
-  $picked = array_map('intval', old('student_ids', $a->student_id ? [$a->student_id] : []));
+  $members = $members ?? collect();   // editing: every student on this trip
+  $picked = array_map('intval', old('student_ids', $a->exists ? $members->pluck('student_id')->all() : ($a->student_id ? [$a->student_id] : [])));
 @endphp
 <x-page-header :title="$a->exists ? __('Edit transport assignment') : __('Add transport assignment')" :subtitle="__('Who picks up which students from which school, and on which days.')" />
     <form method="POST" action="{{ $a->exists ? route('transport.update', $a) : route('transport.store') }}">
@@ -27,16 +28,6 @@
         <div class="form-text">{{ __('Choosing a school also shows only its students below.') }}</div>
       </div>
       <div class="w-100 m-0"></div>
-      @if ($a->exists)
-        <div class="col-md-4">
-          <label class="form-label" for="student_id">{{ __('Student') }} *</label>
-          <select class="form-select" id="student_id" name="student_id" required>
-            @foreach ($students as $s)
-              <option value="{{ $s->id }}" data-school="{{ $s->school_id }}" @selected((string) old('student_id', $a->student_id) === (string) $s->id)>{{ $s->name }}@unless ($s->transport) ({{ __('no transport') }})@endunless</option>
-            @endforeach
-          </select>
-        </div>
-      @else
         <div class="col-12">
           <label class="form-label">{{ __('Students') }} * <span class="text-xs text-secondary font-weight-normal">{{ __('Tick every student this driver takes. No limit.') }}</span></label>
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -52,8 +43,11 @@
             @endforeach
           </div>
           @error('student_ids')<div class="text-danger text-sm mt-1">@foreach ($errors->get('student_ids') as $m)<div>{{ $m }}</div>@endforeach</div>@enderror
+          @if ($a->exists)
+            <div class="form-text">{{ __('The change is saved for every ticked student. Untick a student to take them off this pickup.') }}</div>
+            @foreach ($members as $m)<input type="hidden" name="members[]" value="{{ $m->id }}">@endforeach
+          @endif
         </div>
-      @endif
       <div class="col-md-4">
         <label class="form-label" for="person">{{ __('Driver / teacher') }} *</label>
         <select class="form-select" id="person" name="person" required>
@@ -107,19 +101,7 @@
         else { l.style.setProperty('display', 'none', 'important'); l.setAttribute('data-hidden', '1'); }
       });
       if (count) count.textContent = sc ? count.dataset.label.replace(':count', atSchool) : '';
-      // Edit page: one student select, keep the current choice. Options are taken out and put
-      // back (not just hidden), because Safari / iPad ignore hidden on <option>.
-      if (one) {
-        var keep = one.value;
-        one.innerHTML = '';
-        allOptions.forEach(function (o) {
-          if (!sc || o.dataset.school === sc || o.value === keep) one.appendChild(o);
-        });
-        one.value = keep;
-      }
     }
-    var one = document.getElementById('student_id');
-    var allOptions = one ? Array.prototype.slice.call(one.options) : [];
     if (box) box.addEventListener('input', apply);
     if (school) {
       school.addEventListener('change', apply);

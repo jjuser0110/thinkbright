@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClassAttendance;
+use App\Models\ClassTermChange;
 use App\Models\OneToOneClass;
 use App\Models\SecondaryClass;
+use App\Models\SecondaryMakeup;
 use App\Models\User;
+use App\Support\ClassSessions;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
-/** Weekly grid of secondary classes with their seats. Admins see every teacher; a teacher their own classes. */
+/** Weekly grid of the secondary lessons as they really take place (covers, moved, cancelled), with seats. Admins see every teacher; a teacher their own classes. */
 class SecondaryTimetableController extends Controller
 {
     public function index(Request $request)
@@ -24,29 +30,23 @@ class SecondaryTimetableController extends Controller
             ->orderBy('start_time')->get()
             ->each(fn ($c) => $c->seats = $c->taken(today()->max($monday)));
 
+        $slots = $this->slots($monday, $sunday, $teacherId);
         $week = [];
         foreach (OneToOneClass::DAYS as $day => $name) {
-            $date = $monday->copy()->addDays($day - 1);
-            $slots = $classes->filter(fn ($c) => $c->day === $day && $c->start_date->lte($date) && (! $c->end_date || $c->end_date->gte($date)))->values();
-            if ($day <= 5 || $slots->isNotEmpty()) {
-                $week[$day] = $slots;
+            $ofDay = $slots->where('day', $day)->sortBy('time')->values();
+            if ($day <= 5 || $ofDay->isNotEmpty()) {
+                $week[$day] = $ofDay;
             }
         }
 
-        // Lessons this calendar month (each class: every one of its weekday between its start and end date).
+        // Lessons this calendar month: moved ones on their new day, cancelled ones not counted.
         $first = today()->startOfMonth();
         $last = today()->endOfMonth();
-        $thisMonth = 0;
-        foreach (SecondaryClass::where('is_active', true)->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId))->get() as $class) {
-            $from = $class->start_date->gt($first) ? $class->start_date->copy() : $first->copy();
-            $to = $class->end_date && $class->end_date->lt($last) ? $class->end_date->copy() : $last->copy();
-            for ($d = $from; $d->lte($to); $d->addDay()) {
-                $thisMonth += $d->dayOfWeekIso === \App\Support\ClassSessions::dayOn($class, $d) ? 1 : 0;
-            }
-        }
+        $month = ClassSessions::between($this->taught($teacherId)->get(), $first, $last);
+        $thisMonth = SecondaryMakeup::adjust($teacherId ? ClassSessions::ofTeacher($month, $teacherId) : $month, $teacherId, $first, $last)->count();
 
         return view('secondary.timetable', [
-            'weekLessons' => collect($week)->sum(fn ($s) => $s->count()),
+            'weekLessons' => $slots->where('off', false)->count(),
             'thisMonth' => $thisMonth,
             'monthName' => today()->format('F Y'),
             'students' => $classes->sum('seats'),
@@ -57,5 +57,59 @@ class SecondaryTimetableController extends Controller
             'teachers' => $user->isAdmin() ? User::teachers()->where('is_active', 1)->orderBy('name')->get(['id', 'name']) : collect(),
             'teacherId' => $teacherId,
         ]);
+    }
+
+    /** Active classes: everyone's, or those this teacher has now or had before. */
+    private function taught(?int $teacherId)
+    {
+        $query = SecondaryClass::with('teacher')->where('is_active', true);
+
+        return $teacherId ? ClassTermChange::whereTaughtBy($query, $teacherId) : $query;
+    }
+
+    /**
+     * The week's lessons: day, time, class, seats, teacher, and what changed ('label', 'tone').
+     * 'off': not taught then, or not by this teacher (moved, cancelled, covered by someone else).
+     */
+    private function slots(CarbonInterface $monday, CarbonInterface $sunday, ?int $teacherId): Collection
+    {
+        $range = [$monday->toDateString(), $sunday->toDateString()];
+        $makeups = SecondaryMakeup::ready() ? ($teacherId ? SecondaryMakeup::allBranches() : SecondaryMakeup::query())->with(['secondaryClass', 'teacher'])
+            ->whereNull('student_id')->whereNotNull('plan')
+            ->where(fn ($q) => $q->whereBetween('missed_date', $range)->orWhereBetween('makeup_date', $range))->get()->filter(fn ($m) => $m->secondaryClass) : collect();
+        $cancelled = ClassAttendance::allBranches()->where('attendable_type', SecondaryClass::class)->where('status', 'cancelled')
+            ->whereBetween('date', $range)->get()->map(fn ($a) => $a->attendable_id.':'.$a->date->toDateString());
+        $names = User::allBranches()->pluck('name', 'id');
+        $slot = fn (CarbonInterface $date, SecondaryClass $c, string $time, ?int $teacher, string $label = '', string $tone = '', bool $off = false) => [
+            'day' => $date->dayOfWeekIso, 'time' => $time, 'class' => $c, 'seats' => $c->taken(today()->max($monday)),
+            'teacher' => $names[$teacher] ?? null, 'label' => $label, 'tone' => $tone, 'off' => $off];
+
+        $slots = collect();
+        foreach (ClassSessions::between($this->taught($teacherId)->get(), $monday, $sunday) as ['date' => $date, 'class' => $c]) {
+            $teacher = ClassTermChange::teacherOn($c, $date);
+            if ($teacherId && $teacher !== $teacherId) {
+                continue;
+            }
+            $m = $makeups->first(fn ($m) => $m->secondary_class_id === $c->id && $m->missed_date->isSameDay($date));
+            if ($m?->plan === 'makeup') {
+                $to = $m->makeup_date->format('d M').' '.substr($m->start_time, 0, 5);
+                $slots->push($slot($date, $c, $c->timeRange(), $teacher, __('Moved to :date', ['date' => $to]), 'secondary', true));
+            } elseif ($m?->plan === 'none' || ($m?->plan !== 'cover' && $cancelled->contains($c->id.':'.$date->toDateString()))) {
+                $slots->push($slot($date, $c, $c->timeRange(), $teacher, __('Cancelled'), 'secondary', true));
+            } elseif ($m && $teacherId && (int) $m->teacher_id !== $teacherId) {
+                $slots->push($slot($date, $c, $c->timeRange(), $teacher, __('Covered by :name', ['name' => $m->teacher?->name]), 'info', true));
+            } elseif (! $m) {
+                $slots->push($slot($date, $c, $c->timeRange(), $teacher));
+            }
+        }
+        // Cover and make-up lessons, with the teacher who teaches them.
+        foreach ($makeups->whereIn('plan', ['cover', 'makeup']) as $m) {
+            if ($m->makeup_date?->betweenIncluded($monday, $sunday) && (! $teacherId || (int) $m->teacher_id === $teacherId)) {
+                $slots->push($slot($m->makeup_date, $m->secondaryClass, $m->timeRange(), $m->teacher_id,
+                    $m->plan === 'cover' ? __('Cover teacher') : __('Make-up'), $m->plan === 'cover' ? 'info' : 'primary'));
+            }
+        }
+
+        return $slots;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\DaycareAttendance;
 use App\Models\Driver;
 use App\Models\StudentLeave;
 use App\Models\TransportAdjustment;
@@ -13,7 +14,9 @@ use Illuminate\Support\Collection;
 /**
  * The pickup list for one day: one pickup per student (a one-week-only assignment wins over the
  * every-week one), with that day's change. Each row: assignment, adjustment, student, school, area,
- * time, usual_time, person, usual_person, person_key, is_teacher, cancelled, on_leave, note, reason.
+ * time, usual_time, person, usual_person, person_key, is_teacher, cancelled, on_leave, off_label, note, reason.
+ * on_leave: no pickup is needed (off_label says why: on leave or marked absent). A student with an assignment
+ * is always picked up, also when Transport is not ticked on the student.
  */
 class TransportList
 {
@@ -26,14 +29,23 @@ class TransportList
             ->unique('student_id');
         $adjust = TransportAdjustment::whereIn('transport_assignment_id', $assignments->pluck('id'))->whereDate('date', $d)->get()->keyBy('transport_assignment_id');
         $onLeave = StudentLeave::forDaycare()->whereDate('start_date', '<=', $d)->whereDate('end_date', '>=', $d)->pluck('student_id');
+        // Marked today: absent or on leave (typed in by a teacher, not only leave from a parent).
+        $away = DaycareAttendance::whereDate('date', $d)->whereIn('status', ['absent', 'leave'])->pluck('status', 'student_id');
         $drivers = Driver::pluck('name', 'id');
         $teachers = User::allBranches()->whereIn('id', $adjust->pluck('teacher_id')->filter())->pluck('name', 'id');
 
-        return $assignments->map(function ($a) use ($adjust, $onLeave, $drivers, $teachers) {
+        return $assignments->map(function ($a) use ($adjust, $onLeave, $away, $drivers, $teachers) {
             $adj = $adjust->get($a->id);
             $driverId = $adj?->driver_id ?? ($adj?->teacher_id ? null : $a->driver_id);
             $teacherId = $adj?->teacher_id ?? ($adj?->driver_id ? null : $a->teacher_id);
             $person = $driverId ? $drivers->get($driverId) : ($teacherId ? ($teachers->get($teacherId) ?? $a->teacher?->name) : null);
+
+            // Still shown, greyed out: a child who is not picked up must be seen, not just missing.
+            $off = match (true) {
+                $onLeave->contains($a->student_id) || $away->get($a->student_id) === 'leave' => 'On leave',
+                $away->get($a->student_id) === 'absent' => 'Absent',
+                default => null,
+            };
 
             return [
                 'assignment' => $a,
@@ -48,7 +60,8 @@ class TransportList
                 'person_key' => $driverId ? 'd'.$driverId : ($teacherId ? 't'.$teacherId : 'none'),
                 'is_teacher' => ! $driverId && (bool) $teacherId,
                 'cancelled' => (bool) $adj?->cancelled,
-                'on_leave' => $onLeave->contains($a->student_id),
+                'on_leave' => $off !== null,
+                'off_label' => $off,
                 'note' => $a->note,
                 'reason' => $adj?->note,
             ];

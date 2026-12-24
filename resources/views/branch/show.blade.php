@@ -100,11 +100,12 @@
             <label class="form-label" for="note">{{ __('Note') }}</label>
             <input type="text" class="form-control" id="note" name="note" placeholder="{{ __('e.g. Family moved house') }}" autocomplete="off">
           </div>
+          @include('branch._unpaid_bills', ['class' => 'col-md-9'])
           <div class="col-md-3">
             <button type="submit" class="btn bg-gradient-primary mb-0 w-100"><i class="fa-solid fa-right-left me-1"></i>{{ __('Move') }}</button>
           </div>
         </div>
-        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Old bills, salaries and approved leave stay with this branch. A student\'s running 1-to-1 classes and a teacher\'s pending leave move with them.') }}</p>
+        <p class="text-xs text-secondary mt-3 mb-0">{{ __('Old bills, salaries and approved leave stay with this branch. A student\'s running 1-to-1 classes and pickups, and a teacher\'s pending leave move with them.') }}</p>
       @endif
     </div>
   </div>

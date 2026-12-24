@@ -170,6 +170,43 @@ class SecondaryMakeupTest extends TestCase
         $this->assertSame(7, SecondaryMakeup::freeSeats($friday, Carbon::parse('2027-03-05')));
     }
 
+    public function test_a_joined_lesson_that_is_covered_moved_or_cancelled(): void
+    {
+        $friday = $this->makeClass(['day' => 5, 'start_time' => '16:00', 'teacher_id' => $this->ben->id]);
+        $bob = $this->student('Bob');
+        $this->post("/secondary/{$friday->id}/students", ['student_id' => $bob->id, 'start_date' => '2027-03-01']);
+        ClassAttendance::create(['attendable_type' => SecondaryClass::class, 'attendable_id' => $this->class->id, 'date' => '2027-03-03', 'student_id' => $this->ali->id, 'status' => 'absent']);
+        $this->get(route('makeup.index'));
+        $ali = SecondaryMakeup::whereNotNull('student_id')->sole();
+        $join = fn (string $date) => $this->put(route('makeup.secondary.update', $ali->id), ['plan' => 'join', 'join' => $friday->id.'|'.$date]);
+        $join('2027-03-12')->assertSessionHasNoErrors();
+
+        // Ben is on leave on 12 March: Amy covers, then the lesson is moved instead.
+        LeaveApplication::forceCreate(['user_id' => $this->ben->id, 'type' => 'annual', 'start_date' => '2027-03-12', 'end_date' => '2027-03-12', 'days' => 1, 'status' => 'approved', 'branch_id' => $this->branch]);
+        $this->get(route('makeup.index'));
+        $class = SecondaryMakeup::whereNull('student_id')->sole();
+        $this->put(route('makeup.secondary.update', $class->id), ['plan' => 'cover', 'teacher_id' => $this->amy->id])->assertSessionHasNoErrors()->assertSessionMissing('warning');
+        $this->assertSame(['scheduled', $this->amy->id], [$ali->fresh()->status, $ali->fresh()->teacher_id]);
+        $this->put(route('makeup.secondary.update', $class->id), ['plan' => 'makeup', 'teacher_id' => $this->ben->id, 'makeup_date' => '2027-03-13', 'start_time' => '10:00'])
+            ->assertSessionHasNoErrors()->assertSessionHas('warning');
+        $this->assertSame(['waiting', null], [$ali->fresh()->status, $ali->fresh()->plan]);
+        $this->assertStringContainsString('moved or cancelled', $ali->fresh()->note);
+        $this->get(route('makeup.secondary.edit', $ali->id))->assertOk()->assertDontSee($friday->id.'|2027-03-12')->assertSee($friday->id.'|2027-03-19');
+        $join('2027-03-12')->assertSessionHasErrors('join');
+
+        // Marked Cancelled on the day itself: back again, with no second missed lesson. A student who was there stays.
+        $join('2027-03-05')->assertSessionHasNoErrors();
+        Carbon::setTestNow('2027-03-05 18:30');
+        $save = fn (string $status) => $this->post(route('attendance.save', ['type' => 'secondary', 'id' => $friday->id, 'date' => '2027-03-05']), ['status' => [$bob->id => 'cancelled', $this->ali->id => $status]]);
+        $save('present')->assertSessionMissing('warning');
+        $this->assertSame('scheduled', $ali->fresh()->status);
+        $save('cancelled')->assertSessionHas('warning');
+        $this->assertSame('waiting', $ali->fresh()->status);
+        $this->assertSame(1, ClassAttendance::where('student_id', $this->ali->id)->count());
+        $this->get(route('makeup.index'))->assertOk();
+        $this->assertSame('waiting', $ali->fresh()->status); // still listed to arrange
+    }
+
     public function test_parent_leave_marks_secondary_lessons_tells_the_teacher_and_shows_on_both_tabs(): void
     {
         $this->actingAs($this->admin)->post(route('parent_account.store', $this->ali), ['which' => '1']);

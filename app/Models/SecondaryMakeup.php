@@ -72,6 +72,9 @@ class SecondaryMakeup extends Model
     {
         $this->update(['status' => 'waiting', 'plan' => null, 'join_class_id' => null, 'makeup_date' => null, 'start_time' => null, 'end_time' => null,
             'teacher_id' => null, 'note' => $note]);
+        if ($this->isWholeClass() && $this->secondaryClass) {
+            self::followLesson($this->secondaryClass, $this->missed_date);
+        }
     }
 
     public function inheritedBranchId(): ?int
@@ -209,6 +212,44 @@ class SecondaryMakeup extends Model
             ->whereIn('status', ['scheduled', 'done'])->whereDate('makeup_date', $date)->when($except, fn ($q) => $q->whereKeyNot($except))->count() : 0;
 
         return $class->capacity - $class->studentsOn($date)->count() - $guests;
+    }
+
+    /** True when the lesson of $class on $date does not take place: moved to another day, no make-up, or marked Cancelled (and not covered). */
+    public static function lessonOff(SecondaryClass $class, CarbonInterface $date): bool
+    {
+        $row = self::ready() ? self::allBranches()->whereNull('student_id')->where('secondary_class_id', $class->id)->whereDate('missed_date', $date)->first() : null;
+
+        return in_array($row?->plan, ['makeup', 'none'], true) || ($row?->plan !== 'cover' && ClassAttendance::allBranches()
+            ->where('attendable_type', SecondaryClass::class)->where('attendable_id', $class->id)->whereDate('date', $date)->where('status', 'cancelled')->exists());
+    }
+
+    /**
+     * After one lesson of $class changed: students booked to join it for a make-up get its cover teacher; when the
+     * lesson is off they go back to "To arrange" (not one who was already there). Returns how many went back.
+     */
+    public static function followLesson(SecondaryClass $class, CarbonInterface $date): int
+    {
+        $guests = self::ready() ? self::allBranches()->where('plan', 'join')->where('join_class_id', $class->id)
+            ->whereIn('status', ['scheduled', 'done'])->whereDate('makeup_date', $date)->get() : collect();
+        if ($guests->isEmpty()) {
+            return 0;
+        }
+        if (! self::lessonOff($class, $date)) {
+            $teacher = self::teacherOn($class, $date);
+            $guests->each(fn ($m) => $m->update(['teacher_id' => $teacher]));
+
+            return 0;
+        }
+        $marks = ClassAttendance::allBranches()->where('attendable_type', SecondaryClass::class)->where('attendable_id', $class->id)
+            ->whereDate('date', $date)->whereIn('student_id', $guests->pluck('student_id'))->get();
+        $back = $guests->reject(fn ($m) => $marks->where('student_id', $m->student_id)->whereIn('status', ClassAttendance::ATTENDED)->isNotEmpty());
+        foreach ($back as $m) {
+            $m->backToArrange(__(':class on :date was moved or cancelled: arrange again.', ['class' => $class->subject.' '.$class->levelName(), 'date' => $date->format('d M')]));
+            // Not a lesson of this student any more: a Cancelled mark there would count as a second missed one.
+            $marks->where('student_id', $m->student_id)->where('status', 'cancelled')->each->delete();
+        }
+
+        return $back->count();
     }
 
     /** The whole-class make-up of $class taught on $date (plan makeup, on that new date), if any. */

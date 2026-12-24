@@ -154,7 +154,11 @@ class AttendanceController extends Controller
             }
         });
 
-        return redirect($this->backUrl($request))->with('success', __('Attendance saved for :class on :date.', [
+        // Marked Cancelled: students of other classes joining this lesson for a make-up need another one.
+        $again = $class instanceof \App\Models\SecondaryClass ? \App\Models\SecondaryMakeup::followLesson($class, $day) : 0;
+
+        return redirect($this->backUrl($request))->with('warning', $again ? __(':n make-up(s) of students joining this class no longer fit and are back in To arrange.', ['n' => $again]) : null)
+            ->with('success', __('Attendance saved for :class on :date.', [
             'class' => ClassSessions::title($class), 'date' => $day->format('d M Y'),
         ]));
     }

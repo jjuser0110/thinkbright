@@ -62,7 +62,7 @@
               @php $value = $o['class']->id.'|'.$o['date']->toDateString(); $full = $o['free'] < 1 && ! $o['chosen']; @endphp
               <label class="d-flex align-items-center gap-2 border rounded-3 px-3 py-2 mb-2 {{ $full ? 'opacity-6 bg-gray-100' : '' }}">
                 <input class="form-check-input mt-0" type="radio" name="join" value="{{ $value }}" @checked($chosenJoin === $value) @disabled($full)>
-                <span class="text-sm flex-grow-1"><strong>{{ $o['date']->format('D d M') }}</strong> · {{ $o['class']->timeRange() }} · {{ $o['class']->teacher?->name }}</span>
+                <span class="text-sm flex-grow-1"><strong>{{ $o['date']->format('D d M') }}</strong> · {{ $o['class']->timeRange() }} · {{ $o['teacher']?->name }}</span>
                 @if ($full)<span class="badge bg-gradient-danger">{{ __('Full') }}</span>
                 @else<span class="text-xs text-secondary">{{ __(':n seat(s) free', ['n' => max($o['free'], 0)]) }}</span>@endif
               </label>

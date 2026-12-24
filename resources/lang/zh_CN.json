@@ -2036,5 +2036,7 @@
     "Up to": "到",
     "Value": "值",
     "Week start": "星期开始",
-    "Year month": "年月"
+    "Year month": "年月",
+    ":class on :date was moved or cancelled: arrange again.": ":date 的 :class 已改期或取消，请重新安排。",
+    "That lesson was moved or cancelled. Pick another one.": "那堂课已改期或取消，请选别的课。"
 }

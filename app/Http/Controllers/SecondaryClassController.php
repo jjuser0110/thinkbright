@@ -137,7 +137,7 @@ class SecondaryClassController extends Controller
         foreach (\App\Models\SecondaryMakeup::allBranches()->where('plan', 'join')->where('join_class_id', $class->id)
             ->where('status', 'scheduled')->whereDate('makeup_date', '>=', today()->toDateString())->get() as $m) {
             if ($class->is_active && \App\Support\ClassSessions::meetsOn($class, $m->makeup_date)) {
-                $m->update(['start_time' => substr($class->start_time, 0, 5), 'end_time' => substr($class->end_time, 0, 5), 'teacher_id' => $class->teacher_id]);
+                $m->update(['start_time' => substr($class->start_time, 0, 5), 'end_time' => substr($class->end_time, 0, 5), 'teacher_id' => \App\Models\SecondaryMakeup::teacherOn($class, $m->makeup_date)]);
             } else {
                 $m->update(['status' => 'waiting', 'plan' => null, 'join_class_id' => null, 'makeup_date' => null, 'start_time' => null, 'end_time' => null, 'teacher_id' => null,
                     'note' => __(':class changed: arrange again.', ['class' => $class->subject.' '.$class->levelName()])]);

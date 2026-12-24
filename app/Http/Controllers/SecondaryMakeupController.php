@@ -77,10 +77,13 @@ class SecondaryMakeupController extends Controller
             if (! $join || ! $this->joinable($m, $join) || ! ClassSessions::meetsOn($join, $day)) {
                 throw ValidationException::withMessages(['join' => __('That class cannot be picked.')]);
             }
+            if (SecondaryMakeup::lessonOff($join, $day)) {
+                throw ValidationException::withMessages(['join' => __('That lesson was moved or cancelled. Pick another one.')]);
+            }
             if (SecondaryMakeup::freeSeats($join, $day, $m->id) < 1) {
                 throw ValidationException::withMessages(['join' => __('This class is full (:n seats).', ['n' => $join->capacity])]);
             }
-            $row = array_merge($row, ['join_class_id' => $join->id, 'teacher_id' => $join->teacher_id, 'makeup_date' => $day->toDateString(),
+            $row = array_merge($row, ['join_class_id' => $join->id, 'teacher_id' => SecondaryMakeup::teacherOn($join, $day), 'makeup_date' => $day->toDateString(),
                 'start_time' => substr($join->start_time, 0, 5), 'end_time' => substr($join->end_time, 0, 5)]);
             $lines = array_map(fn ($l) => $m->student?->name.': '.$l, array_filter(ClassClash::onDate(null, $m->student_id, $row['makeup_date'], $row['start_time'], $row['end_time']),
                 fn ($l) => ! str_contains($l, $join->label()))); // this make-up itself, when changed
@@ -93,8 +96,11 @@ class SecondaryMakeupController extends Controller
             unset($row['deduct_amount'], $row['apply_month']); // before php artisan migrate adds them
         }
         $m->update($row);
+        // Students of other classes who join this lesson for their own make-up.
+        $again = $m->isWholeClass() ? SecondaryMakeup::followLesson($class, $m->missed_date) : 0;
 
-        return redirect()->route('makeup.index', ['status' => $m->status])->with('success', __('Make-up saved.'));
+        return redirect()->route('makeup.index', ['status' => $m->status])->with('success', __('Make-up saved.'))
+            ->with('warning', $again ? __(':n make-up(s) of students joining this class no longer fit and are back in To arrange.', ['n' => $again]) : null);
     }
 
     /** Time clash warnings for the teacher (and the students of a whole-class make-up) on that day; this class itself is left out. */
@@ -130,7 +136,8 @@ class SecondaryMakeupController extends Controller
             ->filter(fn ($c) => $this->joinable($m, $c));
 
         return ClassSessions::between($classes, today(), today()->addDays(27))
-            ->map(fn ($s) => $s + ['free' => SecondaryMakeup::freeSeats($s['class'], $s['date'], $m->id),
+            ->reject(fn ($s) => SecondaryMakeup::lessonOff($s['class'], $s['date']))
+            ->map(fn ($s) => $s + ['teacher' => SecondaryMakeup::coverOn($s['class'], $s['date'])?->teacher ?? $s['class']->teacher, 'free' => SecondaryMakeup::freeSeats($s['class'], $s['date'], $m->id),
                 'chosen' => $m->join_class_id === $s['class']->id && $m->makeup_date?->isSameDay($s['date'])]);
     }
 

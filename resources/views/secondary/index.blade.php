@@ -4,7 +4,6 @@
 
 @section('body')
 <x-page-header :title="__('Secondary Classes')" :subtitle="__('Group classes for secondary school: 2 hours a week. Form 1 – 3 up to 8 students, Form 4 – 6 up to 6.')">
-  <a href="{{ route('secondary.timetable') }}" class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-calendar-week me-1"></i>{{ __('Timetable') }}</a>
   <a href="{{ route('secondary.create') }}" class="btn btn-sm btn-primary mb-0"><i class="fa-solid fa-plus me-1"></i>{{ __('Add class') }}</a>
 </x-page-header>
 <div class="tb-stats mb-4">

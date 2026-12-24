@@ -991,9 +991,10 @@ a.card:hover { border-color: #d4d4d8 !important; }
 
 /* Pill filter chips (e.g. expense categories) and a thin strip under a card title. */
 .tb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tb-chips a { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid var(--tb-control-border); border-radius: 999px; background: var(--tb-surface); color: #3f3f46; font-size: .78rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
-.tb-chips a:hover { background: #f4f4f5; }
-.tb-chips a.active { background: var(--tb-primary); border-color: var(--tb-primary); color: #fff; }
+/* Same square look as the segmented buttons (.tb-seg): light purple when chosen. */
+.tb-chips a { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--tb-border, #e9ecef); border-radius: 8px; background: var(--tb-surface); color: var(--tb-text-muted, #67748e); font-size: .82rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.tb-chips a:hover { color: var(--tb-primary); background: var(--tb-primary-soft); }
+.tb-chips a.active { color: var(--tb-primary-hover, var(--tb-primary)); background: var(--tb-primary-soft); border-color: var(--tb-primary); font-weight: 600; }
 .tb-card-strip { padding: 10px 18px; border-bottom: 1px solid var(--tb-border); }
 .tb-seg { flex-wrap: wrap; }
 /* No sideways page jump while wide tables load; labels may use two lines in narrow cards. */
@@ -1122,6 +1123,8 @@ th.text-end + th, td.text-end > .tb-actions { justify-content: flex-end; }
 
 /* Segmented choice (e.g. Make-up: All / 1-to-1 / Secondary; parent: which child): the picked one in the theme colour. */
 .tb-seg .btn { border: 1px solid var(--tb-border, #e9ecef); color: var(--tb-text-muted, #67748e); background: var(--tb-surface, #fff); box-shadow: none; }
+/* Same height as the search box beside them (38px). */
+.tb-seg .btn { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; font-size: .82rem; text-transform: none; letter-spacing: 0; }
 .tb-seg .btn:hover { color: var(--tb-primary); background: var(--tb-primary-soft); }
 .tb-seg .btn.is-on { color: var(--tb-primary-hover, var(--tb-primary)); background: var(--tb-primary-soft); border-color: var(--tb-primary); font-weight: 600; }
 

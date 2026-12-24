@@ -278,9 +278,9 @@ a.tb-stat-link:hover { transform: translateY(-2px); color: var(--tb-text); }
 .select2-container--default .select2-results__option[aria-selected=true],
 .select2-container--default .select2-results__option--selected { background: #cb0c9f; color: #fff; }
 .select2-container--default .select2-selection--multiple .select2-selection__choice { background: #f8e8f5; border: 0; border-radius: 1rem; padding: 0 .6rem 0 1.4rem; color: #344767; }
-.form-select-sm + .select2-container .select2-selection--single { min-height: 32px; }
-.form-select-sm + .select2-container .select2-selection__rendered { line-height: 30px !important; font-size: .8rem; }
-.form-select-sm + .select2-container .select2-selection__arrow { height: 30px !important; }
+.form-select-sm + .select2-container .select2-selection--single { min-height: 34px; height: 34px; border-radius: 8px; }
+.form-select-sm + .select2-container .select2-selection__rendered { line-height: 32px !important; font-size: .8rem; }
+.form-select-sm + .select2-container .select2-selection__arrow { height: 32px !important; }
 
 /* ---------- Tick box (Paid / Sent) ---------- */
 input.tb-tick {
@@ -600,6 +600,16 @@ a.tb-stat-link:hover { transform: none; border-color: #d4d4d8; }
 .form-control, .form-select { border: 1px solid var(--tb-control-border); border-radius: 8px; color: var(--tb-text); }
 .form-control:not(textarea):not([type="file"]):not(.form-control-sm), .form-select:not([multiple]):not([size]):not(.form-select-sm) { min-height: 38px; }
 .form-control-sm, .form-select-sm { min-height: 32px; border-radius: 7px; }
+/* Drop-downs look like the search drop-downs (select2): room for the arrow (text never runs under it), the same small
+   grey triangle, same text. */
+.form-select:not([multiple]):not([size]) {
+  padding-right: 2.25rem !important; background-position: right .85rem center; background-size: 8px 5px;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3e%3cpath fill='%23888' d='M0 0h8L4 5z'/%3e%3c/svg%3e");
+  background-color: var(--tb-surface); color: #495057; cursor: pointer; text-overflow: ellipsis;
+}
+.form-select-sm:not([multiple]):not([size]) { height: 34px; min-height: 34px; padding-left: .75rem; font-size: .8rem; font-weight: 400; border-radius: 8px; }
+.form-select-sm.w-auto { min-width: 10rem; }
+.form-select:not([multiple]):not([size]):hover { border-color: #d4d4d8; background-color: var(--tb-surface-2); }
 .form-control:focus, .form-select:focus { border-color: var(--tb-primary) !important; box-shadow: var(--tb-ring) !important; }
 .form-control::placeholder { color: var(--tb-text-faint); }
 .input-group-text { border-color: var(--tb-control-border); }
